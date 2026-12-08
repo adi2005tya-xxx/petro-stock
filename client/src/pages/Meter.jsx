@@ -7,7 +7,7 @@ const NOZZLES = [
   { id: 3, label: 'Nozzle 3', fuel: 'Diesel' },
   { id: 4, label: 'Nozzle 4', fuel: 'Diesel' },
 ];
-const STABLE_HITS = 3, SCAN_MS = 500, MIN_DIGITS = 4;
+const STABLE_HITS = 2, SCAN_MS = 500, MIN_DIGITS = 3;
 const KEY = 'meter-log-v1';
 const inr = (n) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -26,9 +26,10 @@ export default function Meter() {
   const [live, setLive] = useState('');
   const [value, setValue] = useState('');           // locked / typed reading
   const [status, setStatus] = useState('');
+  const [seen, setSeen] = useState('');
   const [msg, setMsg] = useState('');
   const video = useRef(), canvas = useRef(), stream = useRef(), worker = useRef(), timer = useRef();
-  const streak = useRef({ val: '', n: 0 }), busy = useRef(false);
+  const lastVal = useRef(''), streak = useRef({ val: '', n: 0 }), busy = useRef(false);
 
   useEffect(() => stop, []);
   const nz = NOZZLES.find((n) => n.id == nozzleId);
@@ -86,7 +87,7 @@ export default function Meter() {
     busy.current = true;
     try {
       const v = video.current, c = canvas.current;
-      const sw = v.videoWidth * 0.8, sh = v.videoHeight * 0.22;
+      const sw = v.videoWidth * 0.9, sh = v.videoHeight * 0.34;
       c.width = sw; c.height = sh;
       const ctx = c.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, sw, sh);
@@ -99,6 +100,8 @@ export default function Meter() {
       const { data } = await worker.current.recognize(c);
       const val = parseReading(data.text);
       setLive(val);
+      setSeen((data.text || '').trim().slice(0, 40));
+      lastVal.current = val;
       const s = streak.current;
       if (val && val === s.val) s.n++; else { s.val = val; s.n = val ? 1 : 0; }
       if (val && s.n >= STABLE_HITS) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked'); }
@@ -137,6 +140,7 @@ export default function Meter() {
         </div>
         <canvas ref={canvas} style={{ display: 'none' }} />
         {status && <small className="muted">{status}</small>}
+        {scanning && <small className="muted">Reader sees: “{seen || 'nothing yet'}”</small>}
 
         {(value !== '' || (nz && !scanning)) && nz && (
           <label>Reading (correct it if the scan is wrong)
@@ -147,6 +151,7 @@ export default function Meter() {
 
         <div className="row">
           {!scanning && <button className="primary" disabled={!nz} onClick={start}>📷 {value ? 'Rescan' : 'Start scanning'}</button>}
+          {scanning && <button className="primary" disabled={!live} onClick={() => { navigator.vibrate?.(150); setValue(live); stop(); setStatus('Reading captured'); }}>Capture now</button>}
           {scanning && <button onClick={stop}>Cancel</button>}
           {value !== '' && !scanning && <button className="primary" onClick={confirm}>Confirm</button>}
         </div>
