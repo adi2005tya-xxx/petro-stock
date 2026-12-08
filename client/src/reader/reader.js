@@ -19,40 +19,85 @@ function boxBlur(src, w, h, r) {              // separable box blur, float outpu
 }
 const pct = (arr, p) => { const a = Float32Array.from(arr).sort(); return a[Math.floor((a.length - 1) * p)]; };
 
-// ink mask: 1 where text. Works for dark-on-light and light-on-dark, with uneven lighting.
-export function inkMask(gray, w, h) {
-  const small = boxBlur(gray, w, h, Math.max(1, Math.round(h / 55)));      // merges the dots into strokes
-  const bg = boxBlur(gray, w, h, Math.max(4, Math.round(h / 3)));          // local background
-  const d = new Float32Array(w * h);
-  for (let i = 0; i < d.length; i++) d[i] = bg[i] - small[i];             // >0 where darker than surroundings
-  const hi = pct(d, 0.97), lo = pct(d, 0.03);
-  const sign = Math.abs(lo) > Math.abs(hi) ? -1 : 1;                       // text lighter than bg -> flip
-  const top = sign > 0 ? hi : -lo;
-  const ink = new Uint8Array(w * h);
-  for (let i = 0; i < d.length; i++) ink[i] = d[i] * sign > top * 0.45 ? 1 : 0;
+// Remove big connected blobs (bezel, glare, borders). Characters are small; frames are huge.
+function removeBlobs(ink, w, h) {
+  const seen = new Uint8Array(w * h), stack = new Int32Array(w * h);
+  for (let i = 0; i < ink.length; i++) {
+    if (!ink[i] || seen[i]) continue;
+    let sp = 0, n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0; stack[sp++] = i; seen[i] = 1;
+    const members = [];
+    while (sp) {
+      const k = stack[--sp], x = k % w, y = (k / w) | 0; members.push(k); n++;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x > 0 && ink[k - 1] && !seen[k - 1]) { seen[k - 1] = 1; stack[sp++] = k - 1; }
+      if (x < w - 1 && ink[k + 1] && !seen[k + 1]) { seen[k + 1] = 1; stack[sp++] = k + 1; }
+      if (y > 0 && ink[k - w] && !seen[k - w]) { seen[k - w] = 1; stack[sp++] = k - w; }
+      if (y < h - 1 && ink[k + w] && !seen[k + w]) { seen[k + w] = 1; stack[sp++] = k + w; }
+    }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (bw > h * 1.15 || bh > h * 0.92 || n > w * h * 0.1) for (const k of members) ink[k] = 0;
+  }
   return ink;
 }
 
-// longest vertical run of rows that contain ink (the text line)
+// Candidate ink masks at several sensitivities / polarities (low light, glare and bezels vary a lot).
+export function inkMasks(gray, w, h) {
+  const small = boxBlur(gray, w, h, Math.max(1, Math.round(h / 55)));      // merges the dots into strokes
+  const sharp = boxBlur(gray, w, h, 1);                                    // for blurry frames, keep the thin strokes
+  const res = [];
+  for (const div of [3, 6]) {
+    const bg = boxBlur(gray, w, h, Math.max(4, Math.round(h / div)));      // local background
+    const d = new Float32Array(w * h);
+    for (let i = 0; i < d.length; i++) d[i] = bg[i] - small[i];           // >0 where darker than surroundings
+    const hi = pct(d, 0.97), lo = pct(d, 0.03);
+    const first = Math.abs(lo) > Math.abs(hi) ? -1 : 1;
+    for (const sign of [first, -first]) {
+      const top = sign > 0 ? hi : -lo; if (!(top > 0)) continue;
+      for (const f of [0.45, 0.3, 0.2, 0.12]) {
+        const ink = new Uint8Array(w * h);
+        for (let i = 0; i < d.length; i++) ink[i] = d[i] * sign > top * f ? 1 : 0;
+        res.push(removeBlobs(ink, w, h));
+      }
+    }
+  }
+  // Local-contrast normalised variants: lift faint text on dim/low-contrast displays.
+  const bg6 = boxBlur(gray, w, h, Math.max(4, Math.round(h / 6)));
+  for (const sm of [small, sharp]) {
+    const d = new Float32Array(w * h), d2 = new Float32Array(w * h);
+    for (let i = 0; i < d.length; i++) { d[i] = bg6[i] - sm[i]; d2[i] = d[i] * d[i]; }
+    const en = boxBlur(d2, w, h, Math.max(4, Math.round(h / 4)));
+    const nd = new Float32Array(w * h);
+    for (let i = 0; i < nd.length; i++) nd[i] = d[i] / (Math.sqrt(en[i]) + 3);
+    for (const sign of [1, -1]) for (const t of [0.9, 0.6, 1.2]) {
+      const ink = new Uint8Array(w * h);
+      for (let i = 0; i < nd.length; i++) ink[i] = nd[i] * sign > t ? 1 : 0;
+      res.push(removeBlobs(ink, w, h));
+    }
+  }
+  return res;
+}
+export const inkMask = (gray, w, h) => inkMasks(gray, w, h)[0];
+
+// the text line: among bands of ink rows, the heaviest one that is tall enough to be characters
 function textBand(ink, w, h) {
   const rows = new Float32Array(h);
   for (let y = 0; y < h; y++) { let c = 0; for (let x = 0; x < w; x++) c += ink[y * w + x]; rows[y] = c; }
-  const mx = Math.max(...rows); if (mx < 3) return null;
-  const on = Array.from(rows, (c) => c > mx * 0.18);
+  const ref = pct(rows, 0.9); if (ref < 3) return null;
+  const on = Array.from(rows, (c) => c > ref * 0.2);
   let best = null, y = 0;
   while (y < h) {
     if (!on[y]) { y++; continue; }
     let y1 = y, gap = 0;
     for (let k = y; k < h; k++) { if (on[k]) { y1 = k; gap = 0; } else if (++gap > 3) break; }
     const len = y1 - y + 1, weight = rows.slice(y, y1 + 1).reduce((a, b) => a + b, 0);
-    if (!best || weight > best.weight) best = { y0: y, y1, weight, len };
+    if (len >= h * 0.2 && len <= h * 0.95 && (!best || weight > best.weight)) best = { y0: y, y1, weight, len };
     y = y1 + 1;
   }
-  return best && best.len >= h * 0.2 ? best : null;
+  return best;
 }
 
-export function glyphs(gray, w, h) {
-  const ink = inkMask(gray, w, h), band = textBand(ink, w, h);
+export function glyphs(gray, w, h, inkIn) {
+  const ink = inkIn || inkMask(gray, w, h), band = textBand(ink, w, h);
   if (!band) return { glyphs: [], band: null, ink };
   const bh = band.y1 - band.y0 + 1;
   const col = new Float32Array(w);
@@ -113,10 +158,18 @@ export function parseReading(str) {
 }
 
 export function readImage(gray, w, h, templates) {
-  const { glyphs: gs, band, ink } = glyphs(gray, w, h);
-  const cls = gs.map((g) => classify(g, templates));
-  const text = cls.map((c) => c.ch).join('');
-  return { text, reading: parseReading(text), glyphs: gs, cls, band, ink };
+  let best = null;
+  for (const ink of inkMasks(gray, w, h)) {
+    const { glyphs: gs, band } = glyphs(gray, w, h, ink);
+    if (gs.length < 3) { if (!best) best = { text: '', reading: '', glyphs: gs, cls: [], band, ink, score: -1 }; continue; }
+    const cls = gs.map((g) => classify(g, templates));
+    const text = cls.map((c) => c.ch).join('');
+    const reading = parseReading(text);
+    const score = (reading ? 1000 : 0) + cls.filter((c) => /\d/.test(c.ch)).length * 10 + gs.length;
+    if (!best || score > best.score) best = { text, reading, glyphs: gs, cls, band, ink, score };
+    if (reading) break;                                    // good enough, stop early
+  }
+  return best;
 }
 
 // Learn from a confirmed reading: align typed chars (digits and '.') to the LAST glyphs.

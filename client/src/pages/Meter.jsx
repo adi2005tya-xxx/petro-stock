@@ -9,7 +9,7 @@ const NOZZLES = [
   { id: 3, label: 'Nozzle 3', fuel: 'Diesel' },
   { id: 4, label: 'Nozzle 4', fuel: 'Diesel' },
 ];
-const SCAN_MS = 350, MATCHES = 2, MAX_JUMP = 5000;       // litres between two scans that looks suspicious
+const SCAN_MS = 500, MATCHES = 2, MAX_JUMP = 5000;       // litres between two scans that looks suspicious
 const LOG_KEY = 'meter-log-v1', GLYPH_KEY = 'glyph-templates-v1';
 const inr = (n) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
@@ -26,7 +26,7 @@ export default function Meter() {
   const [msg, setMsg] = useState('');
   const video = useRef(), canvas = useRef(), maskRef = useRef(), stream = useRef(), timer = useRef();
   const templates = useRef(jget(GLYPH_KEY, null) || JSON.parse(JSON.stringify(seed)));
-  const streak = useRef({ val: '', n: 0 }), lastCap = useRef(null), liveRef = useRef(''), prevRef = useRef(null);
+  const busy = useRef(false), streak = useRef({ val: '', n: 0 }), lastCap = useRef(null), liveRef = useRef(''), prevRef = useRef(null);
 
   useEffect(() => stop, []);
   const nz = NOZZLES.find((n) => n.id == nozzleId);
@@ -48,7 +48,7 @@ export default function Meter() {
     setScanning(true); setStatus('Requesting camera… tap Allow when asked');
     await new Promise((r) => setTimeout(r, 50));
     try {
-      try { stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); }
+      try { stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
       catch (e) { if (e.name === 'NotAllowedError') throw e; stream.current = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
       video.current.srcObject = stream.current; await video.current.play();
     } catch (e) {
@@ -59,40 +59,62 @@ export default function Meter() {
     timer.current = setInterval(scanOnce, SCAN_MS);
   }
 
+  // Crop the guide box out of a video frame or still photo, clean it up and read it.
+  function analyse(src, sw0, sh0) {
+    const sw = sw0 * 0.9, sh = sh0 * 0.26;                                  // matches the guide box
+    const H = 112, W = Math.round((sw / sh) * H), c = canvas.current;
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(src, (sw0 - sw) / 2, (sh0 - sh) / 2, sw, sh, 0, 0, W, H);
+    const px = ctx.getImageData(0, 0, W, H).data, gray = new Uint8Array(W * H);
+    for (let i = 0; i < gray.length; i++) gray[i] = 0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2];
+    const r = readImage(gray, W, H, templates.current);
+    lastCap.current = r.glyphs;
+    const dbg = maskRef.current;                         // show what the reader sees (black = text)
+    if (dbg) {
+      dbg.width = W; dbg.height = H;
+      const dctx = dbg.getContext('2d'), im = dctx.createImageData(W, H);
+      for (let i = 0; i < W * H; i++) { const v = r.ink[i] ? 0 : 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+      dctx.putImageData(im, 0, 0);
+    }
+    setSeen(r.text); setLive(r.reading); liveRef.current = r.reading;
+    return r;
+  }
+
   function scanOnce() {
     const v = video.current;
-    if (!v?.videoWidth) return;
+    if (!v?.videoWidth || busy.current) return;
+    busy.current = true;
     try {
-      const sw = v.videoWidth * 0.9, sh = v.videoHeight * 0.26;            // matches the guide box
-      const H = 96, W = Math.round((sw / sh) * H), c = canvas.current;
-      c.width = W; c.height = H;
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, W, H);
-      const px = ctx.getImageData(0, 0, W, H).data, gray = new Uint8Array(W * H);
-      for (let i = 0; i < gray.length; i++) gray[i] = 0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2];
-      const r = readImage(gray, W, H, templates.current);
-      lastCap.current = r.glyphs;
-      const dbg = maskRef.current;                       // show what the reader sees (black = text)
-      if (dbg) {
-        dbg.width = W; dbg.height = H;
-        const dctx = dbg.getContext('2d'), im = dctx.createImageData(W, H);
-        for (let i = 0; i < W * H; i++) { const v = r.ink[i] ? 0 : 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
-        dctx.putImageData(im, 0, 0);
-      }
-      setSeen(r.text); setLive(r.reading); liveRef.current = r.reading;
+      const r = analyse(v, v.videoWidth, v.videoHeight);
       const st = streak.current, val = r.reading;
       if (val && prevRef.current != null && (+val < prevRef.current || +val - prevRef.current > MAX_JUMP)) {
         setStatus(`Read ${val}, which doesn't fit the previous reading (${prevRef.current}). Keep steady…`); st.val = ''; st.n = 0; return;
       }
       if (val && val === st.val) st.n++; else { st.val = val; st.n = val ? 1 : 0; }
       if (val && st.n >= MATCHES) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked'); }
-      else setStatus(val ? 'Reading… ' + val : 'Cannot read the number yet. Fill the box with the number line, reduce glare…');
+      else setStatus(val ? 'Reading… ' + val : 'Cannot read the number yet. Fill the box with the number line, hold steady, reduce glare…');
     } catch (e) { setStatus('Scan error: ' + (e.message || e)); }
+    finally { busy.current = false; }
   }
 
-  function captureNow() {           // freeze this frame; lets the app learn from it after you type the reading
-    navigator.vibrate?.(150); setValue(liveRef.current || ''); stop();
-    setStatus(liveRef.current ? 'Captured. Check the number.' : 'Could not read it. Type the reading below. The app will learn this display.');
+  // Take a sharp still photo (much clearer than a video frame) and read that.
+  async function captureNow() {
+    busy.current = true; setStatus('Taking a sharp photo…');
+    let r = null;
+    try {
+      const v = video.current, track = stream.current?.getVideoTracks()[0];
+      if (window.ImageCapture && track) {
+        const bmp = await createImageBitmap(await new window.ImageCapture(track).takePhoto());
+        const same = Math.abs(bmp.width / bmp.height - v.videoWidth / v.videoHeight) < 0.2;   // same orientation as the preview
+        if (same) r = analyse(bmp, bmp.width, bmp.height);
+      }
+    } catch { /* fall back to the video frame */ }
+    if (!r || !r.reading) { try { const r2 = analyse(video.current, video.current.videoWidth, video.current.videoHeight); if (!r || r2.reading) r = r2; } catch {} }
+    navigator.vibrate?.(150);
+    const val = r?.reading || '';
+    stop(); busy.current = false; setValue(val);
+    setStatus(val ? 'Captured. Check the number.' : 'Could not read it. Type the reading below. The app will learn this display.');
   }
 
   function confirm() {
@@ -142,7 +164,7 @@ export default function Meter() {
 
         <div className="row">
           {!scanning && <button className="primary" disabled={!nz} onClick={start}>📷 {value ? 'Rescan' : 'Start scanning'}</button>}
-          {scanning && <button className="primary" onClick={captureNow}>Capture now</button>}
+          {scanning && <button className="primary" onClick={captureNow}>📸 Capture (sharp photo)</button>}
           {scanning && <button onClick={stop}>Cancel</button>}
           {value !== '' && !scanning && <button className="primary" onClick={confirm}>Confirm</button>}
         </div>
