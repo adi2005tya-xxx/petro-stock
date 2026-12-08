@@ -9,7 +9,7 @@ const NOZZLES = [
   { id: 3, label: 'Nozzle 3', fuel: 'Diesel' },
   { id: 4, label: 'Nozzle 4', fuel: 'Diesel' },
 ];
-const SCAN_MS = 350, MATCHES = 3, MAX_JUMP = 5000;       // litres between two scans that looks suspicious
+const SCAN_MS = 350, MATCHES = 2, MAX_JUMP = 5000;       // litres between two scans that looks suspicious
 const LOG_KEY = 'meter-log-v1', GLYPH_KEY = 'glyph-templates-v1';
 const inr = (n) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
@@ -24,7 +24,7 @@ export default function Meter() {
   const [value, setValue] = useState('');
   const [status, setStatus] = useState('');
   const [msg, setMsg] = useState('');
-  const video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef();
+  const video = useRef(), canvas = useRef(), maskRef = useRef(), stream = useRef(), timer = useRef();
   const templates = useRef(jget(GLYPH_KEY, null) || JSON.parse(JSON.stringify(seed)));
   const streak = useRef({ val: '', n: 0 }), lastCap = useRef(null), liveRef = useRef(''), prevRef = useRef(null);
 
@@ -72,6 +72,13 @@ export default function Meter() {
       for (let i = 0; i < gray.length; i++) gray[i] = 0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2];
       const r = readImage(gray, W, H, templates.current);
       lastCap.current = r.glyphs;
+      const dbg = maskRef.current;                       // show what the reader sees (black = text)
+      if (dbg) {
+        dbg.width = W; dbg.height = H;
+        const dctx = dbg.getContext('2d'), im = dctx.createImageData(W, H);
+        for (let i = 0; i < W * H; i++) { const v = r.ink[i] ? 0 : 255; im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+        dctx.putImageData(im, 0, 0);
+      }
       setSeen(r.text); setLive(r.reading); liveRef.current = r.reading;
       const st = streak.current, val = r.reading;
       if (val && prevRef.current != null && (+val < prevRef.current || +val - prevRef.current > MAX_JUMP)) {
@@ -122,6 +129,7 @@ export default function Meter() {
           <div className="live">{live || '…'}</div>
         </div>
         <canvas ref={canvas} style={{ display: scanning ? 'block' : 'none', width: '100%', borderRadius: 6, border: '1px solid #d1d5db' }} />
+        <canvas ref={maskRef} style={{ display: scanning ? 'block' : 'none', width: '100%', borderRadius: 6, border: '1px solid #d1d5db' }} />
         {status && <small className="muted">{status}</small>}
         {scanning && <small className="muted">Reader sees: “{seen || '…'}” (? = not recognised)</small>}
 

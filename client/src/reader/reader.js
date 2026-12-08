@@ -53,7 +53,7 @@ function textBand(ink, w, h) {
 
 export function glyphs(gray, w, h) {
   const ink = inkMask(gray, w, h), band = textBand(ink, w, h);
-  if (!band) return { glyphs: [], band: null };
+  if (!band) return { glyphs: [], band: null, ink };
   const bh = band.y1 - band.y0 + 1;
   const col = new Float32Array(w);
   for (let x = 0; x < w; x++) for (let y = band.y0; y <= band.y1; y++) col[x] += ink[y * w + x];
@@ -88,7 +88,7 @@ export function glyphs(gray, w, h) {
     if (hr > 0.8 && wr < 0.15) continue;                       // thin tall bar = border, not a character
     out.push({ x0, x1, wr, hr, lowY, dot: hr < 0.3 && lowY > 0.45, vec });
   }
-  return { glyphs: out, band };
+  return { glyphs: out, band, ink };
 }
 
 const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return s / a.length; };
@@ -113,10 +113,10 @@ export function parseReading(str) {
 }
 
 export function readImage(gray, w, h, templates) {
-  const { glyphs: gs, band } = glyphs(gray, w, h);
+  const { glyphs: gs, band, ink } = glyphs(gray, w, h);
   const cls = gs.map((g) => classify(g, templates));
   const text = cls.map((c) => c.ch).join('');
-  return { text, reading: parseReading(text), glyphs: gs, cls, band };
+  return { text, reading: parseReading(text), glyphs: gs, cls, band, ink };
 }
 
 // Learn from a confirmed reading: align typed chars (digits and '.') to the LAST glyphs.
