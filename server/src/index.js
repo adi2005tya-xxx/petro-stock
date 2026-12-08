@@ -17,6 +17,8 @@ const wrap = (fn) => (req, res) => fn(req, res).catch((e) => {
 });
 const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
 
+app.get('/api/health', wrap(async (_, res) => { await q('SELECT 1'); res.json({ ok: true }); }));
+
 // ---------- Auth ----------
 app.post('/api/login', wrap(async (req, res) => {
   const { email, password } = req.body;

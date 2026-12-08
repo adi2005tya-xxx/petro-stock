@@ -21,12 +21,18 @@ export default function Meter() {
   const [status, setStatus] = useState('');
   const [msg, setMsg] = useState('');
   const [history, setHistory] = useState([]);
+  const [loadErr, setLoadErr] = useState('');
   const video = useRef(), canvas = useRef(), stream = useRef(), worker = useRef(), timer = useRef();
   const streak = useRef({ val: '', n: 0 });
   const busy = useRef(false);
 
   const loadHistory = () => api('/meter-readings').then(setHistory);
-  useEffect(() => { api('/nozzles').then(setNozzles); loadHistory(); return stop; }, []);
+  useEffect(() => {
+    api('/nozzles').then((n) => { setNozzles(n); if (n.length === 1) setNozzleId(String(n[0].id)); })
+      .catch(() => setLoadErr('Cannot reach the server. Deploy the backend and set VITE_API_URL (see README).'));
+    loadHistory().catch(() => {});
+    return stop;
+  }, []);
   useEffect(() => { setLast(null); if (nozzleId) api(`/nozzles/${nozzleId}/last-reading`).then(setLast); }, [nozzleId]);
 
   function stop() {
@@ -112,6 +118,8 @@ export default function Meter() {
     <div className="grid">
       <div className="card">
         <h3>Scan pump meter</h3>
+        {loadErr && <p className="err">{loadErr}</p>}
+        {!loadErr && nozzles.length === 0 && <small className="muted">Loading nozzles…</small>}
         <select value={nozzleId} onChange={(e) => { stop(); setLocked(''); setNozzleId(e.target.value); }}>
           <option value="">Select nozzle</option>
           {nozzles.map((n) => <option key={n.id} value={n.id}>{n.label} — {n.fuel}</option>)}
