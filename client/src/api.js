@@ -1,6 +1,7 @@
+const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 export const getToken = () => localStorage.getItem('token');
 export async function api(path, opts = {}) {
-  const res = await fetch('/api' + path, {
+  const res = await fetch(BASE + '/api' + path, {
     method: opts.method || 'GET',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() },
     body: opts.body ? JSON.stringify(opts.body) : undefined,

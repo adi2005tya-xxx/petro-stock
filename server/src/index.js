@@ -1,6 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import bcrypt from 'bcryptjs';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { pool, q } from './db.js';
 import { sign, requireAuth } from './auth.js';
 
@@ -187,6 +190,16 @@ app.get('/api/dashboard', managers, wrap(async (_, res) => {
 }));
 
 // ---------- Boot ----------
+// Create tables + sample data automatically on first start (empty database).
+async function ensureSchema() {
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../db');
+  const has = (await q("SELECT to_regclass('public.users') AS t")).rows[0].t;
+  if (has) return;
+  await pool.query(fs.readFileSync(path.join(dir, 'schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(path.join(dir, 'seed.sql'), 'utf8'));
+  console.log('Database initialised');
+}
+
 async function ensureOwner() {
   const { rows } = await q('SELECT 1 FROM users LIMIT 1');
   if (rows.length) return;
@@ -196,5 +209,5 @@ async function ensureOwner() {
 }
 
 const port = process.env.PORT || 4000;
-ensureOwner().then(() => app.listen(port, () => console.log(`API on :${port}`)))
+ensureSchema().then(ensureOwner).then(() => app.listen(port, () => console.log(`API on :${port}`)))
   .catch((e) => { console.error('Startup failed (is Postgres running?)', e.message); process.exit(1); });
