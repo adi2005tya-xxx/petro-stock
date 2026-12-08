@@ -72,7 +72,7 @@ export default function Meter() {
         setStatus('Camera on. Loading digit reader (first time needs internet)…');
         const { createWorker } = await import('tesseract.js');
         worker.current = await createWorker('eng');
-        await worker.current.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: '7' });
+        await worker.current.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: '7', user_defined_dpi: '300' });
       }
       setStatus('Hold the meter inside the box…');
       timer.current = setInterval(scanOnce, SCAN_MS);
@@ -82,29 +82,54 @@ export default function Meter() {
     }
   }
 
+  // Otsu threshold on a grayscale array
+  function otsu(gray) {
+    const h = new Array(256).fill(0); gray.forEach((g) => h[g]++);
+    const total = gray.length; let sum = 0; for (let i = 0; i < 256; i++) sum += i * h[i];
+    let wB = 0, sB = 0, best = 0, th = 128;
+    for (let i = 0; i < 256; i++) {
+      wB += h[i]; if (!wB) continue; const wF = total - wB; if (!wF) break;
+      sB += i * h[i]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2;
+      if (v > best) { best = v; th = i; }
+    }
+    return th;
+  }
+
   async function scanOnce() {
     if (busy.current || !video.current?.videoWidth) return;
     busy.current = true;
     try {
       const v = video.current, c = canvas.current;
       const sw = v.videoWidth * 0.9, sh = v.videoHeight * 0.34;
-      c.width = sw; c.height = sh;
+      const scale = 140 / sh;                       // normalise height so digits are a good size for OCR
+      const W = Math.round(sw * scale), H = 140;
+      c.width = W; c.height = H;
       const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, sw, sh);
-      const img = ctx.getImageData(0, 0, sw, sh), d = img.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const g = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
-        d[i] = d[i + 1] = d[i + 2] = Math.max(0, Math.min(255, (g - 128) * 1.6 + 128));
+      ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, W, H);
+      const px = ctx.getImageData(0, 0, W, H);
+      const gray = new Uint8Array(W * H);
+      for (let i = 0; i < gray.length; i++) gray[i] = 0.3 * px.data[i * 4] + 0.59 * px.data[i * 4 + 1] + 0.11 * px.data[i * 4 + 2];
+      const th = otsu(gray);
+      let best = null;
+      for (const invert of [false, true]) {          // dark-on-light, then light-on-dark
+        const out = ctx.createImageData(W, H);
+        for (let i = 0; i < gray.length; i++) {
+          const on = invert ? gray[i] <= th : gray[i] > th;     // text -> black on white background
+          const val = on ? 255 : 0;
+          out.data[i * 4] = out.data[i * 4 + 1] = out.data[i * 4 + 2] = invert ? 255 - val : val; out.data[i * 4 + 3] = 255;
+        }
+        ctx.putImageData(out, 0, 0);
+        const { data } = await worker.current.recognize(c);
+        const val = parseReading(data.text);
+        const score = val ? data.confidence + val.replace('.', '').length : -1;
+        if (!best || score > best.score) best = { val, score, text: data.text, img: out };
       }
-      ctx.putImageData(img, 0, 0);
-      const { data } = await worker.current.recognize(c);
-      const val = parseReading(data.text);
-      setLive(val);
-      setSeen((data.text || '').trim().slice(0, 40));
-      lastVal.current = val;
-      const s = streak.current;
-      if (val && val === s.val) s.n++; else { s.val = val; s.n = val ? 1 : 0; }
-      if (val && s.n >= STABLE_HITS) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked'); }
+      ctx.putImageData(best.img, 0, 0);               // show what the reader used
+      setSeen((best.text || '').trim().slice(0, 40));
+      setLive(best.val);
+      const val = best.val, st = streak.current;
+      if (val && val === st.val) st.n++; else { st.val = val; st.n = val ? 1 : 0; }
+      if (val && st.n >= STABLE_HITS) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked'); }
     } catch (e) { setStatus('Scan error: ' + (e.message || e)); }
     busy.current = false;
   }
@@ -138,7 +163,7 @@ export default function Meter() {
           <div className="guide" />
           <div className="live">{live || '…'}</div>
         </div>
-        <canvas ref={canvas} style={{ display: 'none' }} />
+        <canvas ref={canvas} style={{ display: scanning ? 'block' : 'none', width: '100%', borderRadius: 6, border: '1px solid #d1d5db' }} />
         {status && <small className="muted">{status}</small>}
         {scanning && <small className="muted">Reader sees: “{seen || 'nothing yet'}”</small>}
 
