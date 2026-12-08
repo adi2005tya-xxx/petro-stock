@@ -44,20 +44,41 @@ export default function Meter() {
 
   async function start() {
     setMsg(''); setValue(''); setLive(''); streak.current = { val: '', n: 0 };
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return setMsg('Camera not available here. Open the site with https:// in Chrome/Safari (not inside WhatsApp/Instagram browser).');
+    }
+    setScanning(true);                       // show the viewfinder first so the video can play
+    setStatus('Requesting camera… tap Allow when asked');
+    await new Promise((r) => setTimeout(r, 50));
     try {
-      setStatus('Starting camera…');
-      stream.current = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      video.current.srcObject = stream.current; await video.current.play();
+      try {
+        stream.current = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } }, audio: false });
+      } catch (e) {
+        if (e.name === 'NotAllowedError') throw e;
+        stream.current = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });  // any camera
+      }
+      video.current.srcObject = stream.current;
+      await video.current.play();
+    } catch (e) {
+      stop(); setStatus('');
+      return setMsg(e.name === 'NotAllowedError'
+        ? 'Camera permission denied. Tap the lock icon in the address bar > allow Camera, then try again.'
+        : 'Camera error: ' + (e.message || e.name));
+    }
+    try {
       if (!worker.current) {
-        setStatus('Loading digit reader…');
+        setStatus('Camera on. Loading digit reader (first time needs internet)…');
         const { createWorker } = await import('tesseract.js');
         worker.current = await createWorker('eng');
         await worker.current.setParameters({ tessedit_char_whitelist: '0123456789.', tessedit_pageseg_mode: '7' });
       }
-      setScanning(true); setStatus('Hold the meter inside the box…');
+      setStatus('Hold the meter inside the box…');
       timer.current = setInterval(scanOnce, SCAN_MS);
-    } catch (e) { stop(); setStatus(''); setMsg('Camera unavailable: ' + e.message + ' (allow camera access; page must be https)'); }
+    } catch (e) {
+      setStatus('');
+      setMsg('Digit reader failed to load: ' + (e.message || e) + '. Check internet, or type the reading below.');
+    }
   }
 
   async function scanOnce() {
@@ -81,7 +102,7 @@ export default function Meter() {
       const s = streak.current;
       if (val && val === s.val) s.n++; else { s.val = val; s.n = val ? 1 : 0; }
       if (val && s.n >= STABLE_HITS) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked'); }
-    } catch {}
+    } catch (e) { setStatus('Scan error: ' + (e.message || e)); }
     busy.current = false;
   }
 
