@@ -13,6 +13,6 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .login{max-width:340px;margin:12vh auto}
 .viewfinder{position:relative;background:#000;border-radius:10px;overflow:hidden}
 .viewfinder video{width:100%;display:block}
-.guide{position:absolute;left:5%;width:90%;top:33%;height:34%;border:3px solid #facc15;border-radius:8px;box-shadow:0 0 0 999px #0006}
+.guide{position:absolute;left:5%;width:90%;top:37%;height:26%;border:3px solid #facc15;border-radius:8px;box-shadow:0 0 0 999px #0006}
 .guide.ok{border-color:#22c55e}
 .live{position:absolute;bottom:8px;left:0;right:0;text-align:center;color:#fff;font:700 28px monospace;text-shadow:0 1px 4px #000}

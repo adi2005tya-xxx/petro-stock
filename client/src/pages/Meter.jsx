@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import seed from '../reader/seed.json';
+import { readImage, learn } from '../reader/reader.js';
 
 const RATES = { Petrol: 101.05, Diesel: 95.67 };
 const NOZZLES = [
@@ -7,24 +9,24 @@ const NOZZLES = [
   { id: 3, label: 'Nozzle 3', fuel: 'Diesel' },
   { id: 4, label: 'Nozzle 4', fuel: 'Diesel' },
 ];
-const EVERY_MS = 2000;      // auto-read interval while the camera is open
-const MATCHES = 2;          // same number this many times in a row = locked
-const MAX_TRIES = 12;       // then ask the user to tap "Read now"
-const KEY = 'meter-log-v1';
+const SCAN_MS = 350, MATCHES = 3, MAX_JUMP = 5000;       // litres between two scans that looks suspicious
+const LOG_KEY = 'meter-log-v1', GLYPH_KEY = 'glyph-templates-v1';
 const inr = (n) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const loadLog = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
-const saveLog = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l)); } catch {} };
+const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 export default function Meter() {
-  const [log, setLog] = useState(loadLog);
+  const [log, setLog] = useState(() => jget(LOG_KEY, []));
   const [nozzleId, setNozzleId] = useState('');
   const [scanning, setScanning] = useState(false);
   const [live, setLive] = useState('');
+  const [seen, setSeen] = useState('');
   const [value, setValue] = useState('');
   const [status, setStatus] = useState('');
   const [msg, setMsg] = useState('');
   const video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef();
-  const streak = useRef({ val: '', n: 0, tries: 0 }), busy = useRef(false), prevRef = useRef(null);
+  const templates = useRef(jget(GLYPH_KEY, null) || JSON.parse(JSON.stringify(seed)));
+  const streak = useRef({ val: '', n: 0 }), lastCap = useRef(null), liveRef = useRef(''), prevRef = useRef(null);
 
   useEffect(() => stop, []);
   const nz = NOZZLES.find((n) => n.id == nozzleId);
@@ -40,7 +42,7 @@ export default function Meter() {
   }
 
   async function start() {
-    setMsg(''); setValue(''); setLive(''); streak.current = { val: '', n: 0, tries: 0 };
+    setMsg(''); setValue(''); setLive(''); setSeen(''); lastCap.current = null; liveRef.current = ''; streak.current = { val: '', n: 0 };
     if (!navigator.mediaDevices?.getUserMedia)
       return setMsg('Camera not available here. Open the site with https:// in Chrome/Safari (not inside WhatsApp/Instagram browser).');
     setScanning(true); setStatus('Requesting camera… tap Allow when asked');
@@ -53,47 +55,51 @@ export default function Meter() {
       stop(); setStatus('');
       return setMsg(e.name === 'NotAllowedError' ? 'Camera permission denied. Tap the lock icon in the address bar > allow Camera, then try again.' : 'Camera error: ' + (e.message || e.name));
     }
-    setStatus('Hold the pump display in view, keep steady…');
-    timer.current = setInterval(readFrame, EVERY_MS);
+    setStatus('Put the number line inside the box and hold steady…');
+    timer.current = setInterval(scanOnce, SCAN_MS);
   }
 
-  async function readFrame(manual) {
-    if (busy.current || !video.current?.videoWidth) return;
-    busy.current = true;
-    const st = streak.current; st.tries++;
+  function scanOnce() {
+    const v = video.current;
+    if (!v?.videoWidth) return;
     try {
-      const v = video.current, c = canvas.current, w = Math.min(1024, v.videoWidth);
-      c.width = w; c.height = Math.round((v.videoHeight / v.videoWidth) * w);
-      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-      const image = c.toDataURL('image/jpeg', 0.8).split(',')[1];
-      setStatus('Reading…');
-      const res = await fetch('/api/read-meter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || 'Reader unavailable');
-      const val = j.reading;
-      setLive(val || '');
-      if (val && prevRef.current != null && +val < prevRef.current) {
-        setStatus(`Read ${val}, which is lower than the previous reading (${prevRef.current}). Keep steady…`); st.val = ''; st.n = 0;
-      } else if (val) {
-        if (val === st.val) st.n++; else { st.val = val; st.n = 1; }
-        if (manual === true || st.n >= MATCHES) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked'); }
-        else setStatus('Reading… ' + val);
-      } else setStatus('Cannot see the number yet. Move closer / reduce glare…');
-      if (!busy.current) return;
-      if (st.tries >= MAX_TRIES && streamActive()) { clearInterval(timer.current); setStatus('Tap “Read now” when the display is clear.'); }
-    } catch (e) { clearInterval(timer.current); setStatus(''); setMsg('Reader error: ' + (e.message || e) + ' You can type the reading below.'); }
-    busy.current = false;
+      const sw = v.videoWidth * 0.9, sh = v.videoHeight * 0.26;            // matches the guide box
+      const H = 96, W = Math.round((sw / sh) * H), c = canvas.current;
+      c.width = W; c.height = H;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, W, H);
+      const px = ctx.getImageData(0, 0, W, H).data, gray = new Uint8Array(W * H);
+      for (let i = 0; i < gray.length; i++) gray[i] = 0.3 * px[i * 4] + 0.59 * px[i * 4 + 1] + 0.11 * px[i * 4 + 2];
+      const r = readImage(gray, W, H, templates.current);
+      lastCap.current = r.glyphs;
+      setSeen(r.text); setLive(r.reading); liveRef.current = r.reading;
+      const st = streak.current, val = r.reading;
+      if (val && prevRef.current != null && (+val < prevRef.current || +val - prevRef.current > MAX_JUMP)) {
+        setStatus(`Read ${val}, which doesn't fit the previous reading (${prevRef.current}). Keep steady…`); st.val = ''; st.n = 0; return;
+      }
+      if (val && val === st.val) st.n++; else { st.val = val; st.n = val ? 1 : 0; }
+      if (val && st.n >= MATCHES) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked'); }
+      else setStatus(val ? 'Reading… ' + val : 'Cannot read the number yet. Fill the box with the number line, reduce glare…');
+    } catch (e) { setStatus('Scan error: ' + (e.message || e)); }
   }
-  const streamActive = () => !!stream.current;
+
+  function captureNow() {           // freeze this frame; lets the app learn from it after you type the reading
+    navigator.vibrate?.(150); setValue(liveRef.current || ''); stop();
+    setStatus(liveRef.current ? 'Captured. Check the number.' : 'Could not read it. Type the reading below. The app will learn this display.');
+  }
 
   function confirm() {
-    const r = +value;
+    const typed = String(value).trim(), r = +typed;
+    if (!(r >= 0)) return setMsg('Enter a valid reading.');
     if (prev && r < prev.reading) return setMsg(`⚠ Reading is lower than previous (${prev.reading}). Rescan or correct it.`);
+    if (prev && r - prev.reading > MAX_JUMP && !window.confirm(`That is ${(r - prev.reading).toFixed(2)} L since the last reading. Save anyway?`)) return;
+    let learned = false;
+    if (lastCap.current?.length) { learned = learn(templates.current, lastCap.current, typed); if (learned) jset(GLYPH_KEY, templates.current); }
     const entry = { nozzle: nz.id, reading: r, at: Date.now(), litres: prev ? litres : null, amount: prev ? Math.round(litres * rate * 100) / 100 : null };
-    const next = [entry, ...log]; setLog(next); saveLog(next);
+    const next = [entry, ...log]; setLog(next); jset(LOG_KEY, next);
     navigator.vibrate?.([60, 60, 60]);
-    setMsg(prev ? `Saved: ${litres} L × ${inr(rate)} = ${inr(entry.amount)}` : 'Starting reading saved. Scan again later to get the sale.');
-    setValue(''); setLive(''); setStatus('');
+    setMsg((prev ? `Saved: ${litres} L × ${inr(rate)} = ${inr(entry.amount)}` : 'Starting reading saved. Scan again later to get the sale.') + (learned ? ' (reader learned from this scan)' : ''));
+    setValue(''); setLive(''); setStatus(''); lastCap.current = null;
   }
 
   const totals = NOZZLES.map((n) => { const es = log.filter((e) => e.nozzle === n.id);
@@ -112,21 +118,23 @@ export default function Meter() {
 
         <div className="viewfinder" style={{ display: scanning ? 'block' : 'none' }}>
           <video ref={video} playsInline muted />
+          <div className="guide" />
           <div className="live">{live || '…'}</div>
         </div>
-        <canvas ref={canvas} style={{ display: 'none' }} />
+        <canvas ref={canvas} style={{ display: scanning ? 'block' : 'none', width: '100%', borderRadius: 6, border: '1px solid #d1d5db' }} />
         {status && <small className="muted">{status}</small>}
+        {scanning && <small className="muted">Reader sees: “{seen || '…'}” (? = not recognised)</small>}
 
         {nz && !scanning && (
-          <label>Reading (correct it if the scan is wrong)
-            <input type="number" step="0.001" value={value} onChange={(e) => setValue(e.target.value)} placeholder="Or type the reading" style={{ width: '100%' }} /></label>
+          <label>Reading (type it exactly as shown, with all decimals, if the scan is wrong)
+            <input type="number" step="0.001" value={value} onChange={(e) => setValue(e.target.value)} placeholder="e.g. 317635.470" style={{ width: '100%' }} /></label>
         )}
         {litres != null && <p className={litres < 0 ? 'err' : ''}>
           {value} − {prev.reading} = <b>{litres} L</b>{litres >= 0 && <> × {inr(rate)} = <b>{inr(litres * rate)}</b></>}</p>}
 
         <div className="row">
           {!scanning && <button className="primary" disabled={!nz} onClick={start}>📷 {value ? 'Rescan' : 'Start scanning'}</button>}
-          {scanning && <button className="primary" onClick={() => readFrame(true)}>Read now</button>}
+          {scanning && <button className="primary" onClick={captureNow}>Capture now</button>}
           {scanning && <button onClick={stop}>Cancel</button>}
           {value !== '' && !scanning && <button className="primary" onClick={confirm}>Confirm</button>}
         </div>
@@ -142,7 +150,7 @@ export default function Meter() {
         <table><thead><tr><th>Time</th><th>Nozzle</th><th>Reading</th><th>Litres</th><th>Amount</th></tr></thead>
           <tbody>{log.slice(0, 20).map((e, i) => <tr key={i}><td>{new Date(e.at).toLocaleString()}</td><td>{e.nozzle}</td><td>{e.reading}</td>
             <td>{e.litres ?? '—'}</td><td>{e.amount != null ? inr(e.amount) : '—'}</td></tr>)}</tbody></table>
-        {log.length > 0 && <button onClick={() => { if (window.confirm('Clear all saved readings?')) { setLog([]); saveLog([]); } }}>Clear history</button>}
+        {log.length > 0 && <button onClick={() => { if (window.confirm('Clear all saved readings?')) { setLog([]); jset(LOG_KEY, []); } }}>Clear history</button>}
       </div>
     </div>
   );
