@@ -93,7 +93,7 @@ export default function Meter() {
       }
       if (val && val === st.val) st.n++; else { st.val = val; st.n = val ? 1 : 0; }
       if (val && st.n >= MATCHES) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked'); }
-      else setStatus(val ? 'Reading… ' + val : 'Cannot read the number yet. Fill the box with the number line, hold steady, reduce glare…');
+      else setStatus(val ? 'Reading… ' + val : 'Cannot read yet. Move closer so the number is about half the box height, keep it level and steady, reduce glare…');
     } catch (e) { setStatus('Scan error: ' + (e.message || e)); }
     finally { busy.current = false; }
   }

@@ -43,6 +43,7 @@ function removeBlobs(ink, w, h) {
 // Candidate ink masks at several sensitivities / polarities (low light, glare and bezels vary a lot).
 export function inkMasks(gray, w, h) {
   const small = boxBlur(gray, w, h, Math.max(1, Math.round(h / 55)));      // merges the dots into strokes
+  const smooth = boxBlur(gray, w, h, Math.max(2, Math.round(h / 28)));       // for small, dotty text: fuse dots into strokes
   const sharp = boxBlur(gray, w, h, 1);                                    // for blurry frames, keep the thin strokes
   const res = [];
   for (const div of [3, 6]) {
@@ -61,8 +62,8 @@ export function inkMasks(gray, w, h) {
     }
   }
   // Local-contrast normalised variants: lift faint text on dim/low-contrast displays.
-  const bg6 = boxBlur(gray, w, h, Math.max(4, Math.round(h / 6)));
-  for (const sm of [small, sharp]) {
+  for (const bgDiv of [16, 8]) for (const sm of [sharp, small, smooth]) {      // small background window = band-pass: finds thin strokes, ignores shading
+    const bg6 = boxBlur(gray, w, h, Math.max(4, Math.round(h / bgDiv)));
     const d = new Float32Array(w * h), d2 = new Float32Array(w * h);
     for (let i = 0; i < d.length; i++) { d[i] = bg6[i] - sm[i]; d2[i] = d[i] * d[i]; }
     const en = boxBlur(d2, w, h, Math.max(4, Math.round(h / 4)));
@@ -136,18 +137,24 @@ export function glyphs(gray, w, h, inkIn) {
   return { glyphs: out, band, ink };
 }
 
-const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) { const d = a[i] - b[i]; s += d * d; } return s / a.length; };
+// Shape distance = 1 - correlation (ignores stroke thickness / brightness, so blurry live frames still match sharp templates).
+const norm = (v) => { let m = 0; for (let i = 0; i < v.length; i++) m += v[i]; m /= v.length; let q = 0; const o = new Float32Array(v.length);
+  for (let i = 0; i < v.length; i++) { o[i] = v[i] - m; q += o[i] * o[i]; } q = Math.sqrt(q) || 1; for (let i = 0; i < o.length; i++) o[i] /= q; return o; };
+const dist = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return 1 - s; };
+const tcache = new WeakMap();
+const normList = (list) => { let c = tcache.get(list); if (!c || c.n !== list.length) { c = { n: list.length, v: list.map(norm) }; tcache.set(list, c); } return c.v; };
 
 // templates: { '0': [number[]...], ..., '_': [..] }  ('_' = known non-digit such as N, Z, label letters)
-export function classify(g, templates, maxDist = 0.09) {
+export function classify(g, templates, maxDist = 0.4) {
   if (g.dot) return { ch: '.', d: 0 };
-  let best = { ch: '?', d: Infinity };
-  for (const [ch, list] of Object.entries(templates)) for (const t of list) {
-    const d = dist(g.vec, t);
-    if (d < best.d) best = { ch, d };
+  const gv = norm(g.vec);
+  let best = { ch: '?', d: Infinity }, second = Infinity;
+  for (const [ch, list] of Object.entries(templates)) {
+    const vs = normList(list);
+    for (const t of vs) { const d = dist(gv, t); if (d < best.d) { if (best.ch !== ch) second = Math.min(second, best.d); best = { ch, d }; } else if (ch !== best.ch && d < second) second = d; }
   }
   if (best.d > maxDist) return { ch: '?', d: best.d };
-  return { ch: best.ch === '_' ? '?' : best.ch, d: best.d };
+  return { ch: best.ch === '_' ? '?' : best.ch, d: best.d, margin: second - best.d };
 }
 
 // Turn the glyph string into a reading: the digit run left of '.', plus decimals.
