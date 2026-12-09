@@ -2,6 +2,7 @@
 // Env vars (Vercel > Settings > Environment Variables):
 //   GEMINI_API_KEY  (required)  free key from https://aistudio.google.com/apikey
 //   GEMINI_MODEL    (optional)  default gemini-3.5-flash-lite
+let thinkingSupported;                                           // undefined = untested
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   const key = process.env.GEMINI_API_KEY;
@@ -10,23 +11,27 @@ export default async function handler(req, res) {
   if (!image || image.length > 3_500_000) return res.status(400).json({ error: 'Missing or too large image' });
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
+  const payload = (thinkingOff) => JSON.stringify({
+    contents: [{ parts: [
+      { text:
+        'This is a photo of a fuel dispenser (petrol pump) electronic display. Find the cumulative total litres/volume counter: ' +
+        'one long number with a decimal point and usually 2-3 decimals (for example 317635.470 or 990684.662). ' +
+        'Ignore labels and tags such as "1N", "NOZZLE A1", "Cu.Vl", "Sale", and drop leading zeros. ' +
+        'Reply with ONLY JSON: {"reading":"<the number exactly as shown, with its decimals>"} ' +
+        'or {"reading":null} if no such number is clearly readable. Never guess digits you cannot see.' },
+      { inline_data: { mime_type: 'image/jpeg', data: image } },
+    ] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 60, responseMimeType: 'application/json',
+      ...(thinkingOff ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },    // no "thinking" = faster
+  });
+  const call = (thinkingOff) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+    { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: payload(thinkingOff) });
+
   try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        contents: [{ parts: [
-          { text:
-            'This is a photo of a fuel dispenser (petrol pump) electronic display. Find the cumulative total litres/volume counter: ' +
-            'one long number with a decimal point and usually 2-3 decimals (for example 317635.470 or 990684.662). ' +
-            'Ignore labels and tags such as "1N", "NOZZLE A1", "Cu.Vl", "Sale", and drop leading zeros. ' +
-            'Reply with ONLY JSON: {"reading":"<the number exactly as shown, with its decimals>"} ' +
-            'or {"reading":null} if no such number is clearly readable. Never guess digits you cannot see.' },
-          { inline_data: { mime_type: 'image/jpeg', data: image } },
-        ] }],
-        generationConfig: { temperature: 0, maxOutputTokens: 60, responseMimeType: 'application/json' },
-      }),
-    });
+    let r = thinkingSupported === false ? await call(false) : await call(true);
+    if (r.status === 400 && thinkingSupported !== false) {        // this model rejects the thinking setting: remember and retry without it
+      thinkingSupported = false; r = await call(false);
+    }
     const j = await r.json();
     if (!r.ok) {
       const code = j.error?.code || r.status;

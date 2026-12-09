@@ -7,8 +7,8 @@ const NOZZLES = [
   { id: 3, label: 'Nozzle 3', fuel: 'Diesel' },
   { id: 4, label: 'Nozzle 4', fuel: 'Diesel' },
 ];
-const EVERY_MS = 4000;       // auto-read interval (keeps within the free-tier request limit)
-const MATCHES = 2;           // same number this many times in a row = locked
+const GAP_MS = 1200;         // pause between auto-reads (next read starts right after the previous one finishes)
+const MATCHES = 1;           // lock on the first clear read; you still check it before Confirm
 const MAX_TRIES = 8;         // then wait for "Read now"
 const MAX_JUMP = 5000;       // litres between two readings that looks suspicious
 const KEY = 'meter-log-v1';
@@ -55,8 +55,7 @@ export default function Meter() {
       return setMsg(e.name === 'NotAllowedError' ? 'Camera permission denied. Tap the lock icon in the address bar > allow Camera, then try again.' : 'Camera error: ' + (e.message || e.name));
     }
     setStatus('Point at the pump display so the number is clear. Reading automatically…');
-    timer.current = setInterval(() => readFrame(false), EVERY_MS);
-    setTimeout(() => readFrame(false), 800);
+    timer.current = setTimeout(() => readFrame(false), 600);
   }
 
   // Grab the best image we can (sharp still if the browser supports it, else the video frame) as a base64 JPEG.
@@ -70,10 +69,10 @@ export default function Meter() {
         src = bmp; sw = bmp.width; sh = bmp.height;
       } catch { /* use the video frame */ }
     }
-    const scale = Math.min(1, 1280 / Math.max(sw, sh));
+    const scale = Math.min(1, 960 / Math.max(sw, sh));
     c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    return c.toDataURL('image/jpeg', 0.75).split(',')[1];
   }
 
   async function readFrame(manual) {
@@ -95,9 +94,10 @@ export default function Meter() {
         if (manual || st.n >= MATCHES) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked. Check it and Confirm.'); }
         else setStatus('Reading… ' + val + ' (confirming)');
       } else setStatus('Cannot see the number clearly. Move closer, hold steady, reduce glare…');
-      if (stream.current && st.tries >= MAX_TRIES) { clearInterval(timer.current); setStatus('Tap “Read now” when the display is clear.'); }
+      if (stream.current && st.tries >= MAX_TRIES) setStatus('Tap “Read now” when the display is clear.');
+      else if (stream.current && !manual) timer.current = setTimeout(() => readFrame(false), GAP_MS);
     } catch (e) {
-      clearInterval(timer.current);
+      clearTimeout(timer.current);
       setStatus(''); setMsg('Reader error: ' + (e.message || e) + '. You can type the reading below.');
     }
     busy.current = false;
