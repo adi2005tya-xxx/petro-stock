@@ -11,13 +11,20 @@ const GAP_MS = 1200;         // pause between auto-reads (next read starts right
 const MATCHES = 1;           // lock on the first clear read; you still check it before Confirm
 const MAX_TRIES = 8;         // then wait for "Read now"
 const MAX_JUMP = 5000;       // litres between two readings that looks suspicious
-const KEY = 'meter-log-v1';
+const KEY = 'meter-log-v1', LABEL_KEY = 'nozzle-labels-v1';
+const NEAR_L = 3000;         // a reading within this many litres above a nozzle's last reading can identify it
 const inr = (n) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const loadLog = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
 const saveLog = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l)); } catch {} };
+const loadLabels = () => { try { return JSON.parse(localStorage.getItem(LABEL_KEY)) || {}; } catch { return {}; } };
+const saveLabels = (l) => { try { localStorage.setItem(LABEL_KEY, JSON.stringify(l)); } catch {} };
 
 export default function Meter() {
   const [log, setLog] = useState(loadLog);
+  const [labels, setLabels] = useState(loadLabels);        // display tag (e.g. "1N", "A1") -> nozzle id
+  const [tag, setTag] = useState('');                       // tag seen on the last read
+  const [pickTag, setPickTag] = useState('');               // new tag waiting for the user to say which nozzle it is
+  const [auto, setAuto] = useState('');                      // how the nozzle was identified
   const [nozzleId, setNozzleId] = useState('');
   const [scanning, setScanning] = useState(false);
   const [live, setLive] = useState('');
@@ -26,11 +33,13 @@ export default function Meter() {
   const [msg, setMsg] = useState('');
   const video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef();
   const streak = useRef({ val: '', n: 0, tries: 0 }), busy = useRef(false), prevRef = useRef(null);
+  const logRef = useRef(log), labelsRef = useRef(labels), nozzleRef = useRef(''), manualRef = useRef(false);
 
   useEffect(() => stop, []);
   const nz = NOZZLES.find((n) => n.id == nozzleId);
   const prev = nz ? log.find((e) => e.nozzle === nz.id) : null;       // newest first
   prevRef.current = prev ? prev.reading : null;
+  logRef.current = log; labelsRef.current = labels; nozzleRef.current = nozzleId;
   const rate = nz ? RATES[nz.fuel] : 0;
   const litres = prev && value !== '' ? Math.round((value - prev.reading) * 1000) / 1000 : null;
 
@@ -41,7 +50,9 @@ export default function Meter() {
   }
 
   async function start() {
-    setMsg(''); setValue(''); setLive(''); streak.current = { val: '', n: 0, tries: 0 };
+    setMsg(''); setValue(''); setLive(''); setTag(''); setPickTag(''); setAuto('');
+    manualRef.current = manualRef.current && !!nozzleRef.current;   // only a nozzle picked by hand (not auto-detected) is kept
+    streak.current = { val: '', n: 0, tries: 0 };
     if (!navigator.mediaDevices?.getUserMedia)
       return setMsg('Camera not available here. Open the site with https:// in Chrome/Safari (not inside WhatsApp/Instagram browser).');
     setScanning(true); setStatus('Requesting camera… tap Allow when asked');
@@ -75,6 +86,15 @@ export default function Meter() {
     return c.toDataURL('image/jpeg', 0.75).split(',')[1];
   }
 
+  // Work out which nozzle a reading belongs to: display tag -> learned mapping, else nearest previous counter.
+  function resolveNozzle(label, val) {
+    if (label && labelsRef.current[label]) return { id: labelsRef.current[label], how: `display tag “${label}”` };
+    const near = NOZZLES.map((n) => ({ n, e: logRef.current.find((x) => x.nozzle === n.id) }))
+      .filter((c) => c.e && +val >= c.e.reading && +val - c.e.reading <= NEAR_L);
+    if (near.length === 1) return { id: near[0].n.id, how: `closest to ${near[0].n.label}'s last reading` };
+    return null;
+  }
+
   async function readFrame(manual) {
     if (busy.current || !video.current?.videoWidth) return;
     busy.current = true;
@@ -86,12 +106,23 @@ export default function Meter() {
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Reader unavailable (' + res.status + ')');
       const val = j.reading;
-      setLive(val || '');
-      if (val && prevRef.current != null && (+val < prevRef.current || +val - prevRef.current > MAX_JUMP)) {
-        setStatus(`Read ${val}, which doesn't fit the previous reading (${prevRef.current}). Adjust and try again…`); st.val = ''; st.n = 0;
+      setLive(val || ''); setTag(j.label || '');
+      let prevR = prevRef.current;
+      if (val && !manualRef.current) {                        // auto-detect which nozzle this is
+        const f = resolveNozzle(j.label, val);
+        if (f) { setNozzleId(String(f.id)); nozzleRef.current = String(f.id); setAuto(f.how); setPickTag('');
+          const pe = logRef.current.find((x) => x.nozzle === f.id); prevR = pe ? pe.reading : null; }
+        else prevR = null;
+      }
+      if (val && prevR != null && (+val < prevR || +val - prevR > MAX_JUMP)) {
+        setStatus(`Read ${val}, which doesn't fit the previous reading (${prevR}). Adjust and try again…`); st.val = ''; st.n = 0;
       } else if (val) {
         if (val === st.val) st.n++; else { st.val = val; st.n = 1; }
-        if (manual || st.n >= MATCHES) { navigator.vibrate?.(150); setValue(val); stop(); setStatus('Reading locked. Check it and Confirm.'); }
+        if (manual || st.n >= MATCHES) {
+          navigator.vibrate?.(150); setValue(val); stop();
+          if (!nozzleRef.current && j.label) setPickTag(j.label);       // unknown tag: ask once which nozzle it is
+          setStatus(nozzleRef.current ? 'Reading locked. Check it and Confirm.' : 'Reading locked. Which nozzle is this?');
+        }
         else setStatus('Reading… ' + val + ' (confirming)');
       } else setStatus('Cannot see the number clearly. Move closer, hold steady, reduce glare…');
       if (stream.current && st.tries >= MAX_TRIES) setStatus('Tap “Read now” when the display is clear.');
@@ -105,14 +136,17 @@ export default function Meter() {
 
   function confirm() {
     const typed = String(value).trim(), r = +typed;
+    if (!nz) return setMsg('Choose the nozzle first.');
     if (!(r >= 0) || typed === '') return setMsg('Enter a valid reading.');
     if (prev && r < prev.reading) return setMsg(`⚠ Reading is lower than previous (${prev.reading}). Rescan or correct it.`);
     if (prev && r - prev.reading > MAX_JUMP && !window.confirm(`That is ${(r - prev.reading).toFixed(2)} L since the last reading. Save anyway?`)) return;
+    if (tag && labelsRef.current[tag] !== nz.id) { const nl = { ...labelsRef.current, [tag]: nz.id }; setLabels(nl); saveLabels(nl); }   // remember tag -> nozzle
     const entry = { nozzle: nz.id, reading: r, at: Date.now(), litres: prev ? litres : null, amount: prev ? Math.round(litres * rate * 100) / 100 : null };
     const next = [entry, ...log]; setLog(next); saveLog(next);
     navigator.vibrate?.([60, 60, 60]);
     setMsg(prev ? `Saved: ${litres} L × ${inr(rate)} = ${inr(entry.amount)}` : 'Starting reading saved. Scan again later to get the sale.');
-    setValue(''); setLive(''); setStatus('');
+    setValue(''); setLive(''); setStatus(''); setTag(''); setAuto(''); setPickTag('');
+    setNozzleId(''); nozzleRef.current = ''; manualRef.current = false;     // next scan auto-detects again
   }
 
   const totals = NOZZLES.map((n) => { const es = log.filter((e) => e.nozzle === n.id);
@@ -122,10 +156,16 @@ export default function Meter() {
     <div className="grid">
       <div className="card">
         <h3>Scan pump meter</h3>
-        <select value={nozzleId} onChange={(e) => { stop(); setValue(''); setMsg(''); setNozzleId(e.target.value); }}>
-          <option value="">Select nozzle</option>
+        <select value={nozzleId} onChange={(e) => { if (!scanning) { setValue(''); setMsg(''); } if (scanning) stop(); setNozzleId(e.target.value); setPickTag(''); setAuto(e.target.value ? 'chosen by you' : ''); manualRef.current = !!e.target.value; }}>
+          <option value="">Auto-detect nozzle</option>
           {NOZZLES.map((n) => <option key={n.id} value={n.id}>{n.label} — {n.fuel} @ {inr(RATES[n.fuel])}/L</option>)}
         </select>
+        {nz && auto && <small className="muted">Nozzle: <b>{nz.label}</b> ({auto})</small>}
+        {pickTag && !nz && (
+          <div className="card" style={{ background: '#fef3c7' }}>
+            <b>New display tag “{pickTag}”. Which nozzle is it?</b>
+            <div className="row">{NOZZLES.map((n) => <button key={n.id} onClick={() => { setNozzleId(String(n.id)); nozzleRef.current = String(n.id); setAuto(`display tag “${pickTag}” (saved)`); setPickTag(''); }}>{n.label}<br /><small>{n.fuel}</small></button>)}</div>
+          </div>)}
         {nz && (prev ? <small className="muted">Previous reading: <b>{prev.reading}</b> ({new Date(prev.at).toLocaleString()})</small>
           : <small className="muted">No previous reading – this scan becomes the starting point.</small>)}
 
@@ -144,7 +184,7 @@ export default function Meter() {
           {value} − {prev.reading} = <b>{litres} L</b>{litres >= 0 && <> × {inr(rate)} = <b>{inr(litres * rate)}</b></>}</p>}
 
         <div className="row">
-          {!scanning && <button className="primary" disabled={!nz} onClick={start}>📷 {value ? 'Rescan' : 'Start scanning'}</button>}
+          {!scanning && <button className="primary" onClick={start}>📷 {value ? 'Rescan' : 'Start scanning'}</button>}
           {scanning && <button className="primary" onClick={() => readFrame(true)}>📸 Read now</button>}
           {scanning && <button onClick={stop}>Cancel</button>}
           {value !== '' && !scanning && <button className="primary" onClick={confirm}>Confirm</button>}

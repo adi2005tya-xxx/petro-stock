@@ -17,11 +17,13 @@ export default async function handler(req, res) {
         'This is a photo of a fuel dispenser (petrol pump) electronic display. Find the cumulative total litres/volume counter: ' +
         'one long number with a decimal point and usually 2-3 decimals (for example 317635.470 or 990684.662). ' +
         'Ignore labels and tags such as "1N", "NOZZLE A1", "Cu.Vl", "Sale", and drop leading zeros. ' +
-        'Reply with ONLY JSON: {"reading":"<the number exactly as shown, with its decimals>"} ' +
-        'or {"reading":null} if no such number is clearly readable. Never guess digits you cannot see.' },
+        'Also find the nozzle identifier shown on the same display: a short tag such as "1N" at the start of the number line, or the code in a ' +
+        'label like "NOZZLE A1" (give just "A1"). If no nozzle tag is visible use null. ' +
+        'Reply with ONLY JSON: {"reading":"<the number exactly as shown, with its decimals>","label":"<nozzle tag or null>"}. ' +
+        'Use {"reading":null,"label":null} if no litre counter is clearly readable. Never guess digits you cannot see.' },
       { inline_data: { mime_type: 'image/jpeg', data: image } },
     ] }],
-    generationConfig: { temperature: 0, maxOutputTokens: 60, responseMimeType: 'application/json',
+    generationConfig: { temperature: 0, maxOutputTokens: 80, responseMimeType: 'application/json',
       ...(thinkingOff ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },    // no "thinking" = faster
   });
   const call = (thinkingOff) => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -41,7 +43,8 @@ export default async function handler(req, res) {
     let out = {};
     try { out = JSON.parse(text.match(/\{[\s\S]*\}/)[0]); } catch { /* unreadable reply */ }
     const m = out.reading != null ? String(out.reading).replace(/,/g, '').match(/\d+(\.\d+)?/) : null;
-    res.json({ reading: m ? m[0].replace(/^0+(?=\d)/, '') : null });
+    const label = out.label ? String(out.label).toUpperCase().replace(/NOZZLE/g, '').replace(/[^A-Z0-9]/g, '').slice(0, 6) : '';
+    res.json({ reading: m ? m[0].replace(/^0+(?=\d)/, '') : null, label: label || null });
   } catch (e) {
     res.status(502).json({ error: e.message });
   }
