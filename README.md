@@ -10,6 +10,9 @@ Petrol pump manager: camera meter scan -> automatic sales, fuel stock, dashboard
 ## Local
 `docker compose up -d`, then `cd server && npm i && npm start`, `cd client && npm i && npm run dev`.
 
-## Meter reading
-Free, on-device reader for dot-matrix LCD displays (`client/src/reader/`). It starts with built-in digit shapes and learns your display
-whenever you confirm a reading. No API key or backend needed.
+## Meter reading (free Gemini vision)
+The scanner sends a camera frame to `client/api/read-meter.js` (Vercel function) which asks Google Gemini to read the litre counter.
+1. Get a free key: https://aistudio.google.com/apikey (no billing needed).
+2. Vercel > project > Settings > Environment Variables: `GEMINI_API_KEY` = your key. Optional: `GEMINI_MODEL` (default `gemini-2.5-flash-lite`).
+3. Root Directory = `client`. Redeploy.
+Free-tier requests may be used by Google to improve its products; do not photograph anything private.

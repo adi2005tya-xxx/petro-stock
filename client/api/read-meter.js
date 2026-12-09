@@ -1,0 +1,43 @@
+// Vercel serverless function: reads the litre counter from a photo of a pump display using Google Gemini (free tier).
+// Env vars (Vercel > Settings > Environment Variables):
+//   GEMINI_API_KEY  (required)  free key from https://aistudio.google.com/apikey
+//   GEMINI_MODEL    (optional)  default gemini-2.5-flash-lite
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY is not set in Vercel' });
+  const { image } = req.body || {};                        // base64 JPEG without the data: prefix
+  if (!image || image.length > 3_500_000) return res.status(400).json({ error: 'Missing or too large image' });
+  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ parts: [
+          { text:
+            'This is a photo of a fuel dispenser (petrol pump) electronic display. Find the cumulative total litres/volume counter: ' +
+            'one long number with a decimal point and usually 2-3 decimals (for example 317635.470 or 990684.662). ' +
+            'Ignore labels and tags such as "1N", "NOZZLE A1", "Cu.Vl", "Sale", and drop leading zeros. ' +
+            'Reply with ONLY JSON: {"reading":"<the number exactly as shown, with its decimals>"} ' +
+            'or {"reading":null} if no such number is clearly readable. Never guess digits you cannot see.' },
+          { inline_data: { mime_type: 'image/jpeg', data: image } },
+        ] }],
+        generationConfig: { temperature: 0, maxOutputTokens: 60, responseMimeType: 'application/json' },
+      }),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      const code = j.error?.code || r.status;
+      return res.status(code === 429 ? 429 : 502).json({ error: (code === 429 ? 'Free limit reached, wait a minute. ' : '') + (j.error?.message || 'Gemini error') });
+    }
+    const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+    let out = {};
+    try { out = JSON.parse(text.match(/\{[\s\S]*\}/)[0]); } catch { /* unreadable reply */ }
+    const m = out.reading != null ? String(out.reading).replace(/,/g, '').match(/\d+(\.\d+)?/) : null;
+    res.json({ reading: m ? m[0].replace(/^0+(?=\d)/, '') : null });
+  } catch (e) {
+    res.status(502).json({ error: e.message });
+  }
+}
