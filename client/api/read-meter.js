@@ -1,14 +1,14 @@
 // Vercel serverless function: reads the litre counter from a photo of a pump display using Google Gemini (free tier).
 // Env vars (Vercel > Settings > Environment Variables):
 //   GEMINI_API_KEY  (required)  free key from https://aistudio.google.com/apikey
-//   GEMINI_MODEL    (optional)  default gemini-2.5-flash-lite
+//   GEMINI_MODEL    (optional)  default gemini-3.5-flash-lite
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   const key = process.env.GEMINI_API_KEY;
   if (!key) return res.status(500).json({ error: 'GEMINI_API_KEY is not set in Vercel' });
   const { image } = req.body || {};                        // base64 JPEG without the data: prefix
   if (!image || image.length > 3_500_000) return res.status(400).json({ error: 'Missing or too large image' });
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+  const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
