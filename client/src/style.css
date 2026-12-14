@@ -6,9 +6,9 @@
   --radius:18px; --shadow:0 1px 2px rgba(15,31,23,.06),0 6px 20px rgba(15,31,23,.06);
   --brand-2:#18a857; --bar-1:#0b5f2f; --bar-2:#13994d;
   --petrol:#ea580c; --diesel:#1e3a8a;
-  --nav-h:68px;
+  --nav-h:68px; color-scheme:light;
 }
-@media (prefers-color-scheme: dark){
+@media (prefers-color-scheme: never-dark){
   :root{ --bg:#0c1210; --surface:#151d19; --surface-2:#1b2521; --text:#e8f1ec; --muted:#93a39a; --line:#26332d;
     --brand:#2fb866; --brand-700:#26a05a; --brand-50:#12261b; --brand-100:#1a3a28; --amber:#f5b94a; --amber-50:#2b2212;
     --danger:#ff6b5f; --danger-50:#2d1613; --ok:#4cd07f; --shadow:0 1px 2px rgba(0,0,0,.4),0 6px 20px rgba(0,0,0,.3);
@@ -157,7 +157,7 @@ input[type=range]{accent-color:var(--brand);width:100%}
 /* ===== Fuel colours: Petrol = orange, Diesel = dark blue. The whole app takes the colour of the selected fuel. ===== */
 :root[data-fuel=Petrol]{--brand:#ea580c;--brand-700:#9a3412;--brand-50:#fff1e6;--brand-100:#fed7aa;--brand-2:#fb923c;--bar-1:#9a3412;--bar-2:#ea580c}
 :root[data-fuel=Diesel]{--brand:#1e3a8a;--brand-700:#172554;--brand-50:#e8eefc;--brand-100:#c7d5f7;--brand-2:#3558c4;--bar-1:#172554;--bar-2:#1e40af}
-@media (prefers-color-scheme: dark){
+@media (prefers-color-scheme: never-dark){
   :root[data-fuel=Petrol]{--brand:#fb923c;--brand-700:#fdba74;--brand-50:#2d1a0c;--brand-100:#4a2a10;--brand-2:#f97316;--bar-1:#9a3412;--bar-2:#c2410c}
   :root[data-fuel=Diesel]{--brand:#7c9bff;--brand-700:#b3c4ff;--brand-50:#101a3a;--brand-100:#1d2c63;--brand-2:#4f73e6;--bar-1:#172554;--bar-2:#2446b8}
 }
@@ -324,7 +324,7 @@ button{padding:9px 13px;font-size:14px;border-radius:12px}
 
 /* ===== Slight orange / blue shades for petrol and diesel in the report ===== */
 :root{--petrol-50:#fff1e6;--diesel-50:#e8eefc}
-@media (prefers-color-scheme: dark){:root{--petrol-50:#2d1a0c;--diesel-50:#101a3a}}
+@media (prefers-color-scheme: never-dark){:root{--petrol-50:#2d1a0c;--diesel-50:#101a3a}}
 .tint{border-radius:10px;padding:6px 9px}.tint.Petrol{background:var(--petrol-50)}.tint.Diesel{background:var(--diesel-50)}
 .tbl tbody.grp.Petrol td{background:var(--petrol-50)}.tbl tbody.grp.Diesel td{background:var(--diesel-50)}
 .tbl .gh td{padding-bottom:2px;border-bottom:0}
