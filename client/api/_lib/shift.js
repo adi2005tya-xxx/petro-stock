@@ -1,5 +1,5 @@
 import { query } from './db.js';
-import { NOZZLES, TANKS, FUELS, DEFAULT_RATES } from '../../shared/pump.js';
+import { NOZZLES, TANKS, FUELS, DEFAULT_RATES, ASSUMED_OPENINGS, ASSUMED_STOCK } from '../../shared/pump.js';
 
 export const r2 = (n) => Math.round(n * 100) / 100;
 export const r3 = (n) => Math.round(n * 1000) / 1000;
@@ -16,7 +16,7 @@ const SHIFT_COLS = `id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no
 export async function nextInfo() {
   const last = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0];
   const out = { date: todayIST(), no: 1, rates: DEFAULT_RATES, openings: {}, opening_litres: {}, prev_litres: {}, first: !last };
-  if (!last) return out;
+  if (!last) { out.openings = { ...ASSUMED_OPENINGS }; out.opening_litres = { ...ASSUMED_STOCK }; return out; }     // first shift: assume a starting point for now
   out.no = last.shift_no === 1 ? 2 : 1;
   out.date = last.shift_no === 1 ? last.shift_date : addDay(last.shift_date);
   out.rates = last.rates;
@@ -30,9 +30,9 @@ export async function nextInfo() {
 export async function loadShift(id) {
   const s = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE id=$1`, [id])).rows[0];
   if (!s) return null;
-  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.source, w.name AS worker
+  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.source, m.opening_source, w.name AS worker
     FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id])).rows;
-  const dips = (await query(`SELECT tank, dip::float8 AS dip, litres::float8 AS litres, opening_litres::float8 AS opening_litres, source FROM shift_dips WHERE shift_id=$1 ORDER BY tank`, [id])).rows;
+  const dips = (await query(`SELECT tank, dip::float8 AS dip, litres::float8 AS litres, opening_litres::float8 AS opening_litres, source, opening_source FROM shift_dips WHERE shift_id=$1 ORDER BY tank`, [id])).rows;
   const receipts = (await query(`SELECT id, tank, litres::float8 AS litres, note FROM shift_receipts WHERE shift_id=$1 ORDER BY id`, [id])).rows;
   const extras = (await query(`SELECT e.id, e.item, e.amount::float8 AS amount, e.worker_id, w.name AS worker
     FROM shift_extras e LEFT JOIN workers w ON w.id = e.worker_id WHERE e.shift_id=$1 ORDER BY e.id`, [id])).rows;
@@ -61,17 +61,21 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
     const ok = m.closing != null && m.opening != null;
     const litres = ok ? r3(m.closing - m.opening) : null;
     return { nozzle_id: n.id, label: n.label, fuel: n.fuel, tank: n.tank, opening: m.opening ?? null, closing: m.closing ?? null, litres,
-      rate: rates[n.fuel], amount: litres === null ? null : r2(litres * rates[n.fuel]), worker_id: m.worker_id ?? null, worker: m.worker ?? null, source: m.source ?? null };
+      rate: rates[n.fuel], amount: litres === null ? null : r2(litres * rates[n.fuel]), worker_id: m.worker_id ?? null, worker: m.worker ?? null, source: m.source ?? null, opening_assumed: m.opening_source === 'assumed' };
   });
   const fuelTotals = {};
   for (const f of FUELS) { const rs = rows.filter((r) => r.fuel === f && r.litres !== null); fuelTotals[f] = { litres: r3(sum(rs, (r) => r.litres)), amount: r2(sum(rs, (r) => r.amount)) }; }
+  const machines = [...new Set(NOZZLES.map((n) => n.machine))].map((mn) => {
+    const rs = rows.filter((r) => NOZZLES.find((n) => n.id === r.nozzle_id).machine === mn);
+    return { machine: mn, amount: r2(sum(rs.filter((r) => r.amount !== null), (r) => r.amount)), rows: rs.map((r) => ({ label: r.label, fuel: r.fuel, litres: r.litres, amount: r.amount, worker: r.worker })) };
+  });
   const stock = TANKS.map((t) => {
     const d = dips.find((x) => x.tank === t.id) || {};
     const rec = r2(sum(receipts.filter((r) => r.tank === t.id), (r) => r.litres));
     const sold = r3(sum(rows.filter((r) => r.tank === t.id && r.litres !== null), (r) => r.litres));
     const opening = d.opening_litres ?? null;
     const expected = opening === null ? null : r2(opening + rec - sold);
-    return { tank: t.id, label: t.label, fuel: t.fuel, opening_litres: opening, receipts: rec, sold, expected, dip: d.dip ?? null, litres: d.litres ?? null,
+    return { tank: t.id, label: t.label, fuel: t.fuel, opening_assumed: d.opening_source === 'assumed', opening_litres: opening, receipts: rec, sold, expected, dip: d.dip ?? null, litres: d.litres ?? null,
       variance: d.litres != null && expected !== null ? r2(d.litres - expected) : null };
   });
   const confirmed = entries.filter((e) => e.confirmed);
@@ -91,7 +95,8 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
   const extrasTotal = r2(sum(extras, (e) => e.amount));
   const fuel = r2(sum(FUELS, (f) => fuelTotals[f].amount));
   const sales = r2(fuel + extrasTotal);
-  return { shift: { date: shift.shift_date, no: shift.shift_no }, rates, stock, meters: rows, fuelTotals,
+  const assumed = [...rows.filter((r) => r.opening_assumed).map((r) => r.label + ' opening reading'), ...stock.filter((t) => t.opening_assumed).map((t) => t.label + ' opening stock')];
+  return { shift: { date: shift.shift_date, no: shift.shift_no }, assumed, rates, stock, meters: rows, machines, fuelTotals,
     extras: { items: extras.map((e) => ({ item: e.item, amount: e.amount, worker: e.worker })), total: extrasTotal },
     debt, payments, totals: { fuel, extras: extrasTotal, sales, debt: debt.total, after_debt: r2(sales - debt.total) } };
 }

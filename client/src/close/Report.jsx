@@ -9,6 +9,7 @@ export default function ShiftReport({ s }) {
   for (const m of s.meters) if (m.worker && m.litres != null) { const x = (bySales[m.worker] ||= { litres: 0, amount: 0 }); x.litres += m.litres; x.amount += m.amount; }
   return (
     <div className="report">
+      {s.assumed?.length > 0 && <div className="warnbox">These opening values were <b>assumed</b> (first shift): {s.assumed.join(', ')}. The litres and amounts depend on them.</div>}
       <div className="card">
         <h3>1 · Dip &amp; stock</h3>
         {s.stock.map((t) => { const warn = t.variance != null && Math.abs(t.variance) > STOCK_WARN_LITRES; return (
@@ -37,7 +38,11 @@ export default function ShiftReport({ s }) {
 
       <div className="card">
         <h3>3 · Machine-wise total</h3>
-        {s.meters.map((m) => <div key={m.nozzle_id} className="kv"><span>{m.label} <small className="muted">{m.worker || '—'}</small></span><b>{fmtL(m.litres)} L · {fmtR(m.amount)}</b></div>)}
+        {(s.machines || []).map((mc) => (
+          <div key={mc.machine} className="blk">
+            <div className="kv total"><b>Machine {mc.machine}</b><b>{fmtR(mc.amount)}</b></div>
+            {mc.rows.map((r) => <div key={r.label} className="kv sub"><span>{r.label} <Fuel f={r.fuel} /> <small className="muted">{r.worker || '—'}</small></span><b>{fmtL(r.litres)} L · {fmtR(r.amount)}</b></div>)}
+          </div>))}
         {Object.keys(bySales).length > 0 && <><h4>By salesperson</h4>
           {Object.entries(bySales).map(([w, x]) => <div key={w} className="kv"><span>{w}</span><b>{fmtL(Math.round(x.litres * 1000) / 1000)} L · {fmtR(Math.round(x.amount * 100) / 100)}</b></div>)}</>}
       </div>

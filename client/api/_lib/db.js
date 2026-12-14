@@ -124,6 +124,8 @@ CREATE TABLE IF NOT EXISTS dip_charts (
   litres NUMERIC(12,2) NOT NULL,
   PRIMARY KEY (tank, dip)
 );
+ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
+ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 `;
 
 export function init() {                                   // creates the tables on first use

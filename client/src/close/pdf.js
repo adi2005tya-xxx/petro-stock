@@ -13,6 +13,7 @@ export async function makeShiftPdf(s, meta = {}) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); y += 18;
   doc.text(`Date: ${s.shift.date}    Shift: ${s.shift.no}    Petrol ${rs(s.rates.Petrol)}/L    Diesel ${rs(s.rates.Diesel)}/L`, M, y); y += 13;
   if (meta.lockedBy || meta.lockedAt) { doc.setTextColor(110); doc.text(`Closed by ${meta.lockedBy || ''} ${meta.lockedAt ? 'on ' + new Date(meta.lockedAt).toLocaleString('en-IN') : ''}`, M, y); doc.setTextColor(0); y += 8; }
+  if (s.assumed?.length) { doc.setTextColor(180, 60, 0); doc.text('Note: assumed opening values (first shift): ' + s.assumed.join(', '), M, y + 4); doc.setTextColor(0); y += 12; }
   const head = { fillColor: [15, 122, 61], textColor: 255, fontSize: 9 };
   const section = (title) => { y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > 770) { doc.addPage(); y = 44; } doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(title, M, y); y += 5; };
   const table = (o) => { autoTable(doc, { startY: y, margin: { left: M, right: M }, styles: { fontSize: 8.5, cellPadding: 3 }, headStyles: head, ...o }); y = doc.lastAutoTable.finalY; };
@@ -22,10 +23,10 @@ export async function makeShiftPdf(s, meta = {}) {
   table({ head: [['Tank', 'Opening L', 'Received L', 'Sold L', 'Expected L', 'Dip L', 'Difference L']],
     body: s.stock.map((t) => [t.label, lt(t.opening_litres), lt(t.receipts), lt(t.sold), lt(t.expected), lt(t.litres), t.variance == null ? '-' : (t.variance > 0 ? '+' : '') + lt(t.variance)]) });
   section('2. Meter readings  (closing - opening) x price');
-  table({ head: [['Nozzle', 'Fuel', 'Opening', 'Closing', 'Litres', 'Price', 'Amount']],
+  table({ head: [['Meter', 'Fuel', 'Opening', 'Closing', 'Litres', 'Price', 'Amount']],
     body: s.meters.map((m) => [m.label, m.fuel, lt(m.opening), lt(m.closing), lt(m.litres), rs(m.rate), rs(m.amount)]) });
   section('3. Machine-wise total');
-  table({ head: [['Nozzle', 'Salesperson', 'Litres', 'Amount']], body: s.meters.map((m) => [m.label, m.worker || '-', lt(m.litres), rs(m.amount)]) });
+  table({ head: [['Machine', 'Meter', 'Salesperson', 'Litres', 'Amount']], body: (s.machines || []).flatMap((mc) => [...mc.rows.map((r) => ['Machine ' + mc.machine, r.label, r.worker || '-', lt(r.litres), rs(r.amount)]), ['Machine ' + mc.machine + ' total', '', '', '', rs(mc.amount)]]) });
   section('4. Petrol and Diesel total');
   table({ head: [['Fuel', 'Litres', 'Amount']], body: [['Petrol', lt(s.fuelTotals.Petrol.litres), rs(s.fuelTotals.Petrol.amount)], ['Diesel', lt(s.fuelTotals.Diesel.litres), rs(s.fuelTotals.Diesel.amount)]] });
   section('5. Additional sales');

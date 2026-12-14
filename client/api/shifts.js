@@ -36,9 +36,9 @@ export default async function handler(req, res) {
       for (const n of NOZZLES) {
         // default salesperson = whoever worked this nozzle in the same shift number last time
         const w = (await query(`SELECT m.worker_id FROM shift_meters m JOIN shifts x ON x.id = m.shift_id WHERE m.nozzle_id=$1 AND x.shift_no=$2 AND x.status='locked' AND m.worker_id IS NOT NULL ORDER BY x.shift_date DESC LIMIT 1`, [n.id, no])).rows[0];
-        await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening, worker_id) VALUES ($1,$2,$3,$4)', [sid, n.id, info.openings[n.id] ?? null, w ? w.worker_id : null]);
+        await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening, opening_source, worker_id) VALUES ($1,$2,$3,$4,$5)', [sid, n.id, info.openings[n.id] ?? null, info.first ? 'assumed' : 'carried', w ? w.worker_id : null]);
       }
-      for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank, opening_litres) VALUES ($1,$2,$3)', [sid, t.id, info.opening_litres[t.id] ?? null]);
+      for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank, opening_litres, opening_source) VALUES ($1,$2,$3,$4)', [sid, t.id, info.opening_litres[t.id] ?? null, info.first ? 'assumed' : 'carried']);
       await audit(sid, 'start');
       return res.status(201).json(await loadShift(sid));
     }
@@ -80,6 +80,7 @@ export default async function handler(req, res) {
         if (!NOZZLES.some((n) => n.id === Number(b.nozzle_id))) return fail(res, 'Unknown nozzle');
         const sets = [], vals = [id, Number(b.nozzle_id)];
         for (const k of ['opening', 'closing']) if (has(b, k)) { const v = numOrNull(b[k]); if (Number.isNaN(v) || (v !== null && v < 0)) return fail(res, `Invalid ${k} reading`); vals.push(v); sets.push(`${k}=$${vals.length}`); }
+        if (has(b, 'opening')) { vals.push(b.opening_source === 'scan' ? 'scan' : 'typed'); sets.push(`opening_source=$${vals.length}`); }
         if (has(b, 'worker_id')) { vals.push(b.worker_id ? Number(b.worker_id) : null); sets.push(`worker_id=$${vals.length}`); }
         if (has(b, 'source')) { vals.push(b.source === 'scan' ? 'scan' : 'manual'); sets.push(`source=$${vals.length}`); }
         if (!sets.length) return fail(res, 'Nothing to save');
@@ -92,6 +93,7 @@ export default async function handler(req, res) {
         const sets = [], vals = [id, b.tank];
         for (const k of ['dip', 'litres', 'opening_litres']) if (has(b, k)) { const v = numOrNull(b[k]); if (Number.isNaN(v) || (v !== null && v < 0)) return fail(res, `Invalid ${k}`); vals.push(v); sets.push(`${k}=$${vals.length}`); }
         if (has(b, 'source')) { vals.push(b.source === 'chart' ? 'chart' : 'manual'); sets.push(`source=$${vals.length}`); }
+        if (has(b, 'opening_litres')) sets.push("opening_source='typed'");
         if (!sets.length) return fail(res, 'Nothing to save');
         await query(`UPDATE shift_dips SET ${sets.join(', ')} WHERE shift_id=$1 AND tank=$2`, vals);
         break;

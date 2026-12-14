@@ -57,12 +57,13 @@ function DipCard({ tank, data, act, chart, openChart }) {
   return (
     <div className={'card tankcard ' + tank.fuel}>
       <div className="step"><h3>{tank.label}</h3><Fuel f={tank.fuel} /></div>
-      <div className="kv"><span>Opening stock</span>
+      <div className="kv"><span>Opening stock {d.opening_source === 'assumed' && <span className="badge warn">assumed</span>}</span>
         {d.opening_litres == null || openEdit
           ? <span className="inl"><input type="number" inputMode="decimal" placeholder="litres" value={op} onChange={(e) => setOp(e.target.value)} />
             <button disabled={num(op) === null} onClick={async () => { await act({ action: 'dip', tank: tank.id, opening_litres: num(op) }); setOpenEdit(false); }}>Save</button></span>
           : <b>{fmtL(d.opening_litres)} L <button className="mini" aria-label="Edit opening stock" onClick={() => setOpenEdit(true)}>✎</button></b>}</div>
-      {d.opening_litres == null && <small className="muted">First time: type the stock you have now. Later shifts fill this in automatically.</small>}
+      {d.opening_litres == null && <small className="muted">Type the stock you have now. Later shifts fill this in automatically.</small>}
+      {d.opening_source === 'assumed' && <small className="muted">Assumed for the first shift. Tap ✎ and type the real stock.</small>}
 
       <div className="kv"><span>Fuel received</span><b>{fmtL(receipts.reduce((s, x) => s + x.litres, 0))} L</b></div>
       {receipts.map((x) => <div key={x.id} className="kv sub"><span>＋ {fmtL(x.litres)} L {x.note || ''}</span><button className="mini" onClick={() => act({ action: 'del_receipt', receipt_id: x.id })}>✕</button></div>)}
@@ -113,7 +114,7 @@ const LABELS = 'nozzle-labels-v1';
 const getLabels = () => { try { return JSON.parse(localStorage.getItem(LABELS)) || {}; } catch { return {}; } };
 const setLabel = (label, id) => { try { localStorage.setItem(LABELS, JSON.stringify({ ...getLabels(), [label]: id })); } catch { /* ignore */ } };
 
-function NozzleCard({ n, m, rate, prevLitres, act, onScan, acked, setAck }) {
+function NozzleCard({ n, m, rate, prevLitres, act, onScan, onScanOpening, acked, setAck }) {
   const [cl, setCl] = useState(m.closing ?? '');
   const [op, setOp] = useState(m.opening ?? '');
   const [openEdit, setOpenEdit] = useState(false);
@@ -125,11 +126,11 @@ function NozzleCard({ n, m, rate, prevLitres, act, onScan, acked, setAck }) {
   return (
     <div className={'card nozzlecard ' + n.fuel}>
       <div className="step"><h3>{n.label}</h3><Fuel f={n.fuel} /></div>
-      <div className="kv"><span>Opening</span>
+      <div className="kv"><span>Opening {m.opening_source === 'assumed' && <span className="badge warn">assumed</span>}</span>
         {m.opening == null || openEdit
           ? <span className="inl"><input type="number" inputMode="decimal" placeholder="opening reading" value={op} onChange={(e) => setOp(e.target.value)} />
             <button disabled={num(op) === null} onClick={async () => { await act({ action: 'meter', nozzle_id: n.id, opening: num(op) }); setOpenEdit(false); }}>Save</button></span>
-          : <b>{fmtL(m.opening)} <button className="mini" aria-label="Edit opening" onClick={() => setOpenEdit(true)}>✎</button></b>}</div>
+          : <b>{fmtL(m.opening)} <button className="mini" aria-label="Edit opening" onClick={() => setOpenEdit(true)}>✎</button> <button className="mini" aria-label="Scan opening" onClick={onScanOpening}>📷</button></b>}</div>
       <div className="row">
         <input className="bigin" type="number" inputMode="decimal" step="0.001" placeholder="Closing reading" value={cl} onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={saveClosing} />
         <button className="scanbtn" aria-label={'Scan ' + n.label} onClick={onScan}><Icon name="camera" size={22} /></button>
@@ -155,8 +156,10 @@ export function MeterStep({ data, act, onReady }) {
   useEffect(() => { onReady(NOZZLES.every((n) => { const x = m(n.id); return x.opening != null && x.closing != null && x.closing >= x.opening && (!unusual(n.id) || acks[n.id]); })); });
 
   const apply = (id, reading, label) => { act({ action: 'meter', nozzle_id: id, closing: Number(reading), source: 'scan' }); setAcks({ ...acks, [id]: false }); if (label) setLabel(label, id); setScan(null); setPick(null); };
+  const applyOpening = (id, reading, label) => { act({ action: 'meter', nozzle_id: id, opening: Number(reading), opening_source: 'scan' }); if (label) setLabel(label, id); setScan(null); };
   function onResult({ reading, label }) {
     const val = Number(reading);
+    if (scan.kind === 'opening') return applyOpening(scan.nozzle, reading, label);
     if (scan.nozzle !== 'any') return apply(scan.nozzle, reading, label);
     const byLabel = label ? getLabels()[label] : null;
     if (byLabel) return apply(byLabel, reading, label);
@@ -168,11 +171,12 @@ export function MeterStep({ data, act, onReady }) {
 
   return (
     <>
-      <button className="primary big" onClick={() => setScan({ nozzle: 'any' })}><Icon name="camera" size={20} /> Scan a meter (nozzle detected automatically)</button>
+      {data.meters.some((x) => x.opening_source === 'assumed') && <div className="warnbox">First shift: the opening readings are <b>assumed</b>. Replace each with the real reading: tap 📷 (scan) or ✎ (type) next to “Opening”. From the next shift they fill in by themselves from the last closing.</div>}
+      <button className="primary big" onClick={() => setScan({ nozzle: 'any' })}><Icon name="camera" size={20} /> Scan a meter (petrol or diesel detected automatically)</button>
       {NOZZLES.map((n) => <NozzleCard key={n.id} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act}
-        onScan={() => setScan({ nozzle: n.id })} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
-      {scan && <Scanner title={scan.nozzle === 'any' ? 'Scan any meter' : 'Scan ' + NOZZLES.find((n) => n.id === scan.nozzle).label}
-        validate={scan.nozzle === 'any' ? null : validate(scan.nozzle)} onResult={onResult} onClose={() => setScan(null)} />}
+        onScan={() => setScan({ nozzle: n.id })} onScanOpening={() => setScan({ nozzle: n.id, kind: 'opening' })} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
+      {scan && <Scanner title={scan.nozzle === 'any' ? 'Scan any meter' : (scan.kind === 'opening' ? 'Scan the OPENING of ' : 'Scan the closing of ') + NOZZLES.find((n) => n.id === scan.nozzle).label}
+        validate={scan.nozzle === 'any' || scan.kind === 'opening' ? null : validate(scan.nozzle)} onResult={onResult} onClose={() => setScan(null)} />}
       {pick && (
         <div className="modal"><div className="modalcard"><h3>Which nozzle is this?</h3>
           <p className="muted" style={{ margin: 0 }}>Read <b>{pick.reading}</b>{pick.label ? ` (tag ${pick.label})` : ''}. The app will remember the tag.</p>
