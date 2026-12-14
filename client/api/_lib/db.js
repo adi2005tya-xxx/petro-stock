@@ -48,3 +48,13 @@ export async function balanceOf(customerId) {
      FROM ledger WHERE customer_id=$1 AND NOT voided`, [customerId]);
   return r.rows[0].b;
 }
+
+// Readable message for any error (pg connection failures are AggregateErrors with an empty .message).
+export function errMsg(e) {
+  const inner = e?.errors?.[0];
+  const msg = e?.message || inner?.message || e?.code || inner?.code || String(e);
+  const code = e?.code || inner?.code;
+  const hint = ['ENETUNREACH', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNREFUSED'].includes(code)
+    ? ' (cannot reach the database: in Supabase use the "Transaction pooler" connection string, port 6543, not the direct one)' : '';
+  return (msg + (code && !msg.includes(code) ? ' [' + code + ']' : '') + hint).slice(0, 300);
+}

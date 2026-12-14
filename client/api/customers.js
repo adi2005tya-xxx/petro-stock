@@ -1,4 +1,4 @@
-import { query, init } from './_lib/db.js';
+import { query, init, errMsg } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 
 export default async function handler(req, res) {
@@ -29,5 +29,5 @@ export default async function handler(req, res) {
       }
     }
     res.status(405).json({ error: 'Method not allowed' });
-  } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
+  } catch (e) { console.error(e); res.status(500).json({ error: errMsg(e) }); }
 }

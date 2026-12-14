@@ -1,4 +1,4 @@
-import { query, init, balanceOf } from './_lib/db.js';
+import { query, init, errMsg, balanceOf } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 
 const COLS = `id, customer_id, kind, fuel, litres::float8 AS litres, rate::float8 AS rate, amount::float8 AS amount,
@@ -74,5 +74,5 @@ export default async function handler(req, res) {
     }
 
     res.status(405).json({ error: 'Method not allowed' });
-  } catch (e) { console.error(e); res.status(500).json({ error: e.message }); }
+  } catch (e) { console.error(e); res.status(500).json({ error: errMsg(e) }); }
 }
