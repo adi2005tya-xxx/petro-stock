@@ -6,6 +6,7 @@ const ROLES = [
   ['sales', 'Sales person', 'Add credit sales and online payments', 'fuel'],
   ['stock', 'Manager · stock', 'Debt entries, customers, day-end messages', 'wallet'],
   ['ledger', 'Manager · ledger', 'Record payments, customer ledgers, day-end', 'users'],
+  ['owner', 'Owner', 'Dashboard and cash tally', 'pump'],
 ];
 
 export default function Login({ onLogin }) {

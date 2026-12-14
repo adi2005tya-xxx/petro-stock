@@ -179,6 +179,18 @@ CREATE TABLE IF NOT EXISTS pump_users (
   last_login TIMESTAMPTZ
 );
 ALTER TABLE pumps ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tallied_at TIMESTAMPTZ;
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tallied_by TEXT;
+CREATE TABLE IF NOT EXISTS shift_tally (
+  id SERIAL PRIMARY KEY,
+  shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+  worker_id INT,
+  worker_name TEXT NOT NULL,
+  needed NUMERIC(12,2) NOT NULL,
+  handed NUMERIC(12,2),
+  note TEXT,
+  UNIQUE (shift_id, worker_name)
+);
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 `;

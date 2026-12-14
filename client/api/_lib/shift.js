@@ -43,7 +43,16 @@ export async function loadShift(id) {
     WHERE NOT l.voided AND ${where} ORDER BY l.created_at, l.id`, [id])).rows;
   const prev = await nextInfoBefore(s);
   const data = { shift: s, meters, dips, receipts, extras, entries };
-  return { ...data, prev_litres: prev, summary: s.status === 'locked' && s.summary ? s.summary : buildSummary(data) };
+  const summary = s.status === 'locked' && s.summary ? s.summary : buildSummary(data);
+  return { ...data, prev_litres: prev, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
+}
+
+// The owner's cash count for a closed shift: what each worker needed to hand in (from the closed summary) and what the owner counted.
+export async function loadTally(id, summary) {
+  const rows = (await query('SELECT worker_name, needed::float8 AS needed, handed::float8 AS handed, note FROM shift_tally WHERE shift_id=$1', [id])).rows;
+  const sh = (await query('SELECT tallied_at, tallied_by FROM shifts WHERE id=$1', [id])).rows[0] || {};
+  const list = ((summary && summary.workers) || []).map((w) => { const r = rows.find((x) => x.worker_name === w.name); return { worker_id: w.worker_id, name: w.name, needed: w.collection, handed: r ? r.handed : null, note: r ? r.note || '' : '' }; });
+  return { rows: list, tallied_at: sh.tallied_at || null, tallied_by: sh.tallied_by || null };
 }
 
 // litres per nozzle in the shift before this one (used to flag odd numbers)

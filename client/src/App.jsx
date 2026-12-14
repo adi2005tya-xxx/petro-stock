@@ -4,6 +4,8 @@ import AddDebt from './pages/AddDebt.jsx';
 import Customers from './pages/Customers.jsx';
 import Close from './pages/Close.jsx';
 import Workers from './pages/Workers.jsx';
+import OwnerHome from './owner/Home.jsx';
+import Tally from './owner/Tally.jsx';
 import { Icon, BrandMark } from './components.jsx';
 import { getAuth } from './api.js';
 import { useShift } from './rates.js';
@@ -14,7 +16,9 @@ const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', {
 
 export default function App() {
   const [auth, setAuth] = useState(getAuth);
-  const [tab, setTab] = useState('add');
+  const [tab, setTab] = useState(() => (getAuth()?.role === 'owner' ? 'home' : 'add'));
+  const [tallyId, setTallyId] = useState(null);
+  useEffect(() => { if (auth?.role === 'owner' && tab === 'add') setTab('home'); }, [auth, tab]);
   const shift = useShift(tab, !!auth);
   const cfg = useSettings();
   useLoadSettings(!!auth);
@@ -46,10 +50,11 @@ export default function App() {
 
   if (!auth) return <Login onLogin={setAuth} />;
   const role = auth.role;
-  const tabs = [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user']] : [])];
+  const owner = role === 'owner';
+  const tabs = owner ? [['home', 'Home', 'pump'], ['tally', 'Tally', 'clipboard'], ['cust', 'Customers', 'users']] : [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user']] : [])];
   return (
-    <div>
-      <header className={'appbar' + (closing ? ' closing' : ' branded')}>
+    <div className={owner ? 'ownerview' : undefined}>
+      <header className={'appbar' + (owner ? ' ownerbar' : '') + (closing ? ' closing' : ' branded')}>
         <div className="barclose"><div className="bartitle">{shift ? `${shortDate(shift.date)} · Shift ${shift.no}` : ' '}</div><div id="bar-extra" /></div>
         <div className="barbrand">
           <BrandMark logo={cfg.logo_left} text={type.short} side="l" />
@@ -58,10 +63,13 @@ export default function App() {
         </div>
       </header>
       <main>
-        {tab === 'add' && <AddDebt role={role} />}
-        {tab === 'close' && role !== 'sales' && <Close role={role} goTab={setTab} />}
-        {tab === 'cust' && role !== 'sales' && <Customers role={role} />}
-        {tab === 'work' && role !== 'sales' && <Workers role={role} />}
+        {owner && tab === 'home' && <OwnerHome role={role} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
+        {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} />}
+        {owner && tab === 'cust' && <Customers role={role} />}
+        {!owner && tab === 'add' && <AddDebt role={role} />}
+        {!owner && tab === 'close' && role !== 'sales' && <Close role={role} goTab={setTab} />}
+        {!owner && tab === 'cust' && role !== 'sales' && <Customers role={role} />}
+        {!owner && tab === 'work' && role !== 'sales' && <Workers role={role} />}
       </main>
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
       {tabs.length > 1 && <nav className="tabbar"><div className="tabbar-in">

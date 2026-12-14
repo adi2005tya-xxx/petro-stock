@@ -421,3 +421,52 @@ table.sheet td input[type=color]{width:56px;height:36px;padding:2px}
   table.sheet tr.sec{padding:0}
   table.sheet td.muted{font-size:12px}
 }
+
+/* ---------- owner: dashboard and tally (phone: one column; laptop: side menu + grid) ---------- */
+.dash{display:grid;gap:12px;grid-template-columns:1fr}
+.dash .card{display:flex;flex-direction:column;gap:8px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tile{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile small{color:var(--muted);font-size:12px}.tile b{font-size:21px;line-height:1.1;overflow-wrap:anywhere}
+.tile.petrol{border-left:4px solid var(--petrol)}.tile.diesel{border-left:4px solid var(--diesel)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:120px}
+.barcol{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px;min-width:0}
+.barfill{width:100%;background:var(--brand);border-radius:4px 4px 0 0;min-height:3px}
+.barcol small{font-size:10px;color:var(--muted)}
+.stockrow{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.stockrow small{display:block}.stockn{text-align:right}.stockn small{font-size:12px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
+.short{color:var(--danger)}.excess{color:var(--amber)}.ok{color:var(--ok)}
+.dsign{display:flex;justify-content:center}
+/* tally */
+.tallytable{display:flex;flex-direction:column;gap:10px}
+.trow{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.trow.thead{display:none}
+.trow .tname{grid-column:1/-1;font-size:16px}
+.trow [data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--muted)}
+.trow .tin{display:flex;gap:6px;flex-wrap:wrap}.trow .tin input{flex:1;min-width:110px}
+.trow .tnote{grid-column:1/-1}
+.trow.ttotal{border-top:2px solid var(--line)}
+.tdiff{font-weight:700}.diff{font-size:13px}
+@media (min-width:960px){
+  .ownerview main{max-width:1180px;margin-left:224px;margin-right:auto;padding:22px 28px 40px}
+  .ownerview .tabbar{left:0;right:auto;top:0;bottom:0;width:208px;flex-direction:column;justify-content:flex-start;padding:84px 12px 12px;border-top:0;border-right:1px solid var(--line);transform:none !important}
+  .ownerview .tabbar-in{flex-direction:column;max-width:none;gap:6px}
+  .ownerview .tab{flex:none;flex-direction:row;justify-content:flex-start;gap:10px;padding:12px 14px;font-size:15px}
+  .ownerview .appbar{padding-left:224px}
+  .ownerview .appfoot{margin-left:224px;max-width:none}
+  .dash{grid-template-columns:repeat(6,1fr);gap:16px}
+  .dash .dtally{grid-column:span 2}.dash .dkpi{grid-column:span 4}
+  .dash .dtrend{grid-column:span 6}.dash .dstock{grid-column:span 2}.dash .ddebt{grid-column:span 2}.dash .dshort{grid-column:span 2}
+  .tiles{grid-template-columns:repeat(3,1fr)}
+  .tile b{font-size:26px}
+  .bars{height:180px}
+  .trow{grid-template-columns:1.4fr 1fr 1.6fr 1.2fr;padding:10px 4px}
+  .trow.thead{display:grid;font-size:12px;color:var(--muted);border-top:0;padding-bottom:0}
+  .trow .tname{grid-column:auto}
+  .trow [data-l]::before{display:none}
+  .trow .tnote{grid-column:2/-1}
+  .tallyhead,.tallytable{max-width:none}
+}
+.bars{justify-content:flex-start;gap:6px}
+.barcol{flex:0 1 38px;max-width:38px}

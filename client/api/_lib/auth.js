@@ -4,7 +4,7 @@ import crypto from 'crypto';
 //   PIN_SALES   sales person: add debt, add ONLINE payments
 //   PIN_STOCK   manager A: add debt (+ stock updates, later)
 //   PIN_LEDGER  manager B: debt management: record payments, void entries
-export const PIN_ENV = { sales: 'PIN_SALES', stock: 'PIN_STOCK', ledger: 'PIN_LEDGER' };
+export const PIN_ENV = { sales: 'PIN_SALES', stock: 'PIN_STOCK', ledger: 'PIN_LEDGER', owner: 'PIN_OWNER' };   // owner: sees the dashboard and tallies cash
 const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
 const secret = () => process.env.SESSION_SECRET ||
   sha(String(process.env.DATABASE_URL) + Object.values(PIN_ENV).map((k) => process.env[k] || '').join('|') + '|' + (process.env.ADMIN_PASSWORD || '')).toString('hex');

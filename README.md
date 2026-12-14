@@ -43,3 +43,7 @@ Open `https://<your-app>/admin`. For now it needs **no password**; to lock it la
 
 Once any pump user exists, the main app signs in with **username + password** only (the old PIN / role cards stop working).
 Not yet done: separating each pump's data and using its own machine layout in the shift screens.
+
+## Owner (dashboard and cash tally)
+The **owner** login (create it in `/admin`, or set `PIN_OWNER`) sees: cash waiting to be counted, the latest shift (sales, petrol/diesel, credit, cash needed), sales trend, fuel stock, customers owing, and each worker's cash short/excess over 30 days. It has a phone layout (bottom tabs) and a laptop layout (side menu and grid).
+Flow: the manager closes a shift, it appears under **Tally**, the owner enters the cash counted per worker against **Needed**, and confirms. A closed shift that has been tallied cannot be edited by the manager until the owner reopens it. Shortages stay with that shift (no running balance yet).

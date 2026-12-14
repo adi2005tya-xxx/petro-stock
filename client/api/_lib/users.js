@@ -15,5 +15,5 @@ export const slug = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, 
 
 // Roles of the people in a pump, and the app role each one gets when they sign in
 export const KINDS = ['owner', 'manager', 'worker'];
-export const APP_ROLE = { owner: 'ledger', manager: 'ledger', worker: 'sales' };
+export const APP_ROLE = { owner: 'owner', manager: 'ledger', worker: 'sales' };
 export const FUEL_CHOICES = ['Petrol', 'Diesel', 'Premium'];

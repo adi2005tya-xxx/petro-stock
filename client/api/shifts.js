@@ -1,27 +1,47 @@
 import { query, init, errMsg } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 import { NOZZLES, TANKS, FUELS } from '../shared/pump.js';
-import { loadShift, nextInfo, buildSummary, lockProblems, numOrNull } from './_lib/shift.js';
+import { loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull } from './_lib/shift.js';
 
 const fail = (res, msg, code = 400, extra = {}) => res.status(code).json({ error: msg, ...extra });
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
-// Shift close: one record per shift (2 a day). Managers only.
+// Shift close: one record per shift (2 a day). Managers close shifts; the owner counts the cash (tally) and sees the dashboard.
+// Everything the owner's home screen shows
+async function dashboard() {
+  const rows = (q, p) => query(q, p).then((r) => r.rows);
+  const last = (await rows(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, tallied_at, summary FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`))[0] || null;
+  const BAL = `SUM(CASE WHEN l.voided THEN 0 WHEN l.kind='debt' THEN l.amount ELSE -l.amount END)`;
+  const debtors = await rows(`SELECT c.id, c.name, ${BAL}::float8 AS balance FROM customers c JOIN ledger l ON l.customer_id=c.id GROUP BY c.id, c.name HAVING ${BAL} > 0 ORDER BY balance DESC LIMIT 8`);
+  const owed = (await rows(`SELECT COALESCE(SUM(b),0)::float8 AS total, count(*)::int AS people FROM (SELECT ${BAL} AS b FROM customers c JOIN ledger l ON l.customer_id=c.id GROUP BY c.id HAVING ${BAL} > 0) x`))[0];
+  return {
+    to_tally: await rows(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, summary->'totals' AS totals FROM shifts WHERE status='locked' AND tallied_at IS NULL ORDER BY shift_date DESC, shift_no DESC LIMIT 30`),
+    latest: last && { id: last.id, date: last.shift_date, no: last.shift_no, tallied: !!last.tallied_at, totals: last.summary.totals, fuelTotals: last.summary.fuelTotals, stock: last.summary.stock, workers: last.summary.workers, payments: last.summary.payments },
+    trend: (await rows(`SELECT to_char(shift_date,'YYYY-MM-DD') AS date, shift_no, (summary->'totals'->>'sales')::float8 AS sales FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 14`)).reverse(),
+    debtors, owed,
+    shortages: await rows(`SELECT t.worker_name AS name, count(*)::int AS shifts, SUM(t.handed - t.needed)::float8 AS diff FROM shift_tally t JOIN shifts s ON s.id=t.shift_id WHERE s.tallied_at IS NOT NULL AND s.shift_date >= current_date - 30 GROUP BY t.worker_name ORDER BY diff`),
+    tallied: await rows(`SELECT s.id, to_char(s.shift_date,'YYYY-MM-DD') AS shift_date, s.shift_no, SUM(t.needed)::float8 AS needed, SUM(t.handed)::float8 AS handed FROM shifts s JOIN shift_tally t ON t.shift_id=s.id WHERE s.tallied_at IS NOT NULL GROUP BY s.id ORDER BY s.shift_date DESC, s.shift_no DESC LIMIT 10`),
+  };
+}
+
 export default async function handler(req, res) {
-  const user = authed(req, res, ['stock', 'ledger']); if (!user) return;
+  const user = authed(req, res, ['stock', 'ledger', 'owner']); if (!user) return;
   try {
     await init();
 
     if (req.method === 'GET') {
+      if (req.query.dashboard) return res.json(await dashboard());
       if (req.query.id) { const d = await loadShift(Number(req.query.id)); return d ? res.json(d) : fail(res, 'Shift not found', 404); }
       const draft = (await query(`SELECT id FROM shifts WHERE status='draft' ORDER BY id DESC LIMIT 1`)).rows[0];
-      const past = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, locked_by, summary->'totals' AS totals, summary->'fuelTotals' AS fuel_totals
+      const past = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, locked_by, tallied_at, summary->'totals' AS totals, summary->'fuelTotals' AS fuel_totals
         FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 120`)).rows;
       return res.json({ draft: draft ? await loadShift(draft.id) : null, next: await nextInfo(), past });
     }
     if (req.method !== 'POST') return fail(res, 'Method not allowed', 405);
 
     const b = req.body || {}, action = b.action, id = Number(b.id);
+    const isTally = String(action || '').startsWith('tally_');
+    if (isTally !== (user.role === 'owner')) return fail(res, isTally ? 'Only the owner can count the cash' : 'The owner login can only count cash', 403);
     const audit = (shiftId, act, reason, snapshot) => query('INSERT INTO shift_audit (shift_id, role, action, reason, snapshot) VALUES ($1,$2,$3,$4,$5::jsonb)', [shiftId, user.role, act, reason || null, snapshot ? JSON.stringify(snapshot) : null]);
 
     if (action === 'start') {
@@ -47,14 +67,45 @@ export default async function handler(req, res) {
     const sh = (await query('SELECT id, status, summary IS NOT NULL AS was_locked, to_char(shift_date,\'YYYY-MM-DD\') AS shift_date, shift_no FROM shifts WHERE id=$1', [id])).rows[0];
     if (!sh) return fail(res, 'Shift not found', 404);
 
+    if (isTally) {
+      if (sh.status !== 'locked') return fail(res, 'Close the shift first', 409);
+      const tl = await loadTally(id, (await query('SELECT summary FROM shifts WHERE id=$1', [id])).rows[0].summary);
+      const done = !!tl.tallied_at;
+      if (action === 'tally_reopen') {
+        if (!done) return fail(res, 'This shift is not tallied', 409);
+        await query('UPDATE shifts SET tallied_at=NULL, tallied_by=NULL WHERE id=$1', [id]); await audit(id, 'tally_reopen');
+      } else if (action === 'tally_save' || action === 'tally_confirm') {
+        if (done) return fail(res, 'This shift is already tallied. Reopen it to change the cash.', 409);
+        if (action === 'tally_save' || Array.isArray(b.rows)) {
+          for (const r of b.rows || []) {
+            const w = tl.rows.find((x) => x.name === r.name); if (!w) continue;
+            const h = r.handed === '' || r.handed == null ? null : Number(r.handed);
+            if (h !== null && !(h >= 0 && h < 1e8)) return fail(res, `Enter a valid amount for ${w.name}`);
+            await query(`INSERT INTO shift_tally (shift_id, worker_id, worker_name, needed, handed, note) VALUES ($1,$2,$3,$4,$5,$6)
+              ON CONFLICT (shift_id, worker_name) DO UPDATE SET handed=EXCLUDED.handed, note=EXCLUDED.note, needed=EXCLUDED.needed`, [id, w.worker_id, w.name, w.needed, h === null ? null : Math.round(h * 100) / 100, String(r.note || '').slice(0, 200) || null]);
+          }
+        }
+        if (action === 'tally_confirm') {
+          const cur = await loadTally(id, (await query('SELECT summary FROM shifts WHERE id=$1', [id])).rows[0].summary);
+          const missing = cur.rows.filter((r) => r.handed == null).map((r) => r.name);
+          if (missing.length) return fail(res, 'Enter the cash for: ' + missing.join(', '));
+          await query('UPDATE shifts SET tallied_at=now(), tallied_by=$2 WHERE id=$1', [id, user.name || 'Owner']);
+          await audit(id, 'tally_confirm', cur.rows.map((r) => `${r.name}: needed ${r.needed}, handed ${r.handed}`).join('; '));
+        }
+      } else return fail(res, 'Unknown action');
+      return res.json(await loadShift(id));
+    }
+
     if (action === 'unlock') {
       if (sh.status !== 'locked') return fail(res, 'This shift is not closed', 409);
+      if ((await query('SELECT tallied_at FROM shifts WHERE id=$1', [id])).rows[0].tallied_at) return fail(res, 'The owner has already tallied this shift. Ask the owner to reopen the tally first.', 409);
       const reason = String(b.reason || '').trim();
       if (reason.length < 3) return fail(res, 'Give a reason for editing a closed shift');
       const newer = (await query(`SELECT id FROM shifts WHERE (shift_date, shift_no) > ($1::date, $2) LIMIT 1`, [sh.shift_date, sh.shift_no])).rows[0];
       if (newer) return fail(res, 'Only the most recent shift can be edited (a later shift already exists)', 409);
       const old = (await query('SELECT summary FROM shifts WHERE id=$1', [id])).rows[0].summary;
       await query(`UPDATE shifts SET status='draft', locked_at=NULL, locked_by=NULL WHERE id=$1`, [id]);
+      await query('DELETE FROM shift_tally WHERE shift_id=$1', [id]);                     // the amounts change when the shift is edited
       await audit(id, 'unlock', reason, old);
       return res.json(await loadShift(id));
     }
