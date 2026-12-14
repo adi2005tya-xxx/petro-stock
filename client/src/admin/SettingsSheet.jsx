@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PUMP_TYPES, FONTS, mergeSettings, themeVars } from '../../shared/brand.js';
 import { BrandMark } from '../components.jsx';
+import { Grid, Row, Sec } from './xl.jsx';
 
 // Shrink an uploaded logo to at most 240px and keep it as a small PNG (data URL)
 const readLogo = (file) => new Promise((resolve, reject) => {
@@ -41,8 +42,8 @@ export default function SettingsSheet({ d, act }) {
   const yn = (k) => <select value={s.features[k] ? 'yes' : 'no'} onChange={(e) => feat(k, e.target.value === 'yes')}><option value="yes">Yes — show</option><option value="no">No — hide</option></select>;
   const logo = (k) => (
     <div className="logocell">{s[k] ? <img src={s[k]} alt="" /> : <span className="muted">none</span>}
-      <label className="mini filebtn">Upload<input type="file" accept="image/*" hidden onChange={upload(k)} /></label>
-      {s[k] && <button className="mini danger" onClick={() => set(k, '')}>Remove</button>}</div>);
+      <label className="xb filebtn">Upload<input type="file" accept="image/*" hidden onChange={upload(k)} /></label>
+      {s[k] && <button className="xb danger" onClick={() => set(k, '')}>Remove</button>}</div>);
   const rows = [
     ['Look', null],
     ['Pump type', 'Sets the colour theme of the whole app', <select value={s.type} onChange={(e) => set('type', e.target.value)}>{Object.entries(PUMP_TYPES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</select>],
@@ -51,7 +52,7 @@ export default function SettingsSheet({ d, act }) {
     ['Heading', 'Centre of the top bar. Empty = pump name', <input value={s.heading} maxLength={60} placeholder={d.pump.name} onChange={(e) => set('heading', e.target.value)} />],
     ['Heading font', '', <select value={s.heading_font} onChange={(e) => set('heading_font', e.target.value)}>{Object.entries(FONTS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}</select>],
     ['Heading colour', '', <input type="color" value={s.heading_color} onChange={(e) => set('heading_color', e.target.value)} />],
-    ['Top bar colour', 'Empty = the type colours', <div className="logocell"><input type="color" value={s.header_bg || PUMP_TYPES[s.type].bar[0]} onChange={(e) => set('header_bg', e.target.value)} />{s.header_bg && <button className="mini" onClick={() => set('header_bg', '')}>Use type colours</button>}</div>],
+    ['Top bar colour', 'Empty = the type colours', <div className="logocell"><input type="color" value={s.header_bg || PUMP_TYPES[s.type].bar[0]} onChange={(e) => set('header_bg', e.target.value)} />{s.header_bg && <button className="xb" onClick={() => set('header_bg', '')}>Use type colours</button>}</div>],
     ['Footer text', 'Shown at the bottom of every screen and on the PDF', <input value={s.footer_text} maxLength={140} placeholder="e.g. Thank you — Shree Petroleum, Pune" onChange={(e) => set('footer_text', e.target.value)} />],
     ['Footer colour', '', <input type="color" value={s.footer_color} onChange={(e) => set('footer_color', e.target.value)} />],
     ['Shift close', null],
@@ -62,13 +63,13 @@ export default function SettingsSheet({ d, act }) {
     ['Big-reading warning (litres)', 'A meter reading above this asks "are you sure?"', <input type="number" inputMode="numeric" value={s.calc.big_jump} onChange={(e) => setS((x) => ({ ...x, calc: { ...x.calc, big_jump: Number(e.target.value) } }))} />],
   ];
   return (
-    <div className="card sheetcard">
+    <>
       <Preview s={mergeSettings(s)} name={d.pump.name} />
-      <div className="sheetscroll"><table className="sheet"><thead><tr><th>Setting</th><th>Value</th><th>What it does</th></tr></thead>
-        <tbody>{rows.map((r) => (r[1] === null ? <tr key={r[0]} className="sec"><td colSpan={3}>{r[0]}</td></tr> : <tr key={r[0]}><td data-l="Setting"><b>{r[0]}</b></td><td data-l="Value">{r[2]}</td><td data-l="" className="muted">{r[1]}</td></tr>))}</tbody></table></div>
+      <Grid title="Look, switches and calculation" heads={['Setting', 'Value', 'What it does']}
+        tools={<span className="xltools">{dirty && <button className="xb" onClick={() => setS(JSON.parse(saved))}>Undo</button>}<button className="xb primary" disabled={!dirty || busy} onClick={save}>{busy ? 'Saving…' : dirty ? 'Save settings' : 'Saved'}</button></span>}>
+        {rows.map((r) => (r[1] === null ? <Sec key={r[0]} cols={3}>{r[0]}</Sec> : <Row key={r[0]}><td className="ro b">{r[0]}</td><td>{r[2]}</td><td className="ro muted">{r[1]}</td></Row>))}
+      </Grid>
       {err && <p className="err">{err}</p>}
-      <div className="row"><button className="primary big" disabled={!dirty || busy} onClick={save}>{busy ? 'Saving…' : dirty ? 'Save settings' : 'Saved'}</button>
-        {dirty && <button style={{ flex: 'none' }} onClick={() => setS(JSON.parse(saved))}>Undo</button>}</div>
-    </div>
+    </>
   );
 }

@@ -42,7 +42,7 @@ function Machines({ d, act }) {
       {d.machines.map((m) => {
         const f = mt[m.id] || { name: '', fuel: 'Petrol' };
         return (
-          <div key={m.id} className="card machinecard">
+          <div key={m.id} className="card machinecard half">
             <div className="row"><Editable className="mname" value={m.name} onSave={(v) => v && act({ action: 'rename_machine', id: m.id, name: v })} />
               <button className="mini danger" style={{ flex: 'none' }} onClick={() => window.confirm(`Delete ${m.name} and its meters?`) && act({ action: 'delete_machine', id: m.id })}>Delete</button></div>
             {m.meters.map((t) => (
@@ -59,7 +59,7 @@ function Machines({ d, act }) {
             </div>
           </div>);
       })}
-      <div className="card">
+      <div className="card half">
         <h3>Add a machine</h3>
         <div className="row"><input placeholder={`Machine ${d.machines.length + 1}`} value={nm} onChange={(e) => setNm(e.target.value)} />
           <button className="primary" style={{ flex: 'none' }} onClick={async () => { if (await act({ action: 'add_machine', pump_id: d.pump.id, name: nm || `Machine ${d.machines.length + 1}` })) setNm(''); }}>＋ Machine</button></div>
@@ -92,7 +92,7 @@ function People({ d, act }) {
   return (
     <>
       {['owner', 'manager', 'worker'].map((k) => (
-        <div key={k} className="card">
+        <div key={k} className="card half">
           <h3>{KIND[k]}</h3>
           {d.users.filter((u) => u.role === k).length === 0 && <small className="muted">None yet</small>}
           {d.users.filter((u) => u.role === k).map((u) => (
@@ -105,7 +105,7 @@ function People({ d, act }) {
               </div>
             </div>))}
         </div>))}
-      <div className="card">
+      <div className="card half">
         <h3>Add a person</h3>
         <div className="seg">{[['manager', 'Manager'], ['worker', 'Worker'], ['owner', 'Owner']].map(([k, l]) => <button key={k} className={f.role === k ? 'on' : ''} onClick={() => setF({ ...f, role: k })}>{l}</button>)}</div>
         <input placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />

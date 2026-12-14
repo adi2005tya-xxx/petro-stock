@@ -19,3 +19,11 @@ const AL = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const randomPassword = (n = 8) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (x) => AL[x % AL.length]).join('');
 export const slugOf = (t) => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 20);
 export const FUELS = ['Petrol', 'Diesel', 'Premium'];
+
+// Status line at the bottom (like a spreadsheet's status bar)
+export const say = (m, bad = false) => window.dispatchEvent(new CustomEvent('xl-status', { detail: { m, bad } }));
+// Save something and report the result in the status bar; returns the server's answer, or null when it failed
+export async function adminAct(body) {
+  try { const r = await adminPost(body); say('Saved ✓'); return r; }
+  catch (e) { say(e.message, true); return null; }
+}

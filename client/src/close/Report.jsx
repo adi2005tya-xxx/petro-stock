@@ -21,12 +21,12 @@ export default function ShiftReport({ s }) {
       </div>
 
       <div className="card">
-        <div className="scrollx"><table className="tbl t11"><thead><tr><th>Name</th><th>Open</th><th>Close</th><th>Rate</th><th>Total</th></tr></thead>
+        <div className="scrollx"><table className="tbl t11"><thead><tr><th>Name</th><th>Open</th><th>Close</th><th>Diff (L)</th><th>Rate</th><th>Total</th></tr></thead>
           {FUELS.map((f) => (
             <tbody key={f} className={'grp ' + f}>
-              <tr className="gh"><td colSpan="5"><Fuel f={f} /></td></tr>
-              {meters(f).map((m) => <tr key={m.nozzle_id}><td>{m.label}</td><td>{fmtL(m.closing)}</td><td>{fmtL(m.opening)}</td><td>{fmtL(m.rate)}</td><td><b>{fmtR(m.amount)}</b></td></tr>)}
-              <tr className="net"><td colSpan="3">Net sale · {fmtL(s.fuelTotals[f].litres)} L</td><td /><td><b>{fmtR(s.fuelTotals[f].amount)}</b></td></tr>
+              <tr className="gh"><td colSpan="6"><Fuel f={f} /></td></tr>
+              {meters(f).map((m) => <tr key={m.nozzle_id}><td>{m.label}</td><td>{fmtL(m.closing)}</td><td>{fmtL(m.opening)}</td><td><b>{fmtL(m.litres)}</b></td><td>{fmtL(m.rate)}</td><td><b>{fmtR(m.amount)}</b></td></tr>)}
+              <tr className="net"><td colSpan="3">Net sale</td><td><b>{fmtL(s.fuelTotals[f].litres)}</b></td><td /><td><b>{fmtR(s.fuelTotals[f].amount)}</b></td></tr>
             </tbody>))}
         </table></div>
       </div>

@@ -470,3 +470,97 @@ table.sheet td input[type=color]{width:56px;height:36px;padding:2px}
 }
 .bars{justify-content:flex-start;gap:6px}
 .barcol{flex:0 1 38px;max-width:38px}
+
+/* ---------- admin on a laptop: pump list on the left, work area on the right ---------- */
+.adminshell{display:block}
+.adminshell.view-list .adminmain{display:none}
+.adminshell:not(.view-list) .adminside{display:none}
+.pumpcard.sel{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-100)}
+.adminhint{display:none}
+@media (min-width:960px){
+  .adminshell{display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;max-width:1360px;margin:0 auto;padding:18px 24px 40px;align-items:start}
+  .adminshell .adminside,.adminshell:not(.view-list) .adminside{display:flex;flex-direction:column;gap:10px;position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;padding-right:4px}
+  .adminshell.view-list .adminmain{display:flex}
+  .adminhint{display:flex}
+  .adminshell .adminmain{max-width:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-content:start}
+  .adminshell .adminmain>*{grid-column:1/-1}
+  .adminshell .adminmain>.half{grid-column:span 1}
+  .adminshell .adminmain>.adminform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+  .adminshell .adminmain>.adminform>*{grid-column:1/-1}
+  .adminshell .adminmain>.adminform>.card:nth-child(1),.adminshell .adminmain>.adminform>.card:nth-child(3){grid-column:1}
+  .adminshell .adminmain>.adminform>.card:nth-child(2){grid-column:2;grid-row:1/span 2}
+  .adminbar .barback{display:none}
+  .adminbar{padding-left:24px;padding-right:24px}
+  table.sheet td input:not([type=color]),table.sheet td select{max-width:420px}
+  table.sheet{table-layout:auto}
+}
+
+/* ================= admin as a spreadsheet ================= */
+.xlapp{display:flex;flex-direction:column;height:100vh;height:100dvh;background:#e6ebe8;color:#17261e;font-family:"Segoe UI",Calibri,system-ui,sans-serif}
+.xlbar{display:flex;align-items:center;gap:12px;padding:7px 14px;background:linear-gradient(90deg,#0b5f2f,#13994d);color:#fff;font-size:14px}
+.xlbar .xlcrumb{opacity:.85}.xlbar .xlcrumb::before{content:"›";margin-right:10px}
+.sp{flex:1}
+.xlbody{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:16px;max-width:none;margin:0}
+.xlblock{display:flex;flex-direction:column;gap:6px}
+.xlblock.narrow{max-width:900px}
+.xltitle{display:flex;align-items:center;gap:12px;font-size:13px}
+.xltitle b{font-size:14px}
+.xltitle .xltools{margin-left:auto}
+.xltools{display:flex;align-items:center;gap:8px;font-size:13px}
+.xchk{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.xchk input{width:15px;height:15px;margin:0;min-height:0}
+.xlwrap{overflow:auto;border:1px solid #aebbb4;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+table.xl{border-collapse:collapse;font-size:13px;line-height:1.25;min-width:100%;background:#fff}
+table.xl th,table.xl td{border:1px solid #d3dbd6;padding:0;height:30px;vertical-align:middle}
+table.xl thead tr.letters th{background:#e8eeea;color:#64756c;font-weight:500;font-size:11px;height:19px;text-align:center}
+table.xl thead tr.labels th{background:#f2f6f3;font-weight:700;text-align:left;padding:5px 8px;white-space:nowrap}
+table.xl .rn{width:34px;min-width:34px;background:#e8eeea;color:#64756c;text-align:center;font-size:11px;font-weight:500;position:sticky;left:0;z-index:1}
+table.xl tbody{counter-reset:r}
+table.xl tbody tr:not(.sec):not(.hint) .rn{counter-increment:r}
+table.xl tbody tr:not(.sec):not(.hint) .rn::before{content:counter(r)}
+table.xl td.ro,table.xl td.grp{padding:4px 8px;background:#fafcfb}
+table.xl td.b{font-weight:600;white-space:nowrap}
+table.xl td.num{text-align:right}
+table.xl td.act{padding:2px 6px;white-space:nowrap;text-align:center;background:#fafcfb}
+table.xl td.grp{vertical-align:top;background:#f3f8f5;min-width:150px}
+table.xl td.grp input{font-weight:700}
+table.xl td.grp .xb{margin-top:4px}
+table.xl .muted,.xl .muted{color:#6b7c73}
+table.xl td input,table.xl td select{display:block;width:100%;height:100%;min-height:29px;min-width:90px;margin:0;border:0 !important;border-radius:0 !important;background:transparent !important;box-shadow:none !important;padding:4px 8px;font:inherit;color:inherit;outline:0}
+table.xl td input[type=color]{width:46px;min-width:46px;height:26px;padding:1px;cursor:pointer}
+table.xl td input[type=checkbox]{width:15px;min-width:0;display:inline-block}
+table.xl td:focus-within{outline:2px solid #0f7a3d;outline-offset:-2px;background:#f1faf4}
+table.xl td.ro:focus-within{outline:0}
+table.xl tr.sec td:not(.rn){background:#dcebe2;font-weight:700;padding:5px 8px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#0b5f2f}
+table.xl tr.addrow td:not(.rn):not(.act):not(.grp):not(.ro){background:#fffdf3}
+table.xl tr.newrow td,table.xl tr.hint td{background:#fafcfb}
+table.xl tr.off td:not(.rn){opacity:.55}
+table.xl tr:hover td:not(.rn):not(:focus-within){background-color:#f7fbf8}
+table.xl .fuelc.Petrol{color:#ea580c;font-weight:700}.xl .fuelc.Diesel{color:#1e3a8a;font-weight:700}.xl .fuelc.Premium{color:#a21caf;font-weight:700}
+table.xl .mono{font-family:Consolas,ui-monospace,monospace;font-size:12.5px}
+.xb{display:inline-flex;align-items:center;justify-content:center;min-height:0 !important;height:auto;padding:3px 10px !important;font-size:12.5px !important;font-weight:600;border-radius:4px !important;border:1px solid #b6c3bb !important;background:#f6f8f7 !important;color:#17261e !important;box-shadow:none !important;cursor:pointer;width:auto}
+.xb:hover:not(:disabled){background:#e9f1ec !important}
+.xb.primary{background:#0f7a3d !important;border-color:#0b5f2f !important;color:#fff !important}
+.xb.primary:hover:not(:disabled){background:#0b5f2f !important}
+.xb.danger{color:#b42318 !important}
+.xb.link{border:0 !important;background:transparent !important;color:#0f7a3d !important}
+.xb.big{padding:8px 22px !important;font-size:14px !important}
+.xb:disabled{opacity:.5;cursor:default}
+.xlbar .xb{background:rgba(255,255,255,.16) !important;border-color:rgba(255,255,255,.4) !important;color:#fff !important}
+.xlactions{display:flex;align-items:center;gap:14px;max-width:900px}
+.xlfoot{background:#dfe6e2;border-top:1px solid #aebbb4}
+.xltabs{display:flex;gap:2px;padding:4px 10px 0;overflow-x:auto}
+.xltabs button{border:1px solid #aebbb4;border-bottom:0;border-radius:6px 6px 0 0;background:#cfd9d3;padding:6px 18px;font-size:13px;color:#33453b;min-height:0;cursor:pointer;white-space:nowrap}
+.xltabs button.on{background:#fff;color:#0b5f2f;font-weight:700;box-shadow:0 2px 0 #fff;position:relative;top:1px}
+.xltabs button.plus{padding:6px 12px;font-weight:700}
+.xlstatus{padding:3px 12px;font-size:12px;background:#0f7a3d;color:#fff}
+.xlstatus.bad{background:#b42318}
+.sheetpreview{max-width:900px;border-radius:6px}
+.logocell{display:flex;align-items:center;gap:8px;padding:0 6px}
+.logocell img{height:24px;max-width:80px;object-fit:contain}
+.filebtn{cursor:pointer}
+@media (max-width:640px){.xlbody{padding:8px}.xlblock.narrow{max-width:none}}
+table.xl td.grp{display:table-cell}
+table.xl td.grp input{height:30px;width:100%;min-height:30px}
+table.xl td.grp .xb{display:inline-flex;margin:4px 8px}
+table.xl td input[type=file]{display:none !important}

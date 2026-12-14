@@ -62,11 +62,11 @@ export async function makeShiftPdf(s, meta = {}) {
   section('Machines');
   const mbody = [];
   for (const f of ['Petrol', 'Diesel']) {
-    mbody.push([{ content: f, colSpan: 5, styles: { fillColor: TINT[f], fontStyle: 'bold' } }]);
-    for (const m of meters.filter((x) => x.fuel === f)) mbody.push([cell(m.label, f), cell(lt(m.closing), f), cell(lt(m.opening), f), cell(lt(m.rate), f), cell(rs(m.amount), f)]);
-    mbody.push([{ content: `Net sale - ${lt(s.fuelTotals[f].litres)} L`, colSpan: 4, styles: { fillColor: TINT[f], fontStyle: 'bold' } }, { content: rs(s.fuelTotals[f].amount), styles: { fillColor: TINT[f], fontStyle: 'bold' } }]);
+    mbody.push([{ content: f, colSpan: 6, styles: { fillColor: TINT[f], fontStyle: 'bold' } }]);
+    for (const m of meters.filter((x) => x.fuel === f)) mbody.push([cell(m.label, f), cell(lt(m.closing), f), cell(lt(m.opening), f), cell(lt(m.litres), f, { fontStyle: 'bold' }), cell(lt(m.rate), f), cell(rs(m.amount), f)]);
+    mbody.push([{ content: 'Net sale', colSpan: 3, styles: { fillColor: TINT[f], fontStyle: 'bold' } }, { content: lt(s.fuelTotals[f].litres), styles: { fillColor: TINT[f], fontStyle: 'bold' } }, { content: '', styles: { fillColor: TINT[f] } }, { content: rs(s.fuelTotals[f].amount), styles: { fillColor: TINT[f], fontStyle: 'bold' } }]);
   }
-  table({ head: [['Name', 'Open', 'Close', 'Rate', 'Total']], body: mbody });
+  table({ head: [['Name', 'Open', 'Close', 'Diff (L)', 'Rate', 'Total']], body: mbody });
   if (s.extras.items.length) { section('Additional sales'); table({ head: [['Item', 'Sold by', 'Amount']], body: [...s.extras.items.map((x) => [x.item, x.worker || '-', rs(x.amount)]), ['Total', '', rs(s.extras.total)]] }); }
 
   // credit on the left half, worker-wise collection on the right half (stacked instead when the credit list is long)
