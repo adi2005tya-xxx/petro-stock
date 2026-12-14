@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { adminPost, randomPassword, slugOf, FUELS } from './adminApi.js';
-import { Grid, Row, Sec } from './xl.jsx';
+import { Field, Chip } from './Pieces.jsx';
 
 const meterName = (i, fuel, count) => (count === 1 ? `${fuel} meter` : `M${i + 1} ${fuel}`);
 const build = (count, fuels, old) => Array.from({ length: count }, (_, i) => ({ name: old[i]?.name ?? `Machine ${i + 1}`,
   meters: fuels.map((f) => ({ fuel: f, name: old[i]?.meters.find((m) => m.fuel === f)?.name ?? meterName(i, f, count) })) }));
 
-// Add a petrol pump as a sheet: details, machines and meter names, owner login.
+// Add a petrol pump: details and owner on the left, the machines and what each one is called on the right.
 export default function NewPump({ onCreated }) {
   const [f, setF] = useState({ name: '', code: '', city: '', address: '', phone: '' });
   const [count, setCount] = useState(2);
@@ -21,41 +21,48 @@ export default function NewPump({ onCreated }) {
   const toggleFuel = (x) => setFuels((cur) => (cur.includes(x) ? (cur.length > 1 ? cur.filter((y) => y !== x) : cur) : FUELS.filter((y) => cur.includes(y) || y === x)));
   const rename = (mi, ti, v) => setMachines((ms) => ms.map((m, i) => (i !== mi ? m : ti === null ? { ...m, name: v } : { ...m, meters: m.meters.map((t, j) => (j === ti ? { ...t, name: v } : t)) })));
   const ready = f.name.trim().length > 1 && owner.name.trim().length > 1 && owner.username.trim().length > 2 && owner.password.length > 3;
-  async function submit() {
-    setErr(''); setBusy(true);
+  async function submit(e) {
+    e.preventDefault(); setErr(''); setBusy(true);
     try { onCreated(await adminPost({ action: 'create_pump', ...f, code, machines, owner })); }
     catch (x) { setErr(x.message); }
     setBusy(false);
   }
-  const F = (k, ph, mode) => <input value={f[k]} placeholder={ph} inputMode={mode} onChange={(e) => setF({ ...f, [k]: k === 'code' ? slugOf(e.target.value) : e.target.value })} />;
+  const set = (k) => (e) => setF({ ...f, [k]: k === 'code' ? slugOf(e.target.value) : e.target.value });
   return (
-    <>
-      <Grid title="New petrol pump" heads={['Field', 'Value', 'Note']} narrow>
-        <Row><td className="ro b">Pump name</td><td>{F('name', 'e.g. Shree Petroleum')}</td><td className="ro muted">Required</td></Row>
-        <Row><td className="ro b">City</td><td>{F('city', '')}</td><td className="ro muted" /></Row>
-        <Row><td className="ro b">Phone</td><td>{F('phone', '', 'tel')}</td><td className="ro muted" /></Row>
-        <Row><td className="ro b">Address</td><td>{F('address', '')}</td><td className="ro muted" /></Row>
-        <Row><td className="ro b">Short code</td><td>{F('code', code || 'auto')}</td><td className="ro muted">Used in the pump’s link and usernames{code ? ` → /${code}` : ''}</td></Row>
-      </Grid>
-
-      <Grid title="Machines and meters" heads={['Machine', 'Meter', 'Fuel']} narrow
-        tools={<span className="xltools">
-          <span>Total machines</span><button className="xb" onClick={() => setCount(Math.max(1, count - 1))} aria-label="Fewer machines">−</button><b>{count}</b><button className="xb" onClick={() => setCount(Math.min(12, count + 1))} aria-label="More machines">+</button>
-          <span className="sp" />{FUELS.map((x) => <label key={x} className="xchk"><input type="checkbox" checked={fuels.includes(x)} onChange={() => toggleFuel(x)} />{x}</label>)}</span>}>
-        {machines.map((m, mi) => m.meters.map((t, ti) => (
-          <Row key={mi + t.fuel}>
-            {ti === 0 && <td rowSpan={m.meters.length} className="grp"><input aria-label={`Machine ${mi + 1} name`} value={m.name} onChange={(e) => rename(mi, null, e.target.value)} /></td>}
-            <td><input aria-label={`${m.name} ${t.fuel} meter name`} value={t.name} onChange={(e) => rename(mi, ti, e.target.value)} /></td>
-            <td className={'ro fuelc ' + t.fuel}>{t.fuel}</td>
-          </Row>)))}
-      </Grid>
-
-      <Grid title="Owner login" heads={['Field', 'Value', 'Note']} narrow>
-        <Row><td className="ro b">Owner name</td><td><input value={owner.name} placeholder="e.g. Mahesh Patil" onChange={(e) => setOwner({ ...owner, name: e.target.value })} /></td><td className="ro muted">Required</td></Row>
-        <Row><td className="ro b">Username</td><td><input autoCapitalize="none" value={owner.username} onChange={(e) => { setUserEdited(true); setOwner({ ...owner, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') }); }} /></td><td className="ro muted">Letters, digits, . _ -</td></Row>
-        <Row><td className="ro b">Password</td><td><input value={owner.password} onChange={(e) => setOwner({ ...owner, password: e.target.value })} /></td><td className="ro"><button className="xb" onClick={() => setOwner({ ...owner, password: randomPassword() })}>New password</button></td></Row>
-      </Grid>
-      <div className="xlactions">{err && <span className="err">{err}</span>}<button className="xb primary big" disabled={!ready || busy} onClick={submit}>{busy ? 'Creating…' : 'Create petrol pump'}</button></div>
-    </>
+    <form className="ac-two" onSubmit={submit}>
+      <div className="ac-col">
+        <section className="ac-card">
+          <h3>Petrol pump</h3>
+          <Field label="Pump name"><input required placeholder="e.g. Shree Petroleum" value={f.name} onChange={set('name')} /></Field>
+          <div className="ac-pair"><Field label="City"><input value={f.city} onChange={set('city')} /></Field><Field label="Phone"><input inputMode="tel" value={f.phone} onChange={set('phone')} /></Field></div>
+          <Field label="Address"><input value={f.address} onChange={set('address')} /></Field>
+          <Field label="Link code" hint={code ? `The pump’s own link will be ${location.origin}/${code}` : 'Used in the pump’s link and in usernames'}><input placeholder="auto from the name" value={f.code} onChange={set('code')} /></Field>
+        </section>
+        <section className="ac-card">
+          <h3>Owner login</h3>
+          <Field label="Owner name"><input placeholder="e.g. Mahesh Patil" value={owner.name} onChange={(e) => setOwner({ ...owner, name: e.target.value })} /></Field>
+          <Field label="Username"><input autoCapitalize="none" value={owner.username} onChange={(e) => { setUserEdited(true); setOwner({ ...owner, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') }); }} /></Field>
+          <Field label="Password"><div className="ac-row"><input value={owner.password} onChange={(e) => setOwner({ ...owner, password: e.target.value })} /><button type="button" className="ac-btn ghost" onClick={() => setOwner({ ...owner, password: randomPassword() })}>New</button></div></Field>
+          <small className="ac-muted">Managers and workers are added later, from the pump’s People tab.</small>
+        </section>
+      </div>
+      <div className="ac-col">
+        <section className="ac-card">
+          <div className="ac-row between"><h3>Machines</h3>
+            <div className="ac-stepper"><button type="button" aria-label="Fewer machines" onClick={() => setCount(Math.max(1, count - 1))}>−</button><b>{count}</b><button type="button" aria-label="More machines" onClick={() => setCount(Math.min(12, count + 1))}>+</button></div></div>
+          <div className="ac-row wrap">{FUELS.map((x) => <button key={x} type="button" className={'ac-tag' + (fuels.includes(x) ? ' on' : '')} onClick={() => toggleFuel(x)}>{fuels.includes(x) ? '✓ ' : ''}{x}</button>)}</div>
+          <small className="ac-muted">Name each machine and meter the way the pump calls them. You can change everything later.</small>
+          <div className="ac-machines">
+            {machines.map((m, mi) => (
+              <div key={mi} className="ac-machine">
+                <input className="ac-mname" aria-label={`Machine ${mi + 1} name`} value={m.name} onChange={(e) => rename(mi, null, e.target.value)} />
+                {m.meters.map((t, ti) => <div key={t.fuel} className="ac-meter"><Chip fuel={t.fuel} /><input aria-label={`${m.name} ${t.fuel} meter name`} value={t.name} onChange={(e) => rename(mi, ti, e.target.value)} /></div>)}
+              </div>))}
+          </div>
+        </section>
+        {err && <p className="ac-err">{err}</p>}
+        <button className="ac-btn primary lg" disabled={!ready || busy}>{busy ? 'Creating…' : 'Create petrol pump'}</button>
+      </div>
+    </form>
   );
 }

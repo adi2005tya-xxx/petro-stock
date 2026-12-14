@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { adminGet, adminPost, getAdmin, setAdmin, clearAdmin } from './adminApi.js';
 import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
-import Pumps from './Pumps.jsx';
+import Overview from './Overview.jsx';
 import NewPump from './NewPump.jsx';
-import PumpSheets from './PumpSheets.jsx';
+import PumpPage from './PumpPage.jsx';
 import { CredentialSheet } from './Parts.jsx';
 
 function AdminLogin({ onDone }) {
@@ -24,41 +24,46 @@ function AdminLogin({ onDone }) {
   );
 }
 
-const TABS = [['machines', 'Machines'], ['people', 'People'], ['settings', 'Settings'], ['report', 'PDF report'], ['details', 'Details']];
-
-// The admin portal is a workbook: sheet tabs along the bottom, one grid per sheet, a status bar under it.
+// Admin console: pump list on the left, the chosen pump's work area on the right. (Only the PDF report is a spreadsheet.)
 export default function AdminApp() {
   const [auth, setAuth] = useState(getAdmin);
-  const [view, setView] = useState({ sheet: 'pumps' });       // pumps | new | machines | people | settings | details (+ id)
-  const [name, setName] = useState('');
+  const [view, setView] = useState({ name: 'home' });          // home | new | pump (+ id, tab)
+  const [pumps, setPumps] = useState(null);
   const [cred, setCred] = useState(null);
   const [refresh, setRefresh] = useState(0);
-  const [status, setStatus] = useState({ m: 'Ready', bad: false });
-  useEffect(() => { const f = (e) => setStatus(e.detail); window.addEventListener('xl-status', f); return () => window.removeEventListener('xl-status', f); }, []);
-  useBackStep(view.sheet !== 'pumps', () => { setView({ sheet: 'pumps' }); setRefresh((n) => n + 1); });
-  const go = (v) => { setView(v); setStatus({ m: 'Ready', bad: false }); };
-  const openPump = (id) => { adminGet('?pump=' + id).then((d) => setName(d.pump.name)).catch(() => {}); go({ sheet: 'machines', id }); };
+  const [toast, setToast] = useState(null);
+  useEffect(() => { if (auth) adminGet().then((d) => setPumps(d.pumps)).catch(() => setPumps([])); }, [auth, refresh]);
+  useEffect(() => { const f = (e) => setToast(e.detail); window.addEventListener('xl-status', f); return () => window.removeEventListener('xl-status', f); }, []);
+  useEffect(() => { if (!toast) return undefined; const t = setTimeout(() => setToast(null), toast.bad ? 6000 : 2200); return () => clearTimeout(t); }, [toast]);
+  useBackStep(view.name !== 'home', () => { setView({ name: 'home' }); setRefresh((n) => n + 1); });
   if (!auth) return <AdminLogin onDone={setAuth} />;
-  const inPump = view.id && !['pumps', 'new'].includes(view.sheet);
+  const cur = view.name === 'pump' && pumps ? pumps.find((p) => p.id === view.id) : null;
+  const title = view.name === 'new' ? 'Add petrol pump' : view.name === 'pump' ? (cur ? cur.name : 'Petrol pump') : 'Overview';
+  const openPump = (id) => setView({ name: 'pump', id, tab: 'machines' });
   return (
-    <div className="xlapp">
-      <header className="xlbar">
-        <b>Admin workbook</b><span className="xlcrumb">{view.sheet === 'pumps' ? 'Petrol pumps' : view.sheet === 'new' ? 'New petrol pump' : name}</span>
-        <span className="sp" /><button className="xb" onClick={() => { clearAdmin(); setAuth(null); }}>Sign out</button>
-      </header>
-      <main className="xlbody">
-        {view.sheet === 'pumps' && <Pumps refreshKey={refresh} onOpen={openPump} onAdd={() => go({ sheet: 'new' })} onChanged={() => setRefresh((n) => n + 1)} />}
-        {view.sheet === 'new' && <NewPump onCreated={(r) => { setCred({ ...r.credentials, pump: r.pump.name, code: r.pump.code }); setName(r.pump.name); setRefresh((n) => n + 1); go({ sheet: 'machines', id: r.pump.id }); }} />}
-        {inPump && <PumpSheets key={view.id + view.sheet} id={view.id} sheet={view.sheet} onCred={(c, pump) => setCred({ ...c, pump })} onChanged={() => setRefresh((n) => n + 1)} />}
-      </main>
-      <footer className="xlfoot">
-        <nav className="xltabs" aria-label="Sheets">
-          <button className={view.sheet === 'pumps' ? 'on' : ''} onClick={() => go({ sheet: 'pumps' })}>Pumps</button>
-          {inPump && TABS.map(([k, l]) => <button key={k} className={view.sheet === k ? 'on' : ''} onClick={() => go({ sheet: k, id: view.id })}>{l}</button>)}
-          <button className={'plus' + (view.sheet === 'new' ? ' on' : '')} onClick={() => go({ sheet: 'new' })} aria-label="New pump">＋</button>
+    <div className={'ac' + (view.name !== 'home' ? ' inner' : '')}>
+      <aside className="ac-side">
+        <div className="ac-brand"><Icon name="pump" size={28} /><b>Admin</b></div>
+        <nav>
+          <button className={'ac-nav' + (view.name === 'home' ? ' on' : '')} onClick={() => { setView({ name: 'home' }); setRefresh((n) => n + 1); }}>Overview</button>
+          <div className="ac-navhead">Petrol pumps</div>
+          <div className="ac-navlist">{(pumps || []).map((p) => <button key={p.id} className={'ac-nav sub' + (view.name === 'pump' && view.id === p.id ? ' on' : '') + (p.active ? '' : ' off')} onClick={() => openPump(p.id)}>{p.name}</button>)}</div>
+          <button className={'ac-nav add' + (view.name === 'new' ? ' on' : '')} onClick={() => setView({ name: 'new' })}>＋ Add petrol pump</button>
         </nav>
-        <div className={'xlstatus' + (status.bad ? ' bad' : '')} role="status">{status.m}</div>
-      </footer>
+        <button className="ac-nav out" onClick={() => { clearAdmin(); setAuth(null); }}>Sign out</button>
+      </aside>
+      <div className="ac-main">
+        <header className="ac-top">
+          {view.name !== 'home' && <button className="ac-back" aria-label="Back to all pumps" onClick={() => { setView({ name: 'home' }); setRefresh((n) => n + 1); }}>←</button>}
+          <h1>{title}</h1>
+        </header>
+        <div className="ac-content">
+          {view.name === 'home' && <Overview pumps={pumps} onOpen={openPump} onAdd={() => setView({ name: 'new' })} />}
+          {view.name === 'new' && <NewPump onCreated={(r) => { setCred({ ...r.credentials, pump: r.pump.name, code: r.pump.code }); setRefresh((n) => n + 1); openPump(r.pump.id); }} />}
+          {view.name === 'pump' && <PumpPage key={view.id} id={view.id} tab={view.tab} onTab={(tab) => setView({ ...view, tab })} onCred={(c, pump) => setCred({ ...c, pump })} onChanged={() => setRefresh((n) => n + 1)} />}
+        </div>
+      </div>
+      {toast && <div className={'ac-toast' + (toast.bad ? ' bad' : '')} role="status">{toast.m}</div>}
       {cred && <CredentialSheet cred={cred} pumpName={cred.pump} onClose={() => setCred(null)} />}
     </div>
   );
