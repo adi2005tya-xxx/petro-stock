@@ -750,3 +750,7 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .ledgerwrap>small{padding:0 10px}
 .ltbl .neg,.ltbl .pos,.ltbl .bal{font-size:13.5px;font-weight:700}
 .ltbl td.r.neg,.ltbl td.r.pos{font-weight:600}
+.colpick{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.colchips{display:flex;flex-wrap:wrap;gap:6px}
+.colchips .chip{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:13px;font-weight:600;background:var(--surface);color:var(--muted)}
+.colchips .chip.on{background:var(--brand-50);border-color:var(--brand);color:var(--brand-700)}

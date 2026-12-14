@@ -49,6 +49,10 @@ function Detail({ c, role, onBack }) {
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
   const [photo, setPhoto] = useState(null);
+  // columns the owner chose to hide in the ledger table (kept on this device)
+  const [hide, setHide] = useState(() => { try { const h = JSON.parse(localStorage.getItem('ledger-hide-v1')); return Array.isArray(h) ? h : []; } catch { return []; } });
+  const [pick, setPick] = useState(false);
+  const toggleCol = (k) => setHide((h) => { const n = h.includes(k) ? h.filter((x) => x !== k) : [...h, k]; try { localStorage.setItem('ledger-hide-v1', JSON.stringify(n)); } catch { /* ignore */ } return n; });
   const load = () => api('ledger?customer=' + c.id).then(setData).catch((e) => setMsg(e.message));
   useEffect(() => { load(); }, []);
 
@@ -84,29 +88,39 @@ function Detail({ c, role, onBack }) {
         const totDebt = live.filter((e) => e.kind === 'debt').reduce((x, e) => x + e.amount, 0), totCredit = live.filter((e) => e.kind !== 'debt').reduce((x, e) => x + e.amount, 0);
         const d8 = (t) => new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' }), t8 = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
         if (!rows.length) return <p className="muted">No entries yet.</p>;
+        const LC = [['desc', 'Description'], ['fuel', 'Fuel'], ['man', 'Salesman'], ['qty', 'Qty (L)'], ['amt', 'Amount'], ['debt', 'Debt'], ['credit', 'Credit'], ['bal', 'Balance']];
+        const on = (k) => !hide.includes(k);
+        const lead = 1 + ['desc', 'fuel', 'man', 'qty', 'amt'].filter(on).length;      // columns the Total label spans (Date is always shown)
         return (
-          <div className="ledgerwrap scrollx">
-            <table className="ltbl">
-              <thead><tr><th>Date</th><th>Description</th><th>Fuel</th><th>Salesman</th><th className="r">Qty (L)</th><th className="r">Amount</th><th className="r">Debt</th><th className="r">Credit</th><th className="r">Balance</th><th /></tr></thead>
-              <tbody>
-                {rows.map(({ en, bal }) => (
-                  <tr key={en.id} className={en.voided ? 'void' : ''}>
-                    <td className="nw"><b>{d8(en.created_at)}</b><small>{t8(en.created_at)}</small></td>
-                    <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">VOID: {en.void_reason}</small>}</td>
-                    <td>{en.fuel ? <span className={'fuel ' + en.fuel}>{en.fuel}</span> : <span className="muted">—</span>}</td>
-                    <td>{en.by_name || ROLE_LABEL[en.by_role] || en.by_role}</td>
-                    <td className="r">{en.litres ? en.litres : '—'}</td>
-                    <td className="r">{inr(en.amount)}</td>
-                    <td className="r neg">{en.kind === 'debt' ? inr(en.amount) : ''}</td>
-                    <td className="r pos">{en.kind !== 'debt' ? inr(en.amount) : ''}</td>
-                    <td className={'r bal ' + (bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : '')}>{inr(Math.abs(bal))}{bal > 0.005 ? ' Dr' : bal < -0.005 ? ' Cr' : ''}</td>
-                    <td className="r">{(role === 'owner' || (role === 'ledger' && en.kind === 'debt')) && !en.voided && <button className="mini" onClick={() => voidIt(en)}>Void</button>}</td>
-                  </tr>))}
-                <tr className="tot"><td colSpan={6}>Total{data.entries.length >= 200 ? ' (latest 200 entries)' : ''}</td><td className="r neg">{inr(totDebt)}</td><td className="r pos">{inr(totCredit)}</td><td className={'r ' + (data.balance > 0.005 ? 'neg' : 'pos')}>{inr(Math.abs(data.balance))}{data.balance > 0.005 ? ' Dr' : data.balance < -0.005 ? ' Cr' : ''}</td><td /></tr>
-              </tbody>
-            </table>
-            <small className="muted">Debt = credit sale (customer owes) · Credit = payment received · Dr = customer owes, Cr = advance</small>
-          </div>
+          <>
+            <div className="colpick">
+              <button className="mini" onClick={() => setPick(!pick)}>Columns {pick ? '▴' : '▾'}{hide.length ? ` · ${hide.length} hidden` : ''}</button>
+              {pick && <div className="colchips">{LC.map(([k, l]) => <button key={k} type="button" className={'chip' + (on(k) ? ' on' : '')} onClick={() => toggleCol(k)}>{on(k) ? '✓ ' : ''}{l}</button>)}
+                {hide.length > 0 && <button type="button" className="mini" onClick={() => { setHide([]); try { localStorage.removeItem('ledger-hide-v1'); } catch { /* ignore */ } }}>Show all</button>}</div>}
+            </div>
+            <div className="ledgerwrap scrollx">
+              <table className="ltbl">
+                <thead><tr><th>Date</th>{on('desc') && <th>Description</th>}{on('fuel') && <th>Fuel</th>}{on('man') && <th>Salesman</th>}{on('qty') && <th className="r">Qty (L)</th>}{on('amt') && <th className="r">Amount</th>}{on('debt') && <th className="r">Debt</th>}{on('credit') && <th className="r">Credit</th>}{on('bal') && <th className="r">Balance</th>}<th /></tr></thead>
+                <tbody>
+                  {rows.map(({ en, bal }) => (
+                    <tr key={en.id} className={en.voided ? 'void' : ''}>
+                      <td className="nw"><b>{d8(en.created_at)}</b><small>{t8(en.created_at)}</small></td>
+                      {on('desc') && <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">VOID: {en.void_reason}</small>}</td>}
+                      {on('fuel') && <td>{en.fuel ? <span className={'fuel ' + en.fuel}>{en.fuel}</span> : <span className="muted">—</span>}</td>}
+                      {on('man') && <td>{en.by_name || ROLE_LABEL[en.by_role] || en.by_role}</td>}
+                      {on('qty') && <td className="r">{en.litres ? en.litres : '—'}</td>}
+                      {on('amt') && <td className="r">{inr(en.amount)}</td>}
+                      {on('debt') && <td className="r neg">{en.kind === 'debt' ? inr(en.amount) : ''}</td>}
+                      {on('credit') && <td className="r pos">{en.kind !== 'debt' ? inr(en.amount) : ''}</td>}
+                      {on('bal') && <td className={'r bal ' + (bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : '')}>{inr(Math.abs(bal))}{bal > 0.005 ? ' Dr' : bal < -0.005 ? ' Cr' : ''}</td>}
+                      <td className="r">{(role === 'owner' || (role === 'ledger' && en.kind === 'debt')) && !en.voided && <button className="mini" onClick={() => voidIt(en)}>Void</button>}</td>
+                    </tr>))}
+                  <tr className="tot"><td colSpan={lead}>Total{data.entries.length >= 200 ? ' (latest 200 entries)' : ''}</td>{on('debt') && <td className="r neg">{inr(totDebt)}</td>}{on('credit') && <td className="r pos">{inr(totCredit)}</td>}{on('bal') && <td className={'r ' + (data.balance > 0.005 ? 'neg' : 'pos')}>{inr(Math.abs(data.balance))}{data.balance > 0.005 ? ' Dr' : data.balance < -0.005 ? ' Cr' : ''}</td>}<td /></tr>
+                </tbody>
+              </table>
+              <small className="muted">Debt = credit sale (customer owes) · Credit = payment received · Dr = customer owes, Cr = advance</small>
+            </div>
+          </>
         );
       })()}
     </div>
