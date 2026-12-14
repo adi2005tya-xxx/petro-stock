@@ -1,4 +1,5 @@
-import { toThumb } from './photo.js';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const PATHS = {
   plus: <path d="M12 5v14M5 12h14" />,
@@ -26,15 +27,86 @@ export function Avatar({ c, size = 56 }) {
     alignItems: 'center', justifyContent: 'center', fontWeight: 700, fontSize: size * 0.45 }}>{c.name.trim()[0]?.toUpperCase() || '?'}</span>;
 }
 
-// "Take / choose photo" button: opens the camera (or gallery) and returns a small data URL.
+const OUT = 160;                       // saved thumbnail size (px)
+
+// Pick the part of the photo to keep: drag to move, pinch / slider to zoom, then "Use photo".
+function Cropper({ file, onDone, onCancel }) {
+  const cv = useRef();
+  const V = useRef(Math.min(300, Math.round(window.innerWidth * 0.84))).current;      // viewport size in px
+  const [img, setImg] = useState(null);
+  const [zoom, setZoom] = useState(1);
+  const [tick, setTick] = useState(0);
+  const off = useRef({ x: 0, y: 0 }), pts = useRef(new Map()), pinch = useRef(null);
+
+  useEffect(() => {
+    let dead = false;
+    createImageBitmap(file).then((b) => { if (!dead) setImg(b); }).catch(() => { alert('Could not read that photo'); onCancel(); });
+    return () => { dead = true; };
+  }, [file]);
+
+  const geom = (z = zoom) => { const sc = (V / Math.min(img.width, img.height)) * z;
+    return { s: sc, mx: Math.max(0, (img.width * sc - V) / 2), my: Math.max(0, (img.height * sc - V) / 2) }; };
+  const clamp = (z = zoom) => { const g = geom(z); off.current = { x: Math.max(-g.mx, Math.min(g.mx, off.current.x)), y: Math.max(-g.my, Math.min(g.my, off.current.y)) }; };
+
+  useEffect(() => {
+    const c = cv.current; if (!img || !c) return;
+    const dpr = window.devicePixelRatio || 1; c.width = V * dpr; c.height = V * dpr;
+    const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
+    const { s } = geom(); ctx.fillStyle = '#111'; ctx.fillRect(0, 0, V, V);
+    ctx.drawImage(img, V / 2 + off.current.x - (img.width * s) / 2, V / 2 + off.current.y - (img.height * s) / 2, img.width * s, img.height * s);
+  }, [img, zoom, tick]);
+
+  const down = (e) => {
+    e.currentTarget.setPointerCapture(e.pointerId); pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom }; }
+  };
+  const move = (e) => {
+    const p = pts.current.get(e.pointerId); if (!p || !img) return;
+    if (pts.current.size === 1) { off.current = { x: off.current.x + e.clientX - p.x, y: off.current.y + e.clientY - p.y }; clamp(); }
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.current.size === 2 && pinch.current) {
+      const [a, b] = [...pts.current.values()]; const z = Math.max(1, Math.min(5, pinch.current.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.d));
+      setZoom(z); clamp(z);
+    }
+    setTick((t) => t + 1);
+  };
+  const up = (e) => { pts.current.delete(e.pointerId); pinch.current = null; };
+  const setZ = (z) => { z = Math.max(1, Math.min(5, z)); setZoom(z); if (img) clamp(z); };
+
+  function done() {
+    const { s } = geom();
+    const sx = (img.width * s / 2 - V / 2 - off.current.x) / s, sy = (img.height * s / 2 - V / 2 - off.current.y) / s, sw = V / s;
+    const c = document.createElement('canvas'); c.width = c.height = OUT;
+    c.getContext('2d').drawImage(img, sx, sy, sw, sw, 0, 0, OUT, OUT);
+    onDone(c.toDataURL('image/jpeg', 0.75));
+  }
+
+  return createPortal(
+    <div className="modal" onClick={onCancel}>
+      <div className="modalcard" onClick={(e) => e.stopPropagation()}>
+        <h3>Choose the face</h3>
+        <p className="muted" style={{ margin: 0 }}>Drag the photo and zoom so the face fills the circle.</p>
+        <div className="cropwrap" style={{ width: V, height: V }}>
+          <canvas ref={cv} style={{ width: V, height: V, touchAction: 'none' }} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+            onWheel={(e) => setZ(zoom - e.deltaY / 400)} />
+          <div className="cropmask" />
+        </div>
+        <input type="range" min="1" max="5" step="0.01" value={zoom} onChange={(e) => setZ(+e.target.value)} aria-label="Zoom" style={{ padding: 0 }} />
+        <div className="row"><button onClick={onCancel}>Cancel</button><button className="primary" disabled={!img} onClick={done}>Use photo</button></div>
+      </div>
+    </div>, document.body);
+}
+
+// "Take / choose photo" button: opens the camera (or gallery), lets you crop to the face, returns a small data URL.
 export function PhotoButton({ onPick, children, className = '' }) {
+  const [file, setFile] = useState(null);
   return (
-    <label className={'photobtn ' + className}>
-      {children}
-      <input type="file" accept="image/*" hidden onChange={async (e) => {
-        const f = e.target.files[0]; e.target.value = '';
-        if (f) { try { onPick(await toThumb(f)); } catch { alert('Could not read that photo'); } }
-      }} />
-    </label>
+    <>
+      <label className={'photobtn ' + className}>
+        {children}
+        <input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setFile(f); }} />
+      </label>
+      {file && <Cropper file={file} onCancel={() => setFile(null)} onDone={(url) => { setFile(null); onPick(url); }} />}
+    </>
   );
 }

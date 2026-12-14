@@ -137,3 +137,12 @@ th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}tr:las
 .ghost{align-self:flex-start;padding:8px 14px;border-radius:12px;background:var(--surface-2);font-size:15px}
 .picked small.muted{color:var(--muted);font-weight:500;display:block}
 .picked .photobtn{padding:9px 12px;font-size:14px;flex:none}
+
+/* ===== Photo cropper ===== */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.7);display:grid;place-items:center;padding:16px}
+.modalcard{background:var(--surface);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;align-items:center;max-width:380px;width:100%;text-align:center}
+.cropwrap{position:relative;overflow:hidden;border-radius:16px;background:#111}
+.cropwrap canvas{display:block;cursor:grab}
+.cropmask{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55);border:2px solid #fff;pointer-events:none}
+input[type=range]{accent-color:var(--brand);width:100%}
+.modalcard .row{width:100%}.modalcard .row button{white-space:nowrap}.modalcard .row button:first-child{flex:.6}
