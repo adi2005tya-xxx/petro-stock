@@ -690,3 +690,11 @@ table.xl .xb{white-space:nowrap}
   .ac-grid2{grid-template-columns:1fr}
   .ac-person{grid-template-columns:40px minmax(0,1fr) auto}.ac-person .ac-btn{grid-column:2}
 }
+.tallysplit{display:flex;flex-direction:column;gap:14px}
+.tallymain{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tallyreport{display:flex;flex-direction:column;gap:12px;min-width:0}
+.tallyh{margin:6px 2px 0}
+@media (min-width:960px){
+  .tallysplit{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+  .tallymain{position:sticky;top:76px}
+}

@@ -5,6 +5,7 @@ export const SECTION_DEFS = {
   extras:     { title: 'Additional sales', cols: [['item', 'Item'], ['by', 'Sold by'], ['amount', 'Amount']] },
   credit:     { title: 'Credit',           cols: [['name', 'Name'], ['petrol', 'Petrol'], ['diesel', 'Diesel']] },
   collection: { title: 'Collection',       cols: [['worker', 'Worker'], ['sales', 'Sales'], ['credit', 'Credit'], ['needed', 'Needed']] },
+  tally:      { title: 'Cash tally',       cols: [['worker', 'Worker'], ['needed', 'Needed'], ['counted', 'Cash counted'], ['diff', 'Difference']] },   // only in the final PDF, after the owner has counted the cash
 };
 export const SECTION_ORDER = Object.keys(SECTION_DEFS);
 export const TEXT_SIZES = { small: 'Small', normal: 'Normal', large: 'Large' };
@@ -37,6 +38,7 @@ export function mergeReport(raw) {
   };
 }
 
+export const SAMPLE_TALLY = { tallied_by: 'Owner', tallied_at: '2026-12-14T11:00:00Z', rows: [{ name: 'Raju Patil', needed: 8805, handed: 8805 }, { name: 'Sunil More', needed: 13173.46, handed: 12900 }] };
 // Example numbers for the preview in the admin
 export const SAMPLE_SUMMARY = {
   shift: { date: '2026-12-14', no: 1 },

@@ -93,6 +93,17 @@ export async function makeShiftPdf(s, meta = {}) {
     collection: (sec) => ({ head: headOf(sec), body: (s.workers || []).map((w) => rowOf(sec, { worker: w.name, sales: rs(w.sales), credit: rs(w.credit), needed: rs(w.collection) })) }),
   };
 
+  build.tally = (sec) => {
+    const T = meta.tally; if (!T || !T.rows || !T.rows.length) return null;
+    const cols = visible(sec), RED = [180, 35, 24], GRN = [11, 107, 52];
+    const body = T.rows.map((w) => { const d = Math.round((w.handed - w.needed) * 100) / 100;
+      return rowOf(sec, { worker: w.name, needed: rs(w.needed), counted: rs(w.handed), diff: { content: Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? 'Short ' + rs(-d) : 'Excess ' + rs(d), styles: { ...B, textColor: Math.abs(d) < 0.005 ? GRN : d < 0 ? RED : [180, 83, 9] } } }); });
+    const tn = T.rows.reduce((a, w) => a + w.needed, 0), th = T.rows.reduce((a, w) => a + w.handed, 0), td = Math.round((th - tn) * 100) / 100;
+    body.push(rowOf(sec, { worker: { content: 'Total', styles: B }, needed: { content: rs(tn), styles: B }, counted: { content: rs(th), styles: B }, diff: { content: Math.abs(td) < 0.005 ? 'Matches' : td < 0 ? 'Short ' + rs(-td) : 'Excess ' + rs(td), styles: { ...B, textColor: Math.abs(td) < 0.005 ? GRN : td < 0 ? RED : [180, 83, 9] } } }));
+    body.push([{ content: `Cash counted by ${T.tallied_by || 'owner'}${T.tallied_at ? ' on ' + new Date(T.tallied_at).toLocaleString('en-IN') : ''}`, colSpan: cols.length, styles: { fontStyle: 'italic', textColor: [110, 110, 110] } }]);
+    return { head: headOf(sec), body };
+  };
+
   doc.lastAutoTable = null;
   const shown = R.sections.filter((x) => x.show).map((x) => ({ sec: x, t: build[x.id](x) })).filter((x) => x.t);
   const half = (title, t, left, right, top) => {

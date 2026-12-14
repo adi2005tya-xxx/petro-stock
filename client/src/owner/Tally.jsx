@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
 import { fmtDate, fmtR, num } from '../close/fmt.js';
+import ShiftReport from '../close/Report.jsx';
+import { downloadShiftPdf } from '../close/pdf.js';
+import { useSettings, pumpName } from '../settings.js';
 
 const diffText = (d) => (Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? `Short ${fmtR(-d)}` : `Excess ${fmtR(d)}`);
 const diffClass = (d) => (Math.abs(d) < 0.005 ? 'ok' : d < 0 ? 'short' : 'excess');
@@ -37,7 +40,8 @@ export default function Tally({ initialId, onChanged }) {
 function TallyShift({ id, onDone }) {
   const [d, setD] = useState(null);
   const [vals, setVals] = useState({});          // name -> {handed, note} (text being typed)
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pdfBusy, setPdfBusy] = useState(false);
+  const cfg = useSettings();
   const rowsRef = useRef({});
   useEffect(() => { api('shifts?id=' + id).then((x) => { setD(x); setVals(Object.fromEntries(x.tally.rows.map((r) => [r.name, { handed: r.handed ?? '', note: r.note || '' }]))); }).catch((e) => setErr(e.message)); }, [id]);
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
@@ -57,8 +61,15 @@ function TallyShift({ id, onDone }) {
   const totalHanded = filled.reduce((a, r) => a + handedOf(r), 0);
   const allIn = filled.length === t.rows.length;
   const diff = totalHanded - totalNeed;
+  async function pdf() {
+    setPdfBusy(true); setErr('');
+    try { await downloadShiftPdf(d.summary, { lockedBy: d.shift.locked_by, lockedAt: d.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, tally: t }); }
+    catch (e) { setErr('Could not make the PDF: ' + e.message); }
+    setPdfBusy(false);
+  }
   return (
-    <>
+    <div className="tallysplit">
+      <div className="tallymain">
       <div className="card tallyhead">
         <div className="step"><div><h3 style={{ margin: 0 }}>{fmtDate(d.shift.shift_date)}</h3><small className="muted">Shift {d.shift.shift_no} · sales {fmtR(d.summary.totals.sales)} · credit {fmtR(d.summary.totals.debt)}</small></div>
           {done ? <span className="badge ok">Tallied</span> : <span className="badge warn">Counting</span>}</div>
@@ -85,11 +96,17 @@ function TallyShift({ id, onDone }) {
         {done ? (
           <>
             <small className="muted">Tallied by {t.tallied_by || 'owner'} on {new Date(t.tallied_at).toLocaleString('en-IN')}. Any shortage stays with the worker for this shift only.</small>
-            <button disabled={busy} onClick={() => window.confirm('Reopen this tally to change the cash counted?') && call('tally_reopen')}>Reopen to change</button>
-            <button className="primary big" onClick={onDone}>Done</button>
+            <button className="primary big" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download final PDF (with the cash tally)'}</button>
+            <div className="row"><button disabled={busy} onClick={() => window.confirm('Reopen this tally to change the cash counted?') && call('tally_reopen')}>Reopen to change</button>
+              <button onClick={onDone}>Done</button></div>
           </>) : (
           <button className="primary big" disabled={busy || !allIn} onClick={async () => { if (await call('tally_confirm', { rows: body() })) window.scrollTo({ top: 0 }); }}>{busy ? 'Saving…' : allIn ? 'Confirm tally ✓' : 'Enter all the cash first'}</button>)}
       </div>
-    </>
+      </div>
+      <div className="tallyreport">
+        <h3 className="tallyh">All accounts of this shift</h3>
+        <ShiftReport s={d.summary} />
+      </div>
+    </div>
   );
 }

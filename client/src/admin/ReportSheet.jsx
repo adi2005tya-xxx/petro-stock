@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { mergeReport, SECTION_DEFS, TEXT_SIZES, SAMPLE_SUMMARY } from '../../shared/report.js';
+import { mergeReport, SECTION_DEFS, TEXT_SIZES, SAMPLE_SUMMARY, SAMPLE_TALLY } from '../../shared/report.js';
 import { mergeSettings as mergeAll } from '../../shared/brand.js';
 import { Grid, Row } from './xl.jsx';
 
@@ -27,7 +27,7 @@ export default function ReportSheet({ d, act }) {
       setBusy(true); setPerr('');
       try {
         const { makeShiftPdf } = await import('../close/pdf.js');
-        const doc = await makeShiftPdf(SAMPLE_SUMMARY, { pumpName: d.pump.name, footer: settings.footer_text, report: r, lockedBy: 'Manager', lockedAt: new Date().toISOString() });
+        const doc = await makeShiftPdf(SAMPLE_SUMMARY, { pumpName: d.pump.name, footer: settings.footer_text, report: r, lockedBy: 'Manager', lockedAt: new Date().toISOString(), tally: SAMPLE_TALLY });
         if (dead) return;
         const u = doc.output('bloburl'); if (last.current) URL.revokeObjectURL(last.current); last.current = u; setUrl(u);
       } catch (e) { if (!dead) setPerr(e.message); }

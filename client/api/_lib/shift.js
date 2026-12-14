@@ -48,10 +48,22 @@ export async function loadShift(id) {
 }
 
 // The owner's cash count for a closed shift: what each worker needed to hand in (from the closed summary) and what the owner counted.
+// Closed shifts saved before worker figures existed have no `workers`: work them out from the meters (same rule as buildSummary).
+function workersOf(s) {
+  if (s && Array.isArray(s.workers) && s.workers.length) return s.workers.map((w) => ({ worker_id: w.worker_id ?? null, name: w.name, collection: w.collection }));
+  if (!s || !Array.isArray(s.meters)) return [];
+  const m = new Map(); const W = (k) => { if (!m.has(k)) m.set(k, { name: k, sales: 0, credit: 0 }); return m.get(k); };
+  for (const f of FUELS) {
+    const rs = s.meters.filter((r) => r.fuel === f && r.litres != null), L = sum(rs, (r) => r.litres), d = (s.debt && s.debt[f] && s.debt[f].amount) || 0;
+    for (const r of rs) { const w = W(r.worker || 'Not chosen'); w.sales += r.amount || 0; w.credit += L > 0 ? (d * r.litres) / L : rs.length ? d / rs.length : 0; }
+  }
+  for (const e of (s.extras && s.extras.items) || []) W(e.worker || 'Not chosen').sales += e.amount || 0;
+  return [...m.values()].map((w) => ({ worker_id: null, name: w.name, collection: r2(w.sales - w.credit) }));
+}
 export async function loadTally(id, summary) {
   const rows = (await query('SELECT worker_name, needed::float8 AS needed, handed::float8 AS handed, note FROM shift_tally WHERE shift_id=$1', [id])).rows;
   const sh = (await query('SELECT tallied_at, tallied_by FROM shifts WHERE id=$1', [id])).rows[0] || {};
-  const list = ((summary && summary.workers) || []).map((w) => { const r = rows.find((x) => x.worker_name === w.name); return { worker_id: w.worker_id, name: w.name, needed: w.collection, handed: r ? r.handed : null, note: r ? r.note || '' : '' }; });
+  const list = workersOf(summary).map((w) => { const r = rows.find((x) => x.worker_name === w.name); return { worker_id: w.worker_id, name: w.name, needed: w.collection, handed: r ? r.handed : null, note: r ? r.note || '' : '' }; });
   return { rows: list, tallied_at: sh.tallied_at || null, tallied_by: sh.tallied_by || null };
 }
 
