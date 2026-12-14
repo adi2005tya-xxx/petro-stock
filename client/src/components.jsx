@@ -103,7 +103,7 @@ export function PhotoAvatar({ c, size = 72, onPick }) {
     <PhotoButton className="avatarbtn" onPick={onPick}>
       <span className="avwrap" style={{ width: size, height: size }}>
         <Avatar c={c} size={size} />
-        <span className="camdot"><Icon name="camera" size={size > 60 ? 15 : 12} /></span>
+        <span className="camdot" style={size > 60 ? undefined : { width: 20, height: 20, right: -3, bottom: -3 }}><Icon name="camera" size={size > 60 ? 15 : 11} /></span>
       </span>
     </PhotoButton>
   );

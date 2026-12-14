@@ -168,3 +168,22 @@ input[type=range]{accent-color:var(--brand);width:100%}
 .two{grid-template-columns:1.5fr 1fr}
 .fuel{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;color:#fff;vertical-align:middle}
 .fuel.Petrol{background:var(--petrol)}.fuel.Diesel{background:var(--diesel)}
+
+/* ===== Compact debt-entry screen: everything fits without scrolling ===== */
+.appbar{padding:10px 16px}
+main{padding-top:10px}
+.compact{padding:12px;gap:8px}
+.compact .seg button{padding:9px 6px}
+.compact .seg button.fuelbtn{padding:11px 6px;font-size:17px}
+.compact .seg button.modebtn{padding:6px 0;font-size:24px}
+.compact .picked{padding:8px 10px;gap:10px}
+.compact .picked b{font-size:17px}
+.compact .picked .ghost{padding:8px 12px}
+.compact .display{padding:6px 8px 5px}
+.compact .big-num{font-size:clamp(32px,5.6dvh,44px)}
+.compact .calc{margin-top:0;font-size:14px}
+.compact .keypad{gap:6px}
+.compact .keypad button{height:clamp(36px,calc((100dvh - 545px) / 4),66px);font-size:24px;border-radius:14px}
+.compact .veh{padding:10px 12px}
+.compact .big{padding:14px}
+.compact .savebar{padding-top:2px}

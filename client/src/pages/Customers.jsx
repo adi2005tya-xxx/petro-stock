@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, inr } from '../api.js';
 import { Avatar, PhotoAvatar } from '../components.jsx';
+import { useBackStep } from '../nav.js';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -13,6 +14,7 @@ export default function Customers({ role }) {
   const [err, setErr] = useState('');
   const load = () => { api('customers').then((d) => setList(d.customers)).catch((e) => setErr(e.message)); api('summary').then(setSum).catch(() => {}); };
   useEffect(load, []);
+  useBackStep(!!open, () => { setOpen(null); load(); });          // phone Back from a customer = back to the list
 
   if (open) return <Detail c={open} role={role} onBack={() => { setOpen(null); load(); }} />;
   const shown = list.filter((c) => (!owing || c.balance > 0) && (c.name + (c.phone || '')).toLowerCase().includes(q.toLowerCase()))

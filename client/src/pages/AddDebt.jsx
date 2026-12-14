@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, inr, queueEntry, flushPending, pendingCount } from '../api.js';
 import { RATES } from '../config.js';
+import { useBackStep } from '../nav.js';
 import { Avatar, PhotoAvatar, Icon } from '../components.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -43,6 +44,7 @@ export default function AddDebt({ role }) {
   useEffect(() => { load(); sync(); window.addEventListener('online', sync); return () => { window.removeEventListener('online', sync); clearInterval(timer.current); }; }, []);
 
   const rate = RATES[fuel];
+  useBackStep(!!cust, () => { setCust(null); setSaved(null); setNn(null); setVal(''); });     // phone Back = back to the customer list
   useEffect(() => {                      // the whole app takes the fuel's colour: Petrol = orange, Diesel = dark blue
     if (kind === 'debt') document.documentElement.dataset.fuel = fuel; else delete document.documentElement.dataset.fuel;
     return () => { delete document.documentElement.dataset.fuel; };
@@ -112,7 +114,7 @@ export default function AddDebt({ role }) {
   );
 
   return (
-    <div className="card">
+    <div className="card compact">
       {kinds.length > 1 && (
         <div className="seg">{kinds.map((k) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setVal(''); }}>{k === 'debt' ? 'Credit sale' : 'Payment received'}</button>)}</div>)}
       {pend > 0 && <p className="warn-s">📴 {pend} entr{pend === 1 ? 'y' : 'ies'} waiting for internet <button onClick={sync}>Send now</button></p>}
@@ -137,8 +139,8 @@ export default function AddDebt({ role }) {
           </form>)}
         {msg && <p className="err">{msg}</p>}
       </>) : (<>
-        <div className="picked"><PhotoAvatar c={cust} size={60} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>
-          <button onClick={() => { setCust(null); setVal(''); }}>Change</button></div>
+        <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>
+          <button className="ghost" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>
 
         {kind === 'debt' && (<div className="two">
           <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} data-f={f} className={'fuelbtn' + (fuel === f ? ' on' : '')} onClick={() => setFuel(f)}>{f}</button>)}</div>
