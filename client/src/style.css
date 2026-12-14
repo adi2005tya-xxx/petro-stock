@@ -351,3 +351,40 @@ th.cP,td.cP{background:var(--petrol-50)}th.cD,td.cD{background:var(--diesel-50)}
 .crewrow select{width:100%;max-width:none}
 .okcard .okrow{width:100%}.okcard .okrow button{flex:1;min-height:44px}
 .rowbtn{padding:11px 0}
+
+/* ---------- admin portal ---------- */
+.adminmain{max-width:640px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;gap:12px}
+.appbar.adminbar{display:flex;align-items:center;gap:10px;padding:10px 16px;text-align:left}
+.adminbar .bartitle{flex:1;font-weight:700}
+.adminbar .barback,.adminbar .signbtn{min-height:36px;min-width:36px;background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;padding:0 12px}
+.adminform{display:flex;flex-direction:column;gap:12px}
+.adminform .card,.adminmain .card{display:flex;flex-direction:column;gap:8px}
+.adminmain .row{display:flex;gap:8px;align-items:center}
+.adminmain .row>input{flex:1;min-width:0}
+.adminmain .lbl{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.stepbox{justify-content:space-between}
+.stepper2{display:flex;align-items:center;gap:14px}
+.stepper2 button{width:40px;height:40px;font-size:20px}
+.chipsrow{display:flex;gap:8px;flex-wrap:wrap}
+.chipsrow button.on{background:var(--accent,#2563eb);color:#fff}
+.machine{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.machine .mname,.machinecard .mname{font-weight:700}
+.meterline{display:flex;align-items:center;gap:8px}
+.meterline input{flex:1;min-width:0}
+.fdot{width:10px;height:10px;border-radius:50%;background:#999;flex:none}
+.fdot.Petrol{background:#f97316}.fdot.Diesel{background:#1e3a8a}.fdot.Premium{background:#a21caf}
+.meterrow,.tankrow{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center}
+.tankrow{grid-template-columns:1fr auto 84px auto}
+.meterrow.addrow{grid-template-columns:1fr auto auto}
+.tankrow.addrow{grid-template-columns:1fr auto 84px auto}
+.meterrow input,.tankrow input,.meterrow select,.tankrow select{min-width:0;width:100%}
+.person{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-top:1px solid var(--line,#e5e7eb)}
+.person.off{opacity:.55}
+.person .row2{display:flex;gap:8px;flex-wrap:wrap}
+.person .who{display:flex;flex-direction:column;gap:4px}
+.mono{font-family:ui-monospace,monospace}
+.pumpcard{text-align:left;align-items:stretch;cursor:pointer}
+.credbox{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;background:var(--bg,#f3f4f6);padding:12px;border-radius:10px}
+.credbox b{font-family:ui-monospace,monospace;font-size:18px;word-break:break-all}
+.btnlink{display:inline-flex;align-items:center;justify-content:center;flex:1;min-height:40px;border:1px solid var(--line,#d1d5db);border-radius:10px;text-decoration:none;color:inherit}
+.credcard .row{display:flex;gap:8px}.credcard .row>*{flex:1}

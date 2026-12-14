@@ -134,6 +134,50 @@ CREATE TABLE IF NOT EXISTS dip_charts (
   PRIMARY KEY (tank, dip)
 );
 ALTER TABLE dip_charts ADD COLUMN IF NOT EXISTS diff NUMERIC(10,3);
+CREATE TABLE IF NOT EXISTS pumps (
+  id SERIAL PRIMARY KEY,
+  code TEXT UNIQUE NOT NULL,
+  name TEXT NOT NULL,
+  owner_name TEXT,
+  phone TEXT,
+  address TEXT,
+  city TEXT,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS pump_machines (
+  id SERIAL PRIMARY KEY,
+  pump_id INT NOT NULL REFERENCES pumps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  position INT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS pump_tanks (
+  id SERIAL PRIMARY KEY,
+  pump_id INT NOT NULL REFERENCES pumps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  fuel TEXT NOT NULL,
+  capacity_litres NUMERIC(12,2)
+);
+CREATE TABLE IF NOT EXISTS pump_meters (
+  id SERIAL PRIMARY KEY,
+  pump_id INT NOT NULL REFERENCES pumps(id) ON DELETE CASCADE,
+  machine_id INT NOT NULL REFERENCES pump_machines(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  fuel TEXT NOT NULL,
+  tank_id INT REFERENCES pump_tanks(id) ON DELETE SET NULL,
+  position INT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS pump_users (
+  id SERIAL PRIMARY KEY,
+  pump_id INT NOT NULL REFERENCES pumps(id) ON DELETE CASCADE,
+  role TEXT NOT NULL CHECK (role IN ('owner','manager','worker')),
+  name TEXT NOT NULL,
+  username TEXT UNIQUE NOT NULL,
+  pass_hash TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_login TIMESTAMPTZ
+);
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 `;

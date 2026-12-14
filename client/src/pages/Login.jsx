@@ -11,10 +11,13 @@ const ROLES = [
 export default function Login({ onLogin }) {
   const [pinRequired, setPinRequired] = useState(null);      // null = still checking
   const [pin, setPin] = useState('');
+  const [creds, setCreds] = useState(false);
+  const [user, setUser] = useState('');
+  const [pass, setPass] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { api('login').then((d) => setPinRequired(d.pinRequired)).catch((e) => { setErr(e.message); setPinRequired(false); }); }, []);
+  useEffect(() => { api('login').then((d) => { setCreds(!!d.credentials); setPinRequired(d.pinRequired); }).catch((e) => { setErr(e.message); setPinRequired(false); }); }, []);
 
   async function go(body) {
     setErr(''); setBusy(true);
@@ -25,6 +28,15 @@ export default function Login({ onLogin }) {
   const brand = <div className="brand"><Icon name="pump" size={64} /><h2>Petrol Pump</h2></div>;
 
   if (pinRequired === null) return <main><div className="card login">{brand}<p className="muted center">Loading…</p></div></main>;
+  if (creds) return (
+    <main><form className="card login" onSubmit={(e) => { e.preventDefault(); go({ username: user.trim(), password: pass }); }}>
+      {brand}<p className="muted" style={{ textAlign: 'center', margin: 0 }}>Sign in</p>
+      <input autoFocus autoCapitalize="none" autoComplete="username" placeholder="Username" value={user} onChange={(e) => setUser(e.target.value)} />
+      <input type="password" autoComplete="current-password" placeholder="Password" value={pass} onChange={(e) => setPass(e.target.value)} />
+      {err && <p className="err">{err}</p>}
+      <button className="primary big" disabled={!user || !pass || busy}>{busy ? 'Checking…' : 'Sign in'}</button>
+    </form></main>
+  );
   if (!pinRequired) return (
     <main><div className="card login">
       {brand}<p className="muted" style={{ textAlign: 'center', margin: 0 }}>Who is using this phone?</p>

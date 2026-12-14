@@ -1,0 +1,194 @@
+import crypto from 'crypto';
+import { query, init, errMsg } from './_lib/db.js';
+import { authed, sign } from './_lib/auth.js';
+import { hashPw, genPassword, cleanUsername, slug, KINDS, FUEL_CHOICES } from './_lib/users.js';
+
+// Admin portal API (platform admin only): pumps, their machines / meters / tanks (the naming), and the logins of owner, managers, workers.
+// Sign-in is the ADMIN_PASSWORD variable set in Vercel.
+const fails = new Map();
+const sha = (s) => crypto.createHash('sha256').update(String(s)).digest();
+const fail = (res, msg, code = 400) => res.status(code).json({ error: msg });
+const txt = (v, max = 80) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+const phoneOf = (v) => String(v ?? '').replace(/[^\d+]/g, '').slice(0, 15) || null;
+const numOrNull = (v) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+
+async function detail(pumpId) {
+  const pump = (await query('SELECT * FROM pumps WHERE id=$1', [pumpId])).rows[0];
+  if (!pump) return null;
+  const tanks = (await query('SELECT id, name, fuel, capacity_litres::float8 AS capacity_litres FROM pump_tanks WHERE pump_id=$1 ORDER BY id', [pumpId])).rows;
+  const machines = (await query('SELECT id, name, position FROM pump_machines WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
+  const meters = (await query('SELECT id, machine_id, name, fuel, tank_id, position FROM pump_meters WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
+  const users = (await query('SELECT id, role, name, username, active, last_login FROM pump_users WHERE pump_id=$1 ORDER BY (role=\'owner\') DESC, (role=\'manager\') DESC, lower(name)', [pumpId])).rows;
+  return { pump, tanks, machines: machines.map((m) => ({ ...m, meters: meters.filter((x) => x.machine_id === m.id) })), users };
+}
+
+async function uniqueCode(base) {
+  let code = slug(base) || 'pump', n = 1;
+  while ((await query('SELECT 1 FROM pumps WHERE code=$1', [code])).rows.length) code = (slug(base) || 'pump') + '-' + ++n;
+  return code;
+}
+
+async function createUser(pumpId, kind, name, username, password) {
+  const uname = cleanUsername(username);
+  if (uname.length < 3) throw Object.assign(new Error('Username needs at least 3 letters or digits'), { status: 400 });
+  const pw = password ? String(password) : genPassword(kind);
+  if (pw.length < 4) throw Object.assign(new Error('Password needs at least 4 characters'), { status: 400 });
+  try {
+    const r = await query('INSERT INTO pump_users (pump_id, role, name, username, pass_hash) VALUES ($1,$2,$3,$4,$5) RETURNING id, role, name, username, active', [pumpId, kind, name, uname, hashPw(pw)]);
+    return { user: r.rows[0], password: pw };
+  } catch (e) { if (e.code === '23505') throw Object.assign(new Error('That username is already taken'), { status: 409 }); throw e; }
+}
+
+export default async function handler(req, res) {
+  try {
+    await init();
+    const b = req.body || {};
+
+    if (req.method === 'POST' && b.action === 'login') {                 // sign in with the admin password
+      const want = process.env.ADMIN_PASSWORD;
+      if (!want) return fail(res, 'ADMIN_PASSWORD is not set. Add it in Vercel > Settings > Environment Variables, then redeploy.', 500);
+      const ip = String(req.headers['x-forwarded-for'] || 'x').split(',')[0].trim(), f = fails.get(ip);
+      if (f && f.n >= 5 && Date.now() - f.t < 60_000) return fail(res, 'Too many wrong attempts. Wait a minute.', 429);
+      if (!b.password || !crypto.timingSafeEqual(sha(b.password), sha(want))) {
+        fails.set(ip, { n: (f && Date.now() - f.t < 60_000 ? f.n : 0) + 1, t: Date.now() }); await new Promise((r) => setTimeout(r, 500));
+        return fail(res, 'Wrong password', 401);
+      }
+      fails.delete(ip);
+      return res.json({ token: sign('admin', {}, 12 * 3600 * 1000) });
+    }
+
+    const user = authed(req, res, ['admin']); if (!user) return;
+
+    if (req.method === 'GET') {
+      if (req.query.pump) { const d = await detail(Number(req.query.pump)); return d ? res.json(d) : fail(res, 'Pump not found', 404); }
+      const r = await query(`SELECT p.*, (SELECT count(*) FROM pump_machines m WHERE m.pump_id=p.id)::int AS machines, (SELECT count(*) FROM pump_meters m WHERE m.pump_id=p.id)::int AS meters,
+        (SELECT count(*) FROM pump_users u WHERE u.pump_id=p.id AND u.active)::int AS people FROM pumps p ORDER BY p.created_at DESC, p.id DESC`);
+      return res.json({ pumps: r.rows });
+    }
+    if (req.method !== 'POST') return fail(res, 'Method not allowed', 405);
+
+    switch (b.action) {
+      case 'create_pump': {
+        const name = txt(b.name, 80); if (name.length < 2) return fail(res, 'Enter the pump name');
+        const machines = Array.isArray(b.machines) ? b.machines : [];
+        if (!machines.length || machines.length > 20) return fail(res, 'A pump needs 1 to 20 machines');
+        for (const m of machines) {
+          if (txt(m.name).length < 1) return fail(res, 'Every machine needs a name');
+          if (!Array.isArray(m.meters) || !m.meters.length) return fail(res, `Machine "${txt(m.name)}" needs at least one meter`);
+          for (const t of m.meters) { if (txt(t.name).length < 1) return fail(res, 'Every meter needs a name'); if (!FUEL_CHOICES.includes(t.fuel)) return fail(res, 'Choose a fuel for every meter'); }
+        }
+        const owner = b.owner || {}; if (txt(owner.name).length < 2) return fail(res, "Enter the owner's name");
+        const code = await uniqueCode(b.code || name);
+        const ownerUname = cleanUsername(owner.username || `${code}.owner`);
+        if ((await query('SELECT 1 FROM pump_users WHERE username=$1', [ownerUname])).rows.length) return fail(res, 'That owner username is already taken', 409);
+        const pump = (await query('INSERT INTO pumps (code, name, owner_name, phone, address, city) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [code, name, txt(owner.name, 60), phoneOf(b.phone), txt(b.address, 160) || null, txt(b.city, 60) || null])).rows[0];
+        const tankOf = {};
+        for (const fuel of [...new Set(machines.flatMap((m) => m.meters.map((t) => t.fuel)))])
+          tankOf[fuel] = (await query('INSERT INTO pump_tanks (pump_id, name, fuel) VALUES ($1,$2,$3) RETURNING id', [pump.id, `${fuel} tank`, fuel])).rows[0].id;
+        let mi = 0;
+        for (const m of machines) {
+          const mid = (await query('INSERT INTO pump_machines (pump_id, name, position) VALUES ($1,$2,$3) RETURNING id', [pump.id, txt(m.name, 40), mi++])).rows[0].id;
+          let ti = 0; for (const t of m.meters) await query('INSERT INTO pump_meters (pump_id, machine_id, name, fuel, tank_id, position) VALUES ($1,$2,$3,$4,$5,$6)', [pump.id, mid, txt(t.name, 40), t.fuel, tankOf[t.fuel], ti++]);
+        }
+        const o = await createUser(pump.id, 'owner', txt(owner.name, 60), ownerUname, owner.password);
+        return res.status(201).json({ ...(await detail(pump.id)), credentials: { username: o.user.username, password: o.password, name: o.user.name, role: 'owner' } });
+      }
+      case 'update_pump': {
+        const sets = [], vals = [Number(b.id)];
+        for (const [k, f] of [['name', (v) => txt(v, 80)], ['owner_name', (v) => txt(v, 60)], ['address', (v) => txt(v, 160) || null], ['city', (v) => txt(v, 60) || null], ['phone', phoneOf]])
+          if (Object.prototype.hasOwnProperty.call(b, k)) { vals.push(f(b[k])); sets.push(`${k}=$${vals.length}`); }
+        if (typeof b.active === 'boolean') { vals.push(b.active); sets.push(`active=$${vals.length}`); }
+        if (!sets.length) return fail(res, 'Nothing to change');
+        if (Object.prototype.hasOwnProperty.call(b, 'name') && txt(b.name).length < 2) return fail(res, 'Enter the pump name');
+        await query(`UPDATE pumps SET ${sets.join(', ')} WHERE id=$1`, vals);
+        return res.json(await detail(Number(b.id)));
+      }
+
+      // ----- machines / meters / tanks: the naming -----
+      case 'add_machine': {
+        const name = txt(b.name, 40); if (!name) return fail(res, 'Enter the machine name');
+        const pos = (await query('SELECT COALESCE(MAX(position),-1)+1 AS p FROM pump_machines WHERE pump_id=$1', [Number(b.pump_id)])).rows[0].p;
+        let mid; try { mid = (await query('INSERT INTO pump_machines (pump_id, name, position) VALUES ($1,$2,$3) RETURNING id', [Number(b.pump_id), name, pos])).rows[0].id; } catch (e) { if (e.code === '23503') return fail(res, 'Pump not found', 404); throw e; }
+        for (const [i, t] of (Array.isArray(b.meters) ? b.meters : []).entries()) if (FUEL_CHOICES.includes(t.fuel) && txt(t.name)) {
+          const tank = (await query('SELECT id FROM pump_tanks WHERE pump_id=$1 AND fuel=$2 ORDER BY id LIMIT 1', [Number(b.pump_id), t.fuel])).rows[0];
+          await query('INSERT INTO pump_meters (pump_id, machine_id, name, fuel, tank_id, position) VALUES ($1,$2,$3,$4,$5,$6)', [Number(b.pump_id), mid, txt(t.name, 40), t.fuel, tank ? tank.id : null, i]);
+        }
+        return res.json(await detail(Number(b.pump_id)));
+      }
+      case 'rename_machine': {
+        const name = txt(b.name, 40); if (!name) return fail(res, 'Enter the machine name');
+        const r = await query('UPDATE pump_machines SET name=$2 WHERE id=$1 RETURNING pump_id', [Number(b.id), name]);
+        return r.rows[0] ? res.json(await detail(r.rows[0].pump_id)) : fail(res, 'Machine not found', 404);
+      }
+      case 'delete_machine': {
+        const r = await query('DELETE FROM pump_machines WHERE id=$1 RETURNING pump_id', [Number(b.id)]);
+        return r.rows[0] ? res.json(await detail(r.rows[0].pump_id)) : fail(res, 'Machine not found', 404);
+      }
+      case 'add_meter': {
+        const m = (await query('SELECT id, pump_id FROM pump_machines WHERE id=$1', [Number(b.machine_id)])).rows[0]; if (!m) return fail(res, 'Machine not found', 404);
+        const name = txt(b.name, 40); if (!name) return fail(res, 'Enter the meter name'); if (!FUEL_CHOICES.includes(b.fuel)) return fail(res, 'Choose a fuel');
+        const tank = b.tank_id ? Number(b.tank_id) : (await query('SELECT id FROM pump_tanks WHERE pump_id=$1 AND fuel=$2 ORDER BY id LIMIT 1', [m.pump_id, b.fuel])).rows[0]?.id ?? null;
+        const pos = (await query('SELECT COALESCE(MAX(position),-1)+1 AS p FROM pump_meters WHERE machine_id=$1', [m.id])).rows[0].p;
+        await query('INSERT INTO pump_meters (pump_id, machine_id, name, fuel, tank_id, position) VALUES ($1,$2,$3,$4,$5,$6)', [m.pump_id, m.id, name, b.fuel, tank, pos]);
+        return res.json(await detail(m.pump_id));
+      }
+      case 'update_meter': {
+        const cur = (await query('SELECT id, pump_id FROM pump_meters WHERE id=$1', [Number(b.id)])).rows[0]; if (!cur) return fail(res, 'Meter not found', 404);
+        const sets = [], vals = [cur.id];
+        if (Object.prototype.hasOwnProperty.call(b, 'name')) { const n = txt(b.name, 40); if (!n) return fail(res, 'Enter the meter name'); vals.push(n); sets.push(`name=$${vals.length}`); }
+        if (Object.prototype.hasOwnProperty.call(b, 'fuel')) { if (!FUEL_CHOICES.includes(b.fuel)) return fail(res, 'Choose a fuel'); vals.push(b.fuel); sets.push(`fuel=$${vals.length}`); }
+        if (Object.prototype.hasOwnProperty.call(b, 'tank_id')) { vals.push(b.tank_id ? Number(b.tank_id) : null); sets.push(`tank_id=$${vals.length}`); }
+        if (!sets.length) return fail(res, 'Nothing to change');
+        await query(`UPDATE pump_meters SET ${sets.join(', ')} WHERE id=$1`, vals);
+        return res.json(await detail(cur.pump_id));
+      }
+      case 'delete_meter': {
+        const r = await query('DELETE FROM pump_meters WHERE id=$1 RETURNING pump_id', [Number(b.id)]);
+        return r.rows[0] ? res.json(await detail(r.rows[0].pump_id)) : fail(res, 'Meter not found', 404);
+      }
+      case 'add_tank': {
+        const name = txt(b.name, 40); if (!name) return fail(res, 'Enter the tank name'); if (!FUEL_CHOICES.includes(b.fuel)) return fail(res, 'Choose a fuel');
+        const cap = numOrNull(b.capacity_litres); if (Number.isNaN(cap)) return fail(res, 'Invalid capacity');
+        try { await query('INSERT INTO pump_tanks (pump_id, name, fuel, capacity_litres) VALUES ($1,$2,$3,$4)', [Number(b.pump_id), name, b.fuel, cap]); } catch (e) { if (e.code === '23503') return fail(res, 'Pump not found', 404); throw e; }
+        return res.json(await detail(Number(b.pump_id)));
+      }
+      case 'update_tank': {
+        const cur = (await query('SELECT id, pump_id FROM pump_tanks WHERE id=$1', [Number(b.id)])).rows[0]; if (!cur) return fail(res, 'Tank not found', 404);
+        const sets = [], vals = [cur.id];
+        if (Object.prototype.hasOwnProperty.call(b, 'name')) { const n = txt(b.name, 40); if (!n) return fail(res, 'Enter the tank name'); vals.push(n); sets.push(`name=$${vals.length}`); }
+        if (Object.prototype.hasOwnProperty.call(b, 'fuel')) { if (!FUEL_CHOICES.includes(b.fuel)) return fail(res, 'Choose a fuel'); vals.push(b.fuel); sets.push(`fuel=$${vals.length}`); }
+        if (Object.prototype.hasOwnProperty.call(b, 'capacity_litres')) { const c = numOrNull(b.capacity_litres); if (Number.isNaN(c)) return fail(res, 'Invalid capacity'); vals.push(c); sets.push(`capacity_litres=$${vals.length}`); }
+        if (!sets.length) return fail(res, 'Nothing to change');
+        await query(`UPDATE pump_tanks SET ${sets.join(', ')} WHERE id=$1`, vals);
+        return res.json(await detail(cur.pump_id));
+      }
+      case 'delete_tank': {
+        const r = await query('DELETE FROM pump_tanks WHERE id=$1 RETURNING pump_id', [Number(b.id)]);
+        return r.rows[0] ? res.json(await detail(r.rows[0].pump_id)) : fail(res, 'Tank not found', 404);
+      }
+
+      // ----- people: owner, managers, workers -----
+      case 'add_user': {
+        if (!KINDS.includes(b.role)) return fail(res, 'Choose owner, manager or worker');
+        const name = txt(b.name, 60); if (name.length < 2) return fail(res, 'Enter the name');
+        const pump = (await query('SELECT id, code FROM pumps WHERE id=$1', [Number(b.pump_id)])).rows[0]; if (!pump) return fail(res, 'Pump not found', 404);
+        const made = await createUser(pump.id, b.role, name, b.username || `${pump.code}.${slug(name.split(' ')[0])}`, b.password);
+        return res.status(201).json({ ...(await detail(pump.id)), credentials: { username: made.user.username, password: made.password, name: made.user.name, role: b.role } });
+      }
+      case 'update_user': {
+        const cur = (await query('SELECT id, pump_id, role, username FROM pump_users WHERE id=$1', [Number(b.id)])).rows[0]; if (!cur) return fail(res, 'Person not found', 404);
+        const sets = [], vals = [cur.id]; let credentials = null;
+        if (Object.prototype.hasOwnProperty.call(b, 'name')) { const n = txt(b.name, 60); if (n.length < 2) return fail(res, 'Enter the name'); vals.push(n); sets.push(`name=$${vals.length}`); }
+        if (typeof b.active === 'boolean') { vals.push(b.active); sets.push(`active=$${vals.length}`); }
+        if (b.reset || b.password) {
+          const pw = b.password ? String(b.password) : genPassword(cur.role); if (pw.length < 4) return fail(res, 'Password needs at least 4 characters');
+          vals.push(hashPw(pw)); sets.push(`pass_hash=$${vals.length}`); credentials = { username: cur.username, password: pw, role: cur.role };
+        }
+        if (!sets.length) return fail(res, 'Nothing to change');
+        await query(`UPDATE pump_users SET ${sets.join(', ')} WHERE id=$1`, vals);
+        return res.json({ ...(await detail(cur.pump_id)), ...(credentials ? { credentials: { ...credentials, name: txt(b.name) || undefined } } : {}) });
+      }
+      default: return fail(res, 'Unknown action');
+    }
+  } catch (e) { if (!e.status) console.error(e); res.status(e.status || 500).json({ error: errMsg(e) }); }
+}

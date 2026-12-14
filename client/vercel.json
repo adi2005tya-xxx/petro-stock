@@ -1,1 +1,11 @@
-{ "regions": ["bom1"] }
+{
+  "regions": [
+    "bom1"
+  ],
+  "rewrites": [
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    }
+  ]
+}
