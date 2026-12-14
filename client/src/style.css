@@ -22,7 +22,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .pin{font-size:28px;text-align:center;letter-spacing:8px}
 .search{font-size:18px;padding:12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.chip{flex:1 1 44%;padding:16px 8px;font-size:17px;font-weight:600;border:1px solid #d1d5db;border-radius:12px;background:#f9fafb;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.chip{flex:1 1 30%;align-items:center;text-align:center;padding:12px 6px;font-size:17px;font-weight:600;border:1px solid #d1d5db;border-radius:12px;background:#f9fafb;cursor:pointer;display:flex;flex-direction:column;gap:2px}
 .chip small{font-weight:400;color:#b45309;font-size:12px}.chip.add{background:#ecfdf5;border-style:dashed;color:#166534}
 .inner{box-shadow:none;border:1px solid #e5e7eb;background:#fafafa}
 .picked{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:18px}
@@ -41,3 +41,11 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .neg{color:#dc2626}.pos{color:#16a34a}
 .entry{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #eee}.entry small{display:block}.entry.void{opacity:.45;text-decoration:line-through}
 button{font:inherit}
+
+.photobtn{display:inline-block;padding:10px 14px;border:1px solid #d1d5db;border-radius:10px;background:#fff;cursor:pointer;font-size:15px;white-space:nowrap}
+.who{display:flex;align-items:center;gap:12px}
+.chip img,.chip>span:first-child{margin-bottom:2px}
+
+.dayrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #eee;flex-wrap:wrap}
+.dayrow small{display:block;color:#6b7280}
+.dayact{display:flex;gap:8px;align-items:center;flex-wrap:wrap}

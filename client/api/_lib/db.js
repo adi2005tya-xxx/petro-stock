@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS customers (
   phone TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS photo TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS customers_name_idx ON customers (lower(name));
 CREATE TABLE IF NOT EXISTS ledger (
   id SERIAL PRIMARY KEY,
@@ -46,6 +47,7 @@ CREATE TABLE IF NOT EXISTS ledger (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ledger_customer_idx ON ledger (customer_id, created_at DESC);
+ALTER TABLE ledger ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
 `;
 
 export function init() {                                   // creates the tables on first use

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, inr, queueEntry, flushPending, pendingCount } from '../api.js';
 import { RATES } from '../config.js';
+import { Avatar, PhotoButton } from '../components.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -17,7 +18,7 @@ export default function AddDebt({ role }) {
   const [fuel, setFuel] = useState(ls('last-fuel', 'Petrol'));
   const [mode, setMode] = useState('amount');                // amount | litres
   const [val, setVal] = useState('');
-  const [vehicle, setVehicle] = useState('');
+  const [note, setNote] = useState('');
   const [method, setMethod] = useState('online');
   const [nn, setNn] = useState(null);                        // new customer form {name, phone}
   const [saved, setSaved] = useState(null);
@@ -55,7 +56,6 @@ export default function AddDebt({ role }) {
   }
   function pick(c) {
     setCust(c); setQ(''); setVal(''); setMsg('');
-    setVehicle(ls('veh:' + c.id));
   }
   async function addCustomer(e) {
     e.preventDefault(); setMsg('');
@@ -70,11 +70,11 @@ export default function AddDebt({ role }) {
       customer_id: cust.id, kind, client_id: uuid(), amount,
       fuel: kind === 'debt' ? fuel : null, litres: kind === 'debt' ? litres : null, rate: kind === 'debt' ? rate : null,
       method: kind === 'payment' ? (role === 'ledger' ? method : 'online') : null,
-      vehicle: kind === 'debt' ? vehicle.trim().toUpperCase() || null : null,
+      note: note.trim() || null,
     };
     try {
       const r = await api('ledger', { method: 'POST', body: entry });
-      lsSet('last-fuel', fuel); if (entry.vehicle) lsSet('veh:' + cust.id, entry.vehicle);
+      lsSet('last-fuel', fuel);
       navigator.vibrate?.(80);
       setSaved({ id: r.entry.id, name: cust.name, kind, amount, balance: r.balance });
       setUndoLeft(60); clearInterval(timer.current);
@@ -90,7 +90,7 @@ export default function AddDebt({ role }) {
     try { await api('ledger', { method: 'PATCH', body: { id: saved.id, undo: true } }); clearInterval(timer.current); setSaved({ undone: true }); load(); }
     catch (e) { setMsg(e.message); }
   }
-  function again() { setSaved(null); setCust(null); setVal(''); setVehicle(''); setKind('debt'); setMsg(''); }
+  function again() { setSaved(null); setCust(null); setVal(''); setNote(''); setKind('debt'); setMsg(''); }
 
   const list = q ? customers.filter((c) => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q.toLowerCase())).slice(0, 8) : customers.slice(0, 6);
 
@@ -118,18 +118,24 @@ export default function AddDebt({ role }) {
         <input className="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
         {loadErr && <p className="err">{loadErr}</p>}
         <div className="chips">
-          {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}>{c.name}{c.balance > 0 && <small>owes {inr(c.balance)}</small>}</button>)}
+          {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} />{c.name}{c.balance > 0 && <small>owes {inr(c.balance)}</small>}</button>)}
           <button className="chip add" onClick={() => setNn({ name: q, phone: '' })}>＋ New customer</button>
         </div>
         {nn && (
           <form className="card inner" onSubmit={addCustomer}>
+            <div className="row" style={{ alignItems: 'center' }}>
+              <Avatar c={{ name: nn.name || '?', photo: nn.photo }} size={72} />
+              <PhotoButton onPick={(photo) => setNn({ ...nn, photo })}>{nn.photo ? '📷 Change photo' : '📷 Add photo'}</PhotoButton>
+            </div>
             <input autoFocus required placeholder="Customer name" value={nn.name} onChange={(e) => setNn({ ...nn, name: e.target.value })} />
             <input inputMode="tel" placeholder="Phone (optional)" value={nn.phone} onChange={(e) => setNn({ ...nn, phone: e.target.value })} />
             <div className="row"><button className="primary" disabled={nn.name.trim().length < 2}>Add customer</button><button type="button" onClick={() => setNn(null)}>Cancel</button></div>
           </form>)}
         {msg && <p className="err">{msg}</p>}
       </>) : (<>
-        <div className="picked"><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}<button onClick={() => { setCust(null); setVal(''); }}>Change</button></div>
+        <div className="picked"><Avatar c={cust} size={56} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>
+          {!cust.photo && <PhotoButton onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }}>📷 Photo</PhotoButton>}
+          <button onClick={() => { setCust(null); setVal(''); }}>Change</button></div>
 
         {kind === 'debt' && (<>
           <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} className={fuel === f ? 'on' : ''} onClick={() => setFuel(f)}>{f}<small>{inr(RATES[f])}/L</small></button>)}</div>
@@ -145,7 +151,7 @@ export default function AddDebt({ role }) {
         </div>
         <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
 
-        {kind === 'debt' && <input className="veh" placeholder="Vehicle no. (optional)" value={vehicle} onChange={(e) => setVehicle(e.target.value.toUpperCase())} />}
+        <input className="veh" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         {msg && <p className="err">{msg}</p>}
         <button className="primary big" disabled={!(amount > 0) || busy} onClick={save}>
           {busy ? 'Saving…' : kind === 'debt' ? `Save debt${amount > 0 ? ' · ' + inr(amount) : ''}` : `Save payment${amount > 0 ? ' · ' + inr(amount) : ''}`}</button>

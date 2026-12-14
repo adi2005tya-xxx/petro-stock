@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, inr } from '../api.js';
+import { Avatar, PhotoButton } from '../components.jsx';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -30,7 +31,7 @@ export default function Customers({ role }) {
         {err && <p className="err">{err}</p>}
         {shown.map((c) => (
           <button key={c.id} className="rowbtn" onClick={() => setOpen(c)}>
-            <span>{c.name}<small>{c.phone || ''}</small></span><b className={c.balance > 0 ? 'neg' : ''}>{inr(c.balance)}</b>
+            <span className="who"><Avatar c={c} size={48} /><span>{c.name}<small>{c.phone || ''}</small></span></span><b className={c.balance > 0 ? 'neg' : ''}>{inr(c.balance)}</b>
           </button>))}
         {!shown.length && <p className="muted">{owing ? 'Nobody owes money.' : 'No customers yet.'}</p>}
       </div>
@@ -44,6 +45,7 @@ function Detail({ c, role, onBack }) {
   const [method, setMethod] = useState('cash');
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
+  const [photo, setPhoto] = useState(null);
   const load = () => api('ledger?customer=' + c.id).then(setData).catch((e) => setMsg(e.message));
   useEffect(() => { load(); }, []);
 
@@ -60,7 +62,8 @@ function Detail({ c, role, onBack }) {
   return (
     <div className="card">
       <button onClick={onBack}>← Back</button>
-      <h3>{c.name} <small className="muted">{c.phone}</small></h3>
+      <div className="picked"><Avatar c={photo ? { ...c, photo } : c} size={72} /><h3 style={{ flex: 1, margin: 0 }}>{c.name} <small className="muted">{c.phone}</small></h3>
+        <PhotoButton onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }}>📷 {c.photo || photo ? 'Change' : 'Add'} photo</PhotoButton></div>
       {data && <h2 className={data.balance > 0 ? 'neg' : ''}>{data.balance > 0 ? 'Owes ' : data.balance < 0 ? 'Advance ' : ''}{inr(Math.abs(data.balance))}</h2>}
       {role === 'ledger' && (
         <form className="card inner" onSubmit={pay}>
@@ -74,7 +77,8 @@ function Detail({ c, role, onBack }) {
       {data?.entries.map((en) => (
         <div key={en.id} className={'entry' + (en.voided ? ' void' : '')}>
           <div><b className={en.kind === 'debt' ? 'neg' : 'pos'}>{en.kind === 'debt' ? '+' : '−'}{inr(en.amount)}</b>
-            <small> {en.kind === 'debt' ? `${en.fuel || ''} ${en.litres ? en.litres + ' L' : ''} ${en.vehicle || ''}` : `paid ${en.method}${en.note ? ' · ' + en.note : ''}`}</small>
+            <small> {en.kind === 'debt' ? `${en.fuel || ''} ${en.litres ? en.litres + ' L' : ''} ${en.vehicle || ''}` : `paid ${en.method}`}</small>
+            {en.note && <small>📝 {en.note}</small>}
             <small className="muted">{when(en.created_at)} · {en.by_role}{en.voided ? ` · VOID: ${en.void_reason}` : ''}</small></div>
           {role === 'ledger' && !en.voided && <button onClick={() => voidIt(en)}>Void</button>}
         </div>))}

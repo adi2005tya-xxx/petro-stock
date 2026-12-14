@@ -3,6 +3,7 @@ import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
 import Customers from './pages/Customers.jsx';
 import Meter from './pages/Meter.jsx';
+import DayEnd from './pages/DayEnd.jsx';
 import { getAuth, clearAuth } from './api.js';
 import { ROLE_LABEL } from './config.js';
 
@@ -11,7 +12,7 @@ export default function App() {
   const [tab, setTab] = useState('add');
   if (!auth) return <Login onLogin={setAuth} />;
   const role = auth.role;
-  const tabs = [['add', '➕ Debt'], ['meter', '📷 Meter'], ...(role !== 'sales' ? [['cust', '👥 Customers']] : [])];
+  const tabs = [['add', '➕ Debt'], ['meter', '📷 Meter'], ...(role !== 'sales' ? [['cust', '👥 Customers'], ['day', '📨 Day end']] : [])];
   return (
     <div>
       <header>
@@ -23,6 +24,7 @@ export default function App() {
         {tab === 'add' && <AddDebt role={role} />}
         {tab === 'meter' && <Meter />}
         {tab === 'cust' && role !== 'sales' && <Customers role={role} />}
+        {tab === 'day' && role !== 'sales' && <DayEnd />}
       </main>
     </div>
   );

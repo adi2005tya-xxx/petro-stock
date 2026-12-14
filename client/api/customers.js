@@ -1,6 +1,9 @@
 import { query, init, errMsg } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 
+// small JPEG thumbnail sent as a data URL (the app shrinks it to ~128px first)
+const validPhoto = (p) => typeof p === 'string' && p.length <= 60000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p);
+
 export default async function handler(req, res) {
   const user = authed(req, res); if (!user) return;
   try {
@@ -8,7 +11,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       // most-used customers first (last 30 days), so the quick-pick buttons are the right ones
       const r = await query(`
-        SELECT c.id, c.name, c.phone,
+        SELECT c.id, c.name, c.phone, c.photo,
           COALESCE(SUM(CASE WHEN l.voided THEN 0 WHEN l.kind='debt' THEN l.amount ELSE -l.amount END),0)::float8 AS balance,
           COUNT(l.id) FILTER (WHERE NOT l.voided AND l.created_at > now() - interval '30 days')::int AS recent,
           MAX(l.created_at) AS last_at
@@ -19,14 +22,23 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const name = String((req.body || {}).name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
       const phone = String((req.body || {}).phone || '').replace(/[^\d+]/g, '').slice(0, 15) || null;
+      const photoIn = (req.body || {}).photo;
+      if (photoIn && !validPhoto(photoIn)) return res.status(400).json({ error: 'Invalid photo' });
       if (name.length < 2) return res.status(400).json({ error: 'Enter the customer name' });
       try {
-        const r = await query('INSERT INTO customers (name, phone) VALUES ($1,$2) RETURNING id, name, phone', [name, phone]);
+        const r = await query('INSERT INTO customers (name, phone, photo) VALUES ($1,$2,$3) RETURNING id, name, phone, photo', [name, phone, photoIn || null]);
         return res.status(201).json({ customer: { ...r.rows[0], balance: 0, recent: 0 } });
       } catch (e) {
         if (e.code === '23505') return res.status(409).json({ error: 'A customer with this name already exists' });
         throw e;
       }
+    }
+    if (req.method === 'PATCH') {                              // set or replace a customer's photo
+      const { id, photo } = req.body || {};
+      if (!validPhoto(photo)) return res.status(400).json({ error: 'Invalid photo' });
+      const r = await query('UPDATE customers SET photo=$2 WHERE id=$1 RETURNING id', [Number(id), photo]);
+      if (!r.rows[0]) return res.status(404).json({ error: 'Customer not found' });
+      return res.json({ ok: true });
     }
     res.status(405).json({ error: 'Method not allowed' });
   } catch (e) { console.error(e); res.status(500).json({ error: errMsg(e) }); }
