@@ -179,6 +179,21 @@ CREATE TABLE IF NOT EXISTS pump_users (
   last_login TIMESTAMPTZ
 );
 ALTER TABLE pumps ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb;
+CREATE TABLE IF NOT EXISTS collections (
+  id SERIAL PRIMARY KEY,
+  shift_date DATE NOT NULL,
+  shift_no INT NOT NULL,
+  worker_name TEXT NOT NULL,
+  seq INT NOT NULL,
+  notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+  other NUMERIC(12,2) NOT NULL DEFAULT 0,
+  total NUMERIC(12,2) NOT NULL,
+  note TEXT,
+  by_name TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS collections_shift ON collections (shift_date, shift_no);
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS next_crew JSONB;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS by_name TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS by_uid INT;
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tallied_at TIMESTAMPTZ;

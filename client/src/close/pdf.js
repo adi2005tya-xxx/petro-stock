@@ -117,7 +117,7 @@ export async function makeShiftPdf(s, meta = {}) {
   };
   const table = (o, sec) => {
     const fit = autofit(doc, { head: o.head, body: o.body, avail: CW, max: maxFont });
-    draw({ startY: y, margin: tableMargin(ML, MR), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; }, ...o }, sec);
+    draw({ startY: y, margin: tableMargin(ML, MR), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = d.cell.colSpan > 1 ? 'center' : (fit.columnStyles[d.column.index] || {}).halign || 'left'; }, ...o }, sec);
     y = doc.lastAutoTable.finalY;
   };
   const meters = [...s.meters].sort((a, b) => (a.fuel === b.fuel ? a.nozzle_id - b.nozzle_id : a.fuel === 'Petrol' ? -1 : 1));
@@ -151,6 +151,19 @@ export async function makeShiftPdf(s, meta = {}) {
       body.push(net);
       return { head: headOf(sec), body };
     },
+    notes: (sec) => {                                                // each collection note by note: one column per instalment (I, II, III...) under the person
+      const T = meta.tally, ws = ((T && T.rows) || []).filter((w) => w.collections && w.collections.length); if (!ws.length) return null;
+      const label = (id, d) => (sec.cols.find((c) => c.id === id) || {}).label || d, showSum = (sec.cols.find((c) => c.id === 'sum') || { show: true }).show !== false;
+      const roman = (n) => ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'][n - 1] || String(n), num = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }), z = (n) => (n ? num(n) : '-');
+      const grp = (w) => w.collections.length + (showSum && w.collections.length > 1 ? 1 : 0), more = (w) => showSum && w.collections.length > 1;
+      const head = [[label('denom', 'Note'), ...ws.map((w) => ({ content: w.name, colSpan: grp(w), styles: { halign: 'center' } }))], ['', ...ws.flatMap((w) => [...w.collections.map((c) => roman(c.seq)), ...(more(w) ? [label('sum', 'Total')] : [])])]];
+      const line = (lab, f, bold) => [{ content: lab, styles: bold ? B : {} }, ...ws.flatMap((w) => [...w.collections.map((c) => ({ content: f(c), styles: bold ? B : {} })), ...(more(w) ? [{ content: f({ all: w.collections }), styles: B }] : [])])];
+      const val = (d) => (c) => (c.all ? z(c.all.reduce((a, x) => a + ((x.notes || {})[d] || 0), 0)) : z((c.notes || {})[d]));
+      const body = [500, 200, 100, 50, 20, 10].map((d) => line(String(d), val(d), false));
+      if (ws.some((w) => w.collections.some((c) => c.other > 0))) body.push(line('Other', (c) => (c.all ? z(c.all.reduce((a, x) => a + (x.other || 0), 0)) : z(c.other)), false));
+      body.push(line('Total (Rs.)', (c) => num(c.all ? c.all.reduce((a, x) => a + x.total, 0) : c.total), true));
+      return { head, body };
+    },
     givers: (sec) => {
       const g = (s.debt && s.debt.byGiver) || []; if (!g.length) return null;
       const n = g.reduce((a, x) => a + x.count, 0), t = g.reduce((a, x) => a + x.amount, 0);
@@ -182,7 +195,7 @@ export async function makeShiftPdf(s, meta = {}) {
     const fit = autofit(doc, { head: t.head, body: t.body, avail: halfAvail, max: maxFont });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(title, left, top - 5);
     draw({ startY: top, margin: tableMargin(left, right), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, head: t.head, body: t.body,
-      didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; } }, sec);
+      didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = d.cell.colSpan > 1 ? 'center' : (fit.columnStyles[d.column.index] || {}).halign || 'left'; } }, sec);
     return doc.lastAutoTable.finalY;
   };
   for (let i = 0; i < shown.length; i++) {

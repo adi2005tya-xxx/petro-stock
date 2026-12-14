@@ -1,16 +1,45 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
-import { fmtDate, fmtR, num } from '../close/fmt.js';
+import { fmtDate, fmtR } from '../close/fmt.js';
 import ShiftReport from '../close/Report.jsx';
 import { downloadShiftPdf } from '../close/pdf.js';
 import { useSettings, pumpName } from '../settings.js';
 import { leftLogo } from '../../shared/brand.js';
+import { WorkerBlock, AnotherPerson } from './Collect.jsx';
 
 const diffText = (d) => (Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? `Short ${fmtR(-d)}` : `Excess ${fmtR(d)}`);
 const diffClass = (d) => (Math.abs(d) < 0.005 ? 'ok' : d < 0 ? 'short' : 'excess');
+const dayText = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 
-// Tally: the owner counts the cash each worker handed in and compares it with what they needed to hand in.
+// The shift that is running now: cash can be collected from the people on it as often as the owner likes (notes counted each time).
+function CollectNow() {
+  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const load = () => api('shifts?current=1').then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+  if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
+  const sh = d.shift, names = [...new Set([...sh.names, ...d.collections.map((c) => c.worker_name)])];
+  async function add(name, v) {
+    setBusy(true); setErr('');
+    try { await api('shifts', { method: 'POST', body: { action: 'tally_collect_add', date: sh.date, no: sh.no, worker_name: name, ...v } }); await load(); setBusy(false); return true; }
+    catch (e) { setErr(e.message); setBusy(false); return false; }
+  }
+  async function del(c) { try { await api('shifts', { method: 'POST', body: { action: 'tally_collect_del', collection_id: c.id } }); await load(); } catch (e) { setErr(e.message); } }
+  return (
+    <div className="card">
+      <div className="step"><div><h3 style={{ margin: 0 }}>Collecting cash now</h3><small className="muted">{dayText(sh.date)} · Shift {sh.no} · running</small></div><span className="badge warn">Open</span></div>
+      <small className="muted">Add each time you take cash from someone. The needed amount appears when the manager closes the shift, and you add the final instalment then.</small>
+      {err && <p className="err">{err}</p>}
+      <div className="tw-list">
+        {names.map((n) => <WorkerBlock key={n} name={n} needed={null} busy={busy} collections={d.collections.filter((c) => c.worker_name === n)} onAdd={add} onDel={del} />)}
+        {!names.length && <p className="muted" style={{ margin: 0 }}>Nobody is set for this shift yet. The manager picks the next crew when closing the previous shift — or add a person below.</p>}
+        <AnotherPerson busy={busy} onAdd={add} />
+      </div>
+    </div>
+  );
+}
+
+// Tally: the owner collects the cash from each worker (one or many times), sees what was needed, and confirms.
 export default function Tally({ initialId, onChanged }) {
   const [list, setList] = useState(null);
   const [open, setOpen] = useState(initialId || null);
@@ -22,6 +51,7 @@ export default function Tally({ initialId, onChanged }) {
   if (!list) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   return (
     <>
+      <CollectNow />
       <div className="card">
         <div className="step"><h3>Waiting for your count</h3><span className={'badge ' + (list.to_tally.length ? 'warn' : 'ok')}>{list.to_tally.length || 'All done'}</span></div>
         {!list.to_tally.length && <div className="empty"><b>✅</b>Every closed shift has been tallied.</div>}
@@ -69,31 +99,28 @@ function PdfPane({ d, tally }) {
 
 function TallyShift({ id, onDone }) {
   const [d, setD] = useState(null);
-  const [vals, setVals] = useState({});          // name -> {handed, note} (text being typed)
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pdfBusy, setPdfBusy] = useState(false);
   const cfg = useSettings();
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 960px)').matches);
   useEffect(() => { const m = window.matchMedia('(min-width: 960px)'), f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
-  const [open, setOpen] = useState({});            // which workers' note boxes are open
-  const rowsRef = useRef({});
-  useEffect(() => { api('shifts?id=' + id).then((x) => { setD(x); setVals(Object.fromEntries(x.tally.rows.map((r) => [r.name, { handed: r.handed ?? '', note: r.note || '' }]))); }).catch((e) => setErr(e.message)); }, [id]);
+  const reload = () => api('shifts?id=' + id).then(setD).catch((e) => setErr(e.message));
+  useEffect(() => { reload(); }, [id]);
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   const t = d.tally, done = !!t.tallied_at;
-  rowsRef.current = vals;
-  const body = () => t.rows.map((r) => ({ name: r.name, handed: rowsRef.current[r.name]?.handed ?? '', note: rowsRef.current[r.name]?.note || '' }));
-  const set = (name, k, v) => setVals((x) => ({ ...x, [name]: { ...x[name], [k]: v } }));
-  async function call(action, extra = {}) {
+  const handedOf = (r) => r.handed;
+  const totalNeed = t.rows.reduce((a, r) => a + r.needed, 0);
+  const filled = t.rows.filter((r) => r.handed !== null && r.handed !== undefined);
+  const totalHanded = filled.reduce((a, r) => a + r.handed, 0);
+  const allIn = filled.length === t.rows.length && t.rows.length > 0;
+  const diff = totalHanded - totalNeed;
+  async function post(body) {
     setErr(''); setBusy(true);
-    try { const r = await api('shifts', { method: 'POST', body: { action, id, ...extra } }); setD(r); setBusy(false); return r; }
+    try { const r = await api('shifts', { method: 'POST', body }); setBusy(false); return r; }
     catch (e) { setErr(e.message); setBusy(false); return null; }
   }
-  const save = () => (done ? null : call('tally_save', { rows: body() }));
-  const handedOf = (r) => (done ? r.handed : num(vals[r.name]?.handed));
-  const totalNeed = t.rows.reduce((a, r) => a + r.needed, 0);
-  const filled = t.rows.filter((r) => handedOf(r) !== null && handedOf(r) !== undefined);
-  const totalHanded = filled.reduce((a, r) => a + handedOf(r), 0);
-  const allIn = filled.length === t.rows.length;
-  const diff = totalHanded - totalNeed;
+  const add = async (name, v) => { const r = await post({ action: 'tally_collect_add', date: d.shift.shift_date, no: d.shift.shift_no, worker_name: name, ...v }); if (r) { await reload(); return true; } return false; };
+  const del = async (c) => { if (await post({ action: 'tally_collect_del', collection_id: c.id })) await reload(); };
+  const act = async (action) => { const r = await post({ action, id }); if (r) { setD(r); return r; } return null; };
   async function pdf() {
     setPdfBusy(true); setErr('');
     try { await downloadShiftPdf(d.summary, { lockedBy: d.shift.locked_by, lockedAt: d.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: t }); }
@@ -103,49 +130,35 @@ function TallyShift({ id, onDone }) {
   return (
     <div className="tallysplit">
       <div className="tallymain">
-      <div className="card tallyhead">
-        <div className="step"><div><h3 style={{ margin: 0 }}>{fmtDate(d.shift.shift_date)}</h3><small className="muted">Shift {d.shift.shift_no} · sales {fmtR(d.summary.totals.sales)} · credit {fmtR(d.summary.totals.debt)}</small></div>
-          {done ? <span className="badge ok">Tallied</span> : <span className="badge warn">Counting</span>}</div>
-      </div>
-      {err && <div className="warnbox bad">{err}</div>}
-      <div className="card">
-        <div className="tw-list">
-          {t.rows.map((r) => { const h = handedOf(r), df = h == null ? null : h - r.needed, hasNote = !!(vals[r.name]?.note) || open[r.name]; return (
-            <div key={r.name} className="tw">
-              <div className="tw-name">{r.name}</div>
-              <div className="tw-line"><span>Needed</span><b>{fmtR(r.needed)}</b></div>
-              <div className="tw-line"><span>Collected</span>
-                {done ? <b>{fmtR(r.handed)}</b> : (
-                  <span className="tw-in">
-                    <input inputMode="decimal" placeholder="₹" aria-label={`Collected from ${r.name}`} value={vals[r.name]?.handed ?? ''} onChange={(e) => set(r.name, 'handed', e.target.value)} onBlur={save} />
-                    <button type="button" className="mini" onClick={() => { set(r.name, 'handed', String(r.needed)); setTimeout(save, 50); }}>= needed</button>
-                  </span>)}</div>
-              <div className="tw-line net"><span>Net</span><b className={df == null ? '' : diffClass(df)}>{df == null ? '—' : diffText(df)}</b></div>
-              {!done && (hasNote
-                ? <input className="tw-note" placeholder="Note" value={vals[r.name]?.note ?? ''} onChange={(e) => set(r.name, 'note', e.target.value)} onBlur={save} />
-                : <button type="button" className="tw-addnote" onClick={() => setOpen({ ...open, [r.name]: true })}>＋ note</button>)}
-              {done && r.note && <small className="muted">“{r.note}”</small>}
-            </div>); })}
-          <div className="tw total">
-            <div className="tw-name">Total</div>
-            <div className="tw-line"><span>Needed</span><b>{fmtR(totalNeed)}</b></div>
-            <div className="tw-line"><span>Collected</span><b>{filled.length ? fmtR(totalHanded) : '—'}</b></div>
-            <div className="tw-line net"><span>Net</span><b className={allIn ? diffClass(diff) : ''}>{allIn ? diffText(diff) : `${t.rows.length - filled.length} left`}</b></div>
-          </div>
+        <div className="card tallyhead">
+          <div className="step"><div><h3 style={{ margin: 0 }}>{fmtDate(d.shift.shift_date)}</h3><small className="muted">Shift {d.shift.shift_no} · sales {fmtR(d.summary.totals.sales)} · credit {fmtR(d.summary.totals.debt)}</small></div>
+            {done ? <span className="badge ok">Tallied</span> : <span className="badge warn">Counting</span>}</div>
         </div>
-        {!t.rows.length && <p className="muted">No worker sales in this shift.</p>}
-        {done ? (
-          <>
-            <small className="muted">Tallied by {t.tallied_by || 'owner'} on {new Date(t.tallied_at).toLocaleString('en-IN')}. Any shortage stays with the worker for this shift only.</small>
-            <button className="primary big" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download final PDF (with the cash tally)'}</button>
-            <div className="row"><button disabled={busy} onClick={() => window.confirm('Reopen this tally to change the cash counted?') && call('tally_reopen')}>Reopen to change</button>
-              <button onClick={onDone}>Done</button></div>
-          </>) : (
-          <button className="primary big" disabled={busy || !allIn} onClick={async () => { if (await call('tally_confirm', { rows: body() })) window.scrollTo({ top: 0 }); }}>{busy ? 'Saving…' : allIn ? 'Confirm tally ✓' : 'Enter all the cash first'}</button>)}
-      </div>
+        {err && <div className="warnbox bad">{err}</div>}
+        <div className="card">
+          <div className="tw-list">
+            {t.rows.map((r) => <WorkerBlock key={r.name} name={r.name} needed={r.needed} busy={busy} locked={done} collections={r.collections || []} onAdd={add} onDel={del} />)}
+            {!done && <AnotherPerson busy={busy} onAdd={add} />}
+            <div className="tw total">
+              <div className="tw-name">Total</div>
+              <div className="tw-line"><span>Needed</span><b>{fmtR(totalNeed)}</b></div>
+              <div className="tw-line"><span>Collected</span><b>{filled.length ? fmtR(totalHanded) : '—'}</b></div>
+              <div className="tw-line net"><span>Net</span><b className={allIn ? diffClass(diff) : ''}>{allIn ? diffText(diff) : `${t.rows.length - filled.length} left`}</b></div>
+            </div>
+          </div>
+          {!t.rows.length && <p className="muted">No worker sales in this shift.</p>}
+          {done ? (
+            <>
+              <small className="muted">Tallied by {t.tallied_by || 'owner'} on {new Date(t.tallied_at).toLocaleString('en-IN')}. Any shortage stays with the worker for this shift only.</small>
+              <button className="primary big" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download final PDF (with the cash tally)'}</button>
+              <div className="row"><button disabled={busy} onClick={() => window.confirm('Reopen this tally to change the cash collected?') && act('tally_reopen')}>Reopen to change</button>
+                <button onClick={onDone}>Done</button></div>
+            </>) : (
+            <button className="primary big" disabled={busy || !allIn} onClick={async () => { if (await act('tally_confirm')) window.scrollTo({ top: 0 }); }}>{busy ? 'Saving…' : allIn ? 'Confirm tally ✓' : 'Collect from everyone first'}</button>)}
+        </div>
       </div>
       {wide
-        ? <PdfPane d={d} tally={{ tallied_by: t.tallied_by, tallied_at: t.tallied_at, rows: t.rows.map((r) => ({ name: r.name, needed: r.needed, handed: handedOf(r) })).filter((r) => r.handed != null) }} />
+        ? <PdfPane d={d} tally={{ tallied_by: t.tallied_by, tallied_at: t.tallied_at, rows: t.rows.map((r) => ({ name: r.name, needed: r.needed, handed: r.handed, collections: r.collections })).filter((r) => r.handed != null) }} />
         : <div className="tallyreport">
             <h3 className="tallyh">All accounts of this shift</h3>
             <ShiftReport s={d.summary} tally={t} />

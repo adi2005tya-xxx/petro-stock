@@ -79,6 +79,25 @@ export default function Close({ role, goTab }) {
   );
 }
 
+// Just before closing: who works the next shift? They appear for the owner to collect cash from, and start on the meters next time.
+function NextCrew({ data, act, workers }) {
+  const cur = data.shift.next_crew || {};
+  const eff = (m) => cur[m.nozzle_id] ?? m.worker_id ?? '';
+  const defaults = Object.fromEntries(data.meters.filter((m) => eff(m)).map((m) => [m.nozzle_id, eff(m)]));
+  useEffect(() => { if (!data.shift.next_crew && Object.keys(defaults).length) act({ action: 'next_crew', crew: defaults }); }, []);       // eslint-disable-line react-hooks/exhaustive-deps
+  const people = workers.filter((w) => w.active && w.role !== 'other');
+  return (
+    <div className="card nextcrew">
+      <h3>Who works the next shift?</h3>
+      <small className="muted">Their names will be ready for the owner to collect cash from. Leave it as it is if the same people continue.</small>
+      {data.meters.map((m) => { const n = NOZZLES.find((x) => x.id === m.nozzle_id) || {}; return (
+        <label key={m.nozzle_id} className="lbl">{n.label}
+          <select value={eff(m)} onChange={(e) => act({ action: 'next_crew', crew: { ...defaults, [m.nozzle_id]: e.target.value } })}>
+            <option value="">— choose —</option>{people.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>); })}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 function Wizard({ data, setData, role, onExit, goTab }) {
   const id = data.shift.id;
@@ -141,6 +160,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       {step === 5 && <ExtrasStep data={data} act={act} workers={workers} />}
       {step === 6 && (<>
         <ShiftReport s={data.summary} />
+        <NextCrew data={data} act={act} workers={workers} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
       </>)}
       {step < 6 && (

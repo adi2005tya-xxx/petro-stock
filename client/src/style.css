@@ -774,3 +774,22 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
   .dash .dstock{grid-column:span 3}.dash .ddebt{grid-column:span 3}.dash .dshort{grid-column:span 6}
   .tank svg{max-width:150px}
 }
+
+/* cash collections (instalments) */
+.insts{display:flex;flex-direction:column;gap:4px;border-left:3px solid var(--brand-100);padding-left:10px}
+.inst{display:grid;grid-template-columns:28px auto minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:14px}
+.iroman{font-weight:800;color:var(--brand-700);text-transform:lowercase}
+.iamt{font-weight:800}
+.imeta{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+.addcoll{all:unset;cursor:pointer;color:var(--brand-700);font-weight:700;font-size:14px;padding:6px 2px;align-self:flex-start}
+.cform{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:var(--surface)}
+.cgrid{display:flex;flex-direction:column;gap:6px}
+.crow{display:grid;grid-template-columns:70px 1fr 90px;gap:8px;align-items:center}
+.cstep{display:flex;align-items:center;gap:6px}
+.cstep button{all:unset;cursor:pointer;width:36px;height:36px;border-radius:9px;border:1px solid var(--line);text-align:center;line-height:34px;font-size:18px;background:var(--surface-2);flex:none}
+.cstep input{width:100%;min-width:0;height:36px;text-align:center;padding:0 4px}
+.camt{text-align:right;font-size:13px;color:var(--muted)}
+.cother{grid-column:2 / 4}
+.cnote{height:38px;padding:0 10px;font-size:14px;width:100%}
+.ctotal{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;padding-top:6px;border-top:1px solid var(--line)}.ctotal b{font-size:20px}
+.cform .row{flex-wrap:wrap}.cform .row .primary{flex:1 1 150px}.cform .row .mini{flex:1 1 100%}

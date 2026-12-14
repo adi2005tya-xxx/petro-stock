@@ -52,3 +52,9 @@ Flow: the manager closes a shift, it appears under **Tally**, the owner enters t
 - **Only the owner records payments** from credit customers (Customers tab, "Record payment"). Managers and workers can only add credit sales; managers confirm the owner's payments when closing a shift. Voiding a payment is also owner-only.
 - Choosing a pump type in `/admin` (Look & settings) saves at once and applies the company's colours and logo (IOCL, BPCL, HPCL logos are bundled in `client/public/logos`; other types show a name badge until a logo is uploaded). The pump's sign-in page (`/<code>`) wears the same colours and logo.
 - **PDF report sheet** (admin): a letterhead (logos + 3 lines, or one banner picture), your own A4 sheet behind the report, and a print area set in millimetres from each edge.
+
+## Collections (instalments) and the next crew
+- Owners often take cash from a salesperson several times in a shift. In the owner's **Tally** tab, **Collecting cash now** lists the people on the running shift; each time, **＋ Add collection** records the notes counted (500, 200, 100, 50, 20, 10) plus any loose money. Entries are numbered i, ii, iii per person.
+- When the manager closes the shift, **Needed** appears next to what was collected; the owner adds the final instalment, sees the net, and confirms. Everything is kept and shown, and removable by the owner until the tally is confirmed.
+- Just before closing a shift, the manager chooses **who works the next shift** (the same people are pre-selected). Those names are ready for collections, and start on the meters when the next shift is opened.
+- The PDF has a **Cash collected (notes)** section: per person, one column per instalment, a row per note value, and totals. Once the tally is confirmed, **Cash tally** replaces **Collection**.

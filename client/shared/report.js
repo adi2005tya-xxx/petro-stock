@@ -6,6 +6,7 @@ export const SECTION_DEFS = {
   credit:     { title: 'Credit',           cols: [['name', 'Name'], ['petrol', 'Petrol'], ['diesel', 'Diesel']] },
   collection: { title: 'Collection',       cols: [['worker', 'Worker'], ['sales', 'Sales'], ['credit', 'Credit'], ['needed', 'Needed']] },
   tally:      { title: 'Cash tally',       cols: [['worker', 'Worker'], ['needed', 'Needed'], ['counted', 'Cash counted'], ['diff', 'Difference']] },   // after the owner confirms the count it takes the place of Collection
+  notes:      { title: 'Cash collected (notes)', cols: [['denom', 'Note'], ['sum', 'Total']] },                                   // each collection, note by note: I, II, III per person
   givers:     { title: 'Credit given by',  cols: [['name', 'Salesperson'], ['count', 'Entries'], ['amount', 'Credit']] },                                  // who recorded the credit
 };
 export const SECTION_ORDER = Object.keys(SECTION_DEFS);
@@ -53,7 +54,10 @@ export function mergeReport(raw) {
   };
 }
 
-export const SAMPLE_TALLY = { tallied_by: 'Owner', tallied_at: '2026-12-14T11:00:00Z', rows: [{ name: 'Raju Patil', needed: 8805, handed: 8805 }, { name: 'Sunil More', needed: 13173.46, handed: 12900 }] };
+const C = (seq, notes, other = 0) => ({ seq, notes, other, total: Object.entries(notes).reduce((a, [d, n]) => a + d * n, 0) + other });
+export const SAMPLE_TALLY = { tallied_by: 'Owner', tallied_at: '2026-12-14T11:00:00Z', rows: [
+  { name: 'Raju Patil', needed: 8805, handed: 8805, collections: [C(1, { 500: 10, 200: 5 }), C(2, { 500: 4, 100: 8 }), C(3, { 500: 2, 50: 1 }, 5)] },
+  { name: 'Sunil More', needed: 13173.46, handed: 12900, collections: [C(1, { 500: 20, 200: 5, 100: 5 }, 400), C(2, { 500: 3, 200: 2 })] }] };
 // Example numbers for the preview in the admin
 export const SAMPLE_SUMMARY = {
   shift: { date: '2026-12-14', no: 1 },

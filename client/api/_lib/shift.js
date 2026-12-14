@@ -10,7 +10,7 @@ export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().
 const addDay = (d) => new Date(new Date(d + 'T00:00:00Z').getTime() + 86400e3).toISOString().slice(0, 10);
 
 const SHIFT_COLS = `id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, status, rates, price_changed, prices_confirmed,
-  opened_by, locked_by, locked_at, summary, created_at`;
+  opened_by, locked_by, locked_at, summary, next_crew, created_at`;
 
 // What the next shift should look like (date, number, rates, opening readings, opening stock), from the last closed shift.
 export async function nextInfo() {
@@ -60,10 +60,36 @@ function workersOf(s) {
   for (const e of (s.extras && s.extras.items) || []) W(e.worker || 'Not chosen').sales += e.amount || 0;
   return [...m.values()].map((w) => ({ worker_id: null, name: w.name, collection: r2(w.sales - w.credit) }));
 }
+export const DENOMS = [500, 200, 100, 50, 20, 10];
+// Every cash collection (instalment) the owner has taken from the people of one shift, oldest first
+export async function collectionsFor(date, no) {
+  return (await query('SELECT id, worker_name, seq, notes, other::float8 AS other, total::float8 AS total, note, by_name, created_at FROM collections WHERE shift_date=$1 AND shift_no=$2 ORDER BY worker_name, seq', [date, no])).rows;
+}
+// The shift that is running now (the one not closed yet) and who is on it: the crew chosen when the last shift was closed, else its meters' salespeople.
+export async function currentShift() {
+  const d = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no FROM shifts WHERE status='draft' ORDER BY id DESC LIMIT 1`)).rows[0];
+  let date, no, names = [];
+  if (d) { date = d.date; no = d.no; names = (await query('SELECT DISTINCT w.name FROM shift_meters m JOIN workers w ON w.id=m.worker_id WHERE m.shift_id=$1 ORDER BY w.name', [d.id])).rows.map((r) => r.name); }
+  else { const info = await nextInfo(); date = info.date; no = info.no; }
+  if (!names.length) {
+    const last = (await query(`SELECT next_crew FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0];
+    const ids = last && last.next_crew ? [...new Set(Object.values(last.next_crew).map(Number).filter(Boolean))] : [];
+    if (ids.length) names = (await query('SELECT DISTINCT name FROM workers WHERE id = ANY($1::int[]) ORDER BY name', [ids])).rows.map((r) => r.name);
+  }
+  return { date, no, open: !!d, draft_id: d ? d.id : null, names };
+}
 export async function loadTally(id, summary) {
+  const sx = (await query(`SELECT to_char(shift_date,'YYYY-MM-DD') AS d, shift_no AS n FROM shifts WHERE id=$1`, [id])).rows[0];
+  const colls = sx ? await collectionsFor(sx.d, sx.n) : [];
   const rows = (await query('SELECT worker_name, needed::float8 AS needed, handed::float8 AS handed, note FROM shift_tally WHERE shift_id=$1', [id])).rows;
   const sh = (await query('SELECT tallied_at, tallied_by FROM shifts WHERE id=$1', [id])).rows[0] || {};
-  const list = workersOf(summary).map((w) => { const r = rows.find((x) => x.worker_name === w.name); return { worker_id: w.worker_id, name: w.name, needed: w.collection, handed: r ? r.handed : null, note: r ? r.note || '' : '' }; });
+  const base = workersOf(summary);
+  for (const n of new Set(colls.map((c) => c.worker_name))) if (!base.some((w) => w.name === n)) base.push({ worker_id: null, name: n, collection: 0 });     // someone who paid in but is not on the meters
+  const list = base.map((w) => {
+    const r = rows.find((x) => x.worker_name === w.name), mine = colls.filter((c) => c.worker_name === w.name);
+    const collected = mine.length ? r2(sum(mine, (c) => c.total)) : null;                       // instalments add up; without any, the old typed figure (if any) counts
+    return { worker_id: w.worker_id, name: w.name, needed: w.collection, handed: collected !== null ? collected : r ? r.handed : null, note: r ? r.note || '' : '', collections: mine };
+  });
   return { rows: list, tallied_at: sh.tallied_at || null, tallied_by: sh.tallied_by || null };
 }
 

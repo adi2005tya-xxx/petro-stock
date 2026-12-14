@@ -1,7 +1,7 @@
 import { query, init, errMsg } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 import { NOZZLES, TANKS, FUELS } from '../shared/pump.js';
-import { loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull } from './_lib/shift.js';
+import { loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, collectionsFor, currentShift, DENOMS } from './_lib/shift.js';
 
 const fail = (res, msg, code = 400, extra = {}) => res.status(code).json({ error: msg, ...extra });
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -31,6 +31,11 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       if (req.query.dashboard) return res.json(await dashboard());
+      if (req.query.current) {                  // the shift that is running now, who is on it, and the cash collected so far
+        const cs = await currentShift();
+        const people = (await query('SELECT name FROM workers WHERE active ORDER BY name')).rows.map((r) => r.name);
+        return res.json({ shift: cs, collections: await collectionsFor(cs.date, cs.no), people, denoms: DENOMS });
+      }
       if (req.query.id) { const d = await loadShift(Number(req.query.id)); return d ? res.json(d) : fail(res, 'Shift not found', 404); }
       const draft = (await query(`SELECT id FROM shifts WHERE status='draft' ORDER BY id DESC LIMIT 1`)).rows[0];
       const past = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, locked_by, tallied_at, summary->'totals' AS totals, summary->'fuelTotals' AS fuel_totals
@@ -44,6 +49,29 @@ export default async function handler(req, res) {
     if (isTally !== (user.role === 'owner')) return fail(res, isTally ? 'Only the owner can count the cash' : 'The owner login can only count cash', 403);
     const audit = (shiftId, act, reason, snapshot) => query('INSERT INTO shift_audit (shift_id, role, action, reason, snapshot) VALUES ($1,$2,$3,$4,$5::jsonb)', [shiftId, user.role, act, reason || null, snapshot ? JSON.stringify(snapshot) : null]);
 
+    if (action === 'tally_collect_add') {                              // the owner collects cash from someone (can happen several times in a shift)
+      const date = String(b.date || ''), no = Number(b.no), who = String(b.worker_name || '').trim().slice(0, 60);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || ![1, 2].includes(no)) return fail(res, 'Unknown shift');
+      if (!who) return fail(res, 'Choose who paid');
+      const notes = {}; let total = 0;
+      for (const d of DENOMS) { const n = Math.floor(Number((b.notes || {})[d] || 0)); if (!(n >= 0 && n <= 9999)) return fail(res, 'Invalid note count'); if (n) { notes[d] = n; total += n * d; } }
+      const other = Number(b.other || 0); if (!(other >= 0 && other < 1e8)) return fail(res, 'Invalid amount');
+      total = Math.round((total + other) * 100) / 100;
+      if (!(total > 0)) return fail(res, 'Enter the notes counted or an amount');
+      const sh0 = (await query('SELECT tallied_at FROM shifts WHERE shift_date=$1 AND shift_no=$2', [date, no])).rows[0];
+      if (sh0 && sh0.tallied_at) return fail(res, 'This shift is already tallied. Reopen it to add cash.', 409);
+      const seq = (await query('SELECT COALESCE(MAX(seq),0)+1 AS n FROM collections WHERE shift_date=$1 AND shift_no=$2 AND worker_name=$3', [date, no, who])).rows[0].n;
+      await query('INSERT INTO collections (shift_date, shift_no, worker_name, seq, notes, other, total, note, by_name) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9)',
+        [date, no, who, seq, JSON.stringify(notes), Math.round(other * 100) / 100, total, String(b.note || '').slice(0, 200) || null, user.name || 'Owner']);
+      return res.status(201).json({ ok: true, collections: await collectionsFor(date, no) });
+    }
+    if (action === 'tally_collect_del') {                              // the owner removes a collection entered by mistake (until the shift is tallied)
+      const row = (await query(`SELECT c.id, to_char(c.shift_date,'YYYY-MM-DD') AS d, c.shift_no AS n, s.tallied_at FROM collections c LEFT JOIN shifts s ON s.shift_date=c.shift_date AND s.shift_no=c.shift_no WHERE c.id=$1`, [Number(b.collection_id)])).rows[0];
+      if (!row) return fail(res, 'Collection not found', 404);
+      if (row.tallied_at) return fail(res, 'This shift is already tallied. Reopen it to change the cash.', 409);
+      await query('DELETE FROM collections WHERE id=$1', [row.id]);
+      return res.json({ ok: true, collections: await collectionsFor(row.d, row.n) });
+    }
     if (action === 'start') {
       const existing = (await query(`SELECT id FROM shifts WHERE status='draft' ORDER BY id DESC LIMIT 1`)).rows[0];
       if (existing) return res.json(await loadShift(existing.id));
@@ -53,9 +81,11 @@ export default async function handler(req, res) {
       let sid;
       try { sid = (await query('INSERT INTO shifts (shift_date, shift_no, rates, opened_by) VALUES ($1,$2,$3::jsonb,$4) RETURNING id', [date, no, JSON.stringify(info.rates), user.role])).rows[0].id; }
       catch (e) { if (e.code === '23505') return fail(res, 'That shift already exists', 409); throw e; }
+      const prevCrew = ((await query(`SELECT next_crew FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0] || {}).next_crew;
       for (const n of NOZZLES) {
         // default salesperson = whoever worked this nozzle in the same shift number last time
-        const w = (await query(`SELECT m.worker_id FROM shift_meters m JOIN shifts x ON x.id = m.shift_id WHERE m.nozzle_id=$1 AND x.shift_no=$2 AND x.status='locked' AND m.worker_id IS NOT NULL ORDER BY x.shift_date DESC LIMIT 1`, [n.id, no])).rows[0];
+        const planned = prevCrew && prevCrew[n.id] ? Number(prevCrew[n.id]) : null;          // chosen when the last shift was closed
+        const w = planned ? { worker_id: planned } : (await query(`SELECT m.worker_id FROM shift_meters m JOIN shifts x ON x.id = m.shift_id WHERE m.nozzle_id=$1 AND x.shift_no=$2 AND x.status='locked' AND m.worker_id IS NOT NULL ORDER BY x.shift_date DESC LIMIT 1`, [n.id, no])).rows[0];
         await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening, opening_source, worker_id) VALUES ($1,$2,$3,$4,$5)', [sid, n.id, info.openings[n.id] ?? null, info.first ? 'assumed' : 'carried', w ? w.worker_id : null]);
       }
       for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank, opening_litres, opening_source) VALUES ($1,$2,$3,$4)', [sid, t.id, info.opening_litres[t.id] ?? null, info.first ? 'assumed' : 'carried']);
@@ -89,6 +119,8 @@ export default async function handler(req, res) {
           const cur = await loadTally(id, (await query('SELECT summary FROM shifts WHERE id=$1', [id])).rows[0].summary);
           const missing = cur.rows.filter((r) => r.handed == null).map((r) => r.name);
           if (missing.length) return fail(res, 'Enter the cash for: ' + missing.join(', '));
+          for (const r of cur.rows) await query(`INSERT INTO shift_tally (shift_id, worker_id, worker_name, needed, handed) VALUES ($1,$2,$3,$4,$5)
+            ON CONFLICT (shift_id, worker_name) DO UPDATE SET handed=EXCLUDED.handed, needed=EXCLUDED.needed`, [id, r.worker_id, r.name, r.needed, r.handed]);      // what the instalments add up to, kept for the history
           await query('UPDATE shifts SET tallied_at=now(), tallied_by=$2 WHERE id=$1', [id, user.name || 'Owner']);
           await audit(id, 'tally_confirm', cur.rows.map((r) => `${r.name}: needed ${r.needed}, handed ${r.handed}`).join('; '));
         }
@@ -125,6 +157,13 @@ export default async function handler(req, res) {
         const changed = FUELS.some((f) => Number(prior[f]) !== rates[f]);
         await query('UPDATE shifts SET rates=$2::jsonb, price_changed=$3, prices_confirmed=true WHERE id=$1', [id, JSON.stringify(rates), changed]);
         await audit(id, 'prices', changed ? `changed from ${JSON.stringify(prev)}` : 'no change', rates);
+        break;
+      }
+      case 'next_crew': {                                                  // who works the next shift (asked just before closing this one)
+        const crew = {};
+        for (const n of NOZZLES) { const wid = Number((b.crew || {})[n.id]); if (wid && (await query('SELECT 1 FROM workers WHERE id=$1 AND active', [wid])).rows.length) crew[n.id] = wid; }
+        await query('UPDATE shifts SET next_crew=$2::jsonb WHERE id=$1', [id, JSON.stringify(crew)]);
+        await audit(id, 'next_crew', null, crew);
         break;
       }
       case 'meter': {
