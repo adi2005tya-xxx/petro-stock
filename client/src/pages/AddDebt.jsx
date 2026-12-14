@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, inr, queueEntry, flushPending, pendingCount } from '../api.js';
 import { RATES } from '../config.js';
-import { Avatar, PhotoButton } from '../components.jsx';
+import { Avatar, PhotoButton, Icon } from '../components.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -98,7 +98,7 @@ export default function AddDebt({ role }) {
     <div className="card center">
       {saved.undone ? <h3>↩ Entry undone</h3> : saved.offline ? (<>
         <h3>📴 Saved on this phone</h3><p>{inr(saved.amount)} for {saved.name} will be sent when the internet is back.</p></>) : (<>
-        <h2 style={{ color: '#16a34a' }}>✓ Saved</h2>
+        <div className="okmark"><Icon name="check" size={42} /></div><h2>Saved</h2>
         <p><b>{saved.name}</b> · {saved.kind === 'debt' ? 'credit sale' : 'payment'} {inr(saved.amount)}</p>
         <p className="bal">{saved.balance > 0 ? `${saved.name} owes ${inr(saved.balance)}` : saved.balance < 0 ? `Advance of ${inr(-saved.balance)}` : 'No balance'}</p>
         {undoLeft > 0 && <button onClick={undo}>↩ Undo ({undoLeft}s)</button>}</>)}
@@ -114,12 +114,12 @@ export default function AddDebt({ role }) {
       {pend > 0 && <p className="warn-s">📴 {pend} entr{pend === 1 ? 'y' : 'ies'} waiting for internet <button onClick={sync}>Send now</button></p>}
 
       {!cust ? (<>
-        <h3>Who?</h3>
+        <div className="step"><h3>Who is it for?</h3><small className="muted">tap a photo</small></div>
         <input className="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
         {loadErr && <p className="err">{loadErr}</p>}
         <div className="chips">
           {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} />{c.name}{c.balance > 0 && <small>owes {inr(c.balance)}</small>}</button>)}
-          <button className="chip add" onClick={() => setNn({ name: q, phone: '' })}>＋ New customer</button>
+          <button className="chip add" onClick={() => setNn({ name: q, phone: '' })}>New customer</button>
         </div>
         {nn && (
           <form className="card inner" onSubmit={addCustomer}>
@@ -137,10 +137,10 @@ export default function AddDebt({ role }) {
           {!cust.photo && <PhotoButton onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }}>📷 Photo</PhotoButton>}
           <button onClick={() => { setCust(null); setVal(''); }}>Change</button></div>
 
-        {kind === 'debt' && (<>
+        {kind === 'debt' && (<div className="two">
           <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} className={fuel === f ? 'on' : ''} onClick={() => setFuel(f)}>{f}<small>{inr(RATES[f])}/L</small></button>)}</div>
-          <div className="seg small">{[['amount', 'Enter ₹'], ['litres', 'Enter litres']].map(([m, l]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); setVal(''); }}>{l}</button>)}</div>
-        </>)}
+          <div className="seg">{[['amount', 'Enter ₹'], ['litres', 'Enter litres']].map(([m, l]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); setVal(''); }}>{l}</button>)}</div>
+        </div>)}
         {kind === 'payment' && role === 'ledger' && (
           <div className="seg small">{['online', 'cash'].map((m) => <button key={m} className={method === m ? 'on' : ''} onClick={() => setMethod(m)}>{m === 'online' ? 'Online' : 'Cash'}</button>)}</div>)}
         {kind === 'payment' && role !== 'ledger' && <small className="muted">Online payment</small>}
@@ -153,8 +153,10 @@ export default function AddDebt({ role }) {
 
         <input className="veh" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
         {msg && <p className="err">{msg}</p>}
-        <button className="primary big" disabled={!(amount > 0) || busy} onClick={save}>
-          {busy ? 'Saving…' : kind === 'debt' ? `Save debt${amount > 0 ? ' · ' + inr(amount) : ''}` : `Save payment${amount > 0 ? ' · ' + inr(amount) : ''}`}</button>
+        <div className="savebar">
+          <button className="primary big" disabled={!(amount > 0) || busy} onClick={save}>
+            {busy ? 'Saving…' : kind === 'debt' ? `Save debt${amount > 0 ? ' · ' + inr(amount) : ''}` : `Save payment${amount > 0 ? ' · ' + inr(amount) : ''}`}</button>
+        </div>
       </>)}
     </div>
   );

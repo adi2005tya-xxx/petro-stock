@@ -21,9 +21,9 @@ export default function Customers({ role }) {
     <div>
       {sum && (
         <div className="tiles">
-          <div className="card tile"><small>Debt given today</small><b>{inr(sum.debt_today)}</b><small>{sum.debt_litres_today} L</small></div>
-          <div className="card tile"><small>Paid today</small><b>{inr(sum.cash_today + sum.online_today)}</b><small>cash {inr(sum.cash_today)} · online {inr(sum.online_today)}</small></div>
-          <div className="card tile"><small>Total outstanding</small><b>{inr(sum.outstanding)}</b></div>
+          <div className="card tile debt"><small>Debt today</small><b>{inr(sum.debt_today)}</b><small>{sum.debt_litres_today} L</small></div>
+          <div className="card tile paid"><small>Paid today</small><b>{inr(sum.cash_today + sum.online_today)}</b><small>cash {inr(sum.cash_today)} · online {inr(sum.online_today)}</small></div>
+          <div className="card tile"><small>Outstanding</small><b>{inr(sum.outstanding)}</b></div>
         </div>)}
       <div className="card">
         <input className="search" placeholder="Search customer" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -33,7 +33,7 @@ export default function Customers({ role }) {
           <button key={c.id} className="rowbtn" onClick={() => setOpen(c)}>
             <span className="who"><Avatar c={c} size={48} /><span>{c.name}<small>{c.phone || ''}</small></span></span><b className={c.balance > 0 ? 'neg' : ''}>{inr(c.balance)}</b>
           </button>))}
-        {!shown.length && <p className="muted">{owing ? 'Nobody owes money.' : 'No customers yet.'}</p>}
+        {!shown.length && <div className="empty"><b>{owing ? '🎉' : '👥'}</b>{owing ? 'Nobody owes money.' : 'No customers yet.'}</div>}
       </div>
     </div>
   );
@@ -61,9 +61,9 @@ function Detail({ c, role, onBack }) {
   }
   return (
     <div className="card">
-      <button onClick={onBack}>← Back</button>
-      <div className="picked"><Avatar c={photo ? { ...c, photo } : c} size={72} /><h3 style={{ flex: 1, margin: 0 }}>{c.name} <small className="muted">{c.phone}</small></h3>
-        <PhotoButton onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }}>📷 {c.photo || photo ? 'Change' : 'Add'} photo</PhotoButton></div>
+      <button className="ghost" onClick={onBack}>← Back</button>
+      <div className="picked"><Avatar c={photo ? { ...c, photo } : c} size={72} /><div style={{ flex: 1, minWidth: 0 }}><h3>{c.name}</h3><small className="muted">{c.phone}</small></div>
+        <PhotoButton onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }}>📷 Photo</PhotoButton></div>
       {data && <h2 className={data.balance > 0 ? 'neg' : ''}>{data.balance > 0 ? 'Owes ' : data.balance < 0 ? 'Advance ' : ''}{inr(Math.abs(data.balance))}</h2>}
       {role === 'ledger' && (
         <form className="card inner" onSubmit={pay}>
@@ -78,7 +78,7 @@ function Detail({ c, role, onBack }) {
         <div key={en.id} className={'entry' + (en.voided ? ' void' : '')}>
           <div><b className={en.kind === 'debt' ? 'neg' : 'pos'}>{en.kind === 'debt' ? '+' : '−'}{inr(en.amount)}</b>
             <small> {en.kind === 'debt' ? `${en.fuel || ''} ${en.litres ? en.litres + ' L' : ''} ${en.vehicle || ''}` : `paid ${en.method}`}</small>
-            {en.note && <small>📝 {en.note}</small>}
+            {en.note && <small>“{en.note}”</small>}
             <small className="muted">{when(en.created_at)} · {en.by_role}{en.voided ? ` · VOID: ${en.void_reason}` : ''}</small></div>
           {role === 'ledger' && !en.voided && <button onClick={() => voidIt(en)}>Void</button>}
         </div>))}
