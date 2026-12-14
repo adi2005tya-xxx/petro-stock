@@ -1,9 +1,20 @@
 import pg from 'pg';
 
 let pool, ready;
+
+// Parse DATABASE_URL ourselves so a password containing @ # / ? % etc. still works (split at the LAST @).
+export function dbConfig(url = process.env.DATABASE_URL) {
+  const m = /^postgres(?:ql)?:\/\/([^:@\/]+):(.*)@([^@\/?#]+?)(?::(\d+))?\/([^?]*)(?:\?.*)?$/.exec(String(url || '').trim());
+  if (!m) return null;
+  const dec = (v) => { try { return decodeURIComponent(v); } catch { return v; } };
+  return { user: dec(m[1]), password: dec(m[2]), host: m[3], port: Number(m[4] || 5432), database: m[5] || 'postgres' };
+}
+
 const real = (text, params) => {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set in Vercel');
-  pool ||= new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 1 });
+  const cfg = dbConfig();
+  if (!cfg) throw new Error('DATABASE_URL is not in the form postgresql://user:password@host:port/database');
+  pool ||= new pg.Pool({ ...cfg, ssl: { rejectUnauthorized: false }, max: 1 });
   return pool.query(text, params);
 };
 export const query = (text, params) => (globalThis.__queryOverride || real)(text, params);   // override is used by tests only
