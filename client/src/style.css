@@ -734,3 +734,19 @@ table.xl .xb{white-space:nowrap}
 .tw-in .mini{flex:none;padding:9px 12px;font-size:13px}
 .tw-note{height:36px;padding:0 10px;font-size:14px}
 .tw-addnote{all:unset;cursor:pointer;color:var(--brand-700);font-size:13px;font-weight:600;align-self:flex-start;padding:2px 0}
+
+/* customer ledger as a table */
+.ledgerwrap{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:0 0 8px}
+.ledgerwrap .scrollx,.ledgerwrap{overflow-x:auto}
+table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
+.ltbl th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.ltbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.ltbl td small{display:block;color:var(--muted);font-size:11.5px}
+.ltbl td.nw{white-space:nowrap}.ltbl td.desc{min-width:150px}
+.ltbl th.r,.ltbl td.r{text-align:right;white-space:nowrap}
+.ltbl tr.void td{opacity:.5;text-decoration:line-through}.ltbl tr.void td small{text-decoration:none}
+.ltbl tr.tot td{font-weight:800;border-top:2px solid var(--line);background:var(--surface-2)}
+.ltbl .bal{font-weight:700}
+.ledgerwrap>small{padding:0 10px}
+.ltbl .neg,.ltbl .pos,.ltbl .bal{font-size:13.5px;font-weight:700}
+.ltbl td.r.neg,.ltbl td.r.pos{font-weight:600}

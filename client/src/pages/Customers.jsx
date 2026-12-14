@@ -76,14 +76,39 @@ function Detail({ c, role, onBack }) {
           <button className="primary big" disabled={!(+amt > 0)}>Save payment</button>
         </form>)}
       {msg && <p className="err">{msg}</p>}
-      {data?.entries.map((en) => (
-        <div key={en.id} className={'entry' + (en.voided ? ' void' : '')}>
-          <div><b className={en.kind === 'debt' ? 'neg' : 'pos'}>{en.kind === 'debt' ? '+' : '−'}{inr(en.amount)}</b>
-            <small> {en.kind === 'debt' ? <>{en.fuel && <span className={'fuel ' + en.fuel}>{en.fuel}</span>} {en.litres ? en.litres + ' L' : ''} {en.vehicle || ''}</> : `paid ${en.method}`}</small>
-            {en.note && <small>“{en.note}”</small>}
-            <small className="muted">{when(en.created_at)} · {en.by_name || ROLE_LABEL[en.by_role] || en.by_role}{en.voided ? ` · VOID: ${en.void_reason}` : ''}</small></div>
-          {(role === 'owner' || (role === 'ledger' && en.kind === 'debt')) && !en.voided && <button onClick={() => voidIt(en)}>Void</button>}
-        </div>))}
+      {data && (() => {
+        // newest first; the running balance after each entry is worked back from the customer's current balance
+        let run = data.balance; const rows = [];
+        for (const en of data.entries) { rows.push({ en, bal: run }); run -= en.voided ? 0 : en.kind === 'debt' ? en.amount : -en.amount; }
+        const live = data.entries.filter((e) => !e.voided);
+        const totDebt = live.filter((e) => e.kind === 'debt').reduce((x, e) => x + e.amount, 0), totCredit = live.filter((e) => e.kind !== 'debt').reduce((x, e) => x + e.amount, 0);
+        const d8 = (t) => new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: '2-digit' }), t8 = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        if (!rows.length) return <p className="muted">No entries yet.</p>;
+        return (
+          <div className="ledgerwrap scrollx">
+            <table className="ltbl">
+              <thead><tr><th>Date</th><th>Description</th><th>Fuel</th><th>Salesman</th><th className="r">Qty (L)</th><th className="r">Amount</th><th className="r">Debt</th><th className="r">Credit</th><th className="r">Balance</th><th /></tr></thead>
+              <tbody>
+                {rows.map(({ en, bal }) => (
+                  <tr key={en.id} className={en.voided ? 'void' : ''}>
+                    <td className="nw"><b>{d8(en.created_at)}</b><small>{t8(en.created_at)}</small></td>
+                    <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">VOID: {en.void_reason}</small>}</td>
+                    <td>{en.fuel ? <span className={'fuel ' + en.fuel}>{en.fuel}</span> : <span className="muted">—</span>}</td>
+                    <td>{en.by_name || ROLE_LABEL[en.by_role] || en.by_role}</td>
+                    <td className="r">{en.litres ? en.litres : '—'}</td>
+                    <td className="r">{inr(en.amount)}</td>
+                    <td className="r neg">{en.kind === 'debt' ? inr(en.amount) : ''}</td>
+                    <td className="r pos">{en.kind !== 'debt' ? inr(en.amount) : ''}</td>
+                    <td className={'r bal ' + (bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : '')}>{inr(Math.abs(bal))}{bal > 0.005 ? ' Dr' : bal < -0.005 ? ' Cr' : ''}</td>
+                    <td className="r">{(role === 'owner' || (role === 'ledger' && en.kind === 'debt')) && !en.voided && <button className="mini" onClick={() => voidIt(en)}>Void</button>}</td>
+                  </tr>))}
+                <tr className="tot"><td colSpan={6}>Total{data.entries.length >= 200 ? ' (latest 200 entries)' : ''}</td><td className="r neg">{inr(totDebt)}</td><td className="r pos">{inr(totCredit)}</td><td className={'r ' + (data.balance > 0.005 ? 'neg' : 'pos')}>{inr(Math.abs(data.balance))}{data.balance > 0.005 ? ' Dr' : data.balance < -0.005 ? ' Cr' : ''}</td><td /></tr>
+              </tbody>
+            </table>
+            <small className="muted">Debt = credit sale (customer owes) · Credit = payment received · Dr = customer owes, Cr = advance</small>
+          </div>
+        );
+      })()}
     </div>
   );
 }
