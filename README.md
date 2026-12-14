@@ -36,7 +36,7 @@ Entries made with no signal are kept on the phone and sent later (safe to resend
 Optional `GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
 
 ## Admin portal (`/admin`)
-Set `ADMIN_PASSWORD` in Vercel, then open `https://<your-app>/admin`. From there you can:
+Open `https://<your-app>/admin`. For now it needs **no password**; to lock it later, set `ADMIN_PASSWORD` in Vercel. From there you can:
 - add a petrol pump (name, city, phone), choose the **total machines**, and name every machine and meter (e.g. "M1 Petrol");
 - create the **owner** login, and later add **managers** and **workers** (username + password shown once; copy or send on WhatsApp);
 - edit machines, meters, tanks; reset passwords; disable a person or a whole pump.

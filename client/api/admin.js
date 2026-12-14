@@ -46,7 +46,8 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST' && b.action === 'login') {                 // sign in with the admin password
       const want = process.env.ADMIN_PASSWORD;
-      if (!want) return fail(res, 'ADMIN_PASSWORD is not set. Add it in Vercel > Settings > Environment Variables, then redeploy.', 500);
+      if (!want) return res.json({ token: sign('admin', {}, 12 * 3600 * 1000), open: true });   // no password set: portal is open
+      if (!b.password) return fail(res, 'Enter the admin password', 401);   // not counted as a wrong guess
       const ip = String(req.headers['x-forwarded-for'] || 'x').split(',')[0].trim(), f = fails.get(ip);
       if (f && f.n >= 5 && Date.now() - f.t < 60_000) return fail(res, 'Too many wrong attempts. Wait a minute.', 429);
       if (!b.password || !crypto.timingSafeEqual(sha(b.password), sha(want))) {

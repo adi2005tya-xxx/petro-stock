@@ -8,6 +8,10 @@ import { CredentialSheet } from './Parts.jsx';
 
 function AdminLogin({ onDone }) {
   const [pw, setPw] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(true);
+  // when the server has no ADMIN_PASSWORD, signing in with nothing works: go straight in
+  useEffect(() => { adminPost({ action: 'login', password: '' }).then((d) => { if (d.open) { setAdmin(d); onDone(d); } else setChecking(false); }).catch(() => setChecking(false)); }, []);
+  if (checking) return <main><div className="card login"><p className="muted center">Loading…</p></div></main>;
   async function submit(e) { e.preventDefault(); setErr(''); setBusy(true); try { const d = await adminPost({ action: 'login', password: pw }); setAdmin(d); onDone(d); } catch (x) { setErr(x.message); setPw(''); } setBusy(false); }
   return (
     <main><form className="card login" onSubmit={submit}>
