@@ -1,0 +1,52 @@
+// The PDF shift report as a layout the admin can change: which sections, in what order, with which columns and labels.
+export const SECTION_DEFS = {
+  stock:      { title: 'Dip & stock',      cols: [['fuel', 'Fuel'], ['dip', 'Dip'], ['litres', 'Stock (L)']] },
+  machines:   { title: 'Machines',         cols: [['name', 'Name'], ['open', 'Open'], ['close', 'Close'], ['diff', 'Diff (L)'], ['rate', 'Rate'], ['total', 'Total']] },
+  extras:     { title: 'Additional sales', cols: [['item', 'Item'], ['by', 'Sold by'], ['amount', 'Amount']] },
+  credit:     { title: 'Credit',           cols: [['name', 'Name'], ['petrol', 'Petrol'], ['diesel', 'Diesel']] },
+  collection: { title: 'Collection',       cols: [['worker', 'Worker'], ['sales', 'Sales'], ['credit', 'Credit'], ['needed', 'Needed']] },
+};
+export const SECTION_ORDER = Object.keys(SECTION_DEFS);
+export const TEXT_SIZES = { small: 'Small', normal: 'Normal', large: 'Large' };
+
+const section = (id) => ({ id, show: true, title: SECTION_DEFS[id].title, cols: SECTION_DEFS[id].cols.map(([c, label]) => ({ id: c, show: true, label })) });
+export const DEFAULT_REPORT = { title: '{pump} - Shift Report', date_line: true, closed_by: true, page_numbers: true, head_color: '#0f7a3d', text_size: 'normal', sections: SECTION_ORDER.map(section) };
+
+const str = (v, n, d) => { const s = String(v ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, n); return s || d; };
+// A complete, safe layout (anything missing or invalid falls back to the standard report)
+export function mergeReport(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const seen = new Set(), sections = [];
+  for (const x of Array.isArray(r.sections) ? r.sections : []) {
+    if (!x || !SECTION_DEFS[x.id] || seen.has(x.id)) continue;
+    seen.add(x.id);
+    const def = SECTION_DEFS[x.id], have = new Set(), cols = [];
+    for (const c of Array.isArray(x.cols) ? x.cols : []) {
+      const d = def.cols.find((k) => k[0] === c?.id); if (!d || have.has(d[0])) continue;
+      have.add(d[0]); cols.push({ id: d[0], show: c.show !== false, label: str(c.label, 24, d[1]) });
+    }
+    for (const [cid, label] of def.cols) if (!have.has(cid)) cols.push({ id: cid, show: true, label });
+    if (!cols.some((c) => c.show)) cols.forEach((c) => { c.show = true; });
+    sections.push({ id: x.id, show: x.show !== false, title: str(x.title, 40, def.title), cols });
+  }
+  for (const id of SECTION_ORDER) if (!seen.has(id)) sections.push(section(id));
+  return {
+    title: str(r.title, 80, DEFAULT_REPORT.title), date_line: r.date_line !== false, closed_by: r.closed_by !== false, page_numbers: r.page_numbers !== false,
+    head_color: /^#[0-9a-f]{6}$/i.test(String(r.head_color || '')) ? r.head_color : DEFAULT_REPORT.head_color,
+    text_size: TEXT_SIZES[r.text_size] ? r.text_size : 'normal', sections,
+  };
+}
+
+// Example numbers for the preview in the admin
+export const SAMPLE_SUMMARY = {
+  shift: { date: '2026-12-14', no: 1 },
+  stock: [{ tank: 'T1', fuel: 'Petrol', dip: 155.3, litres: 17163.4 }, { tank: 'T2', fuel: 'Diesel', dip: 78.3, litres: 7357.4 }],
+  meters: [
+    { nozzle_id: 1, label: 'M1 Petrol', fuel: 'Petrol', opening: 12345.678, closing: 12445.678, litres: 100, rate: 101.05, amount: 10105 },
+    { nozzle_id: 2, label: 'M1 Diesel', fuel: 'Diesel', opening: 1234567.89, closing: 1234767.89, litres: 200, rate: 95.67, amount: 19134 },
+  ],
+  fuelTotals: { Petrol: { litres: 100, amount: 10105 }, Diesel: { litres: 200, amount: 19134 } },
+  extras: { items: [{ item: 'Engine oil', worker: 'Raju Patil', amount: 1200 }], total: 1200 },
+  debt: { customers: [{ name: 'Ramesh Kumar', Petrol: { amount: 2500 }, Diesel: { amount: 956.7 } }, { name: 'Sharma Transport', Petrol: { amount: 0 }, Diesel: { amount: 5003.84 } }], Petrol: { amount: 2500 }, Diesel: { amount: 5960.54 }, total: 8460.54 },
+  workers: [{ name: 'Raju Patil', sales: 11305, credit: 2500, collection: 8805 }, { name: 'Sunil More', sales: 19134, credit: 5960.54, collection: 13173.46 }],
+};

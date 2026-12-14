@@ -3,6 +3,7 @@ import { adminGet, adminAct, slugOf, FUELS } from './adminApi.js';
 import { Editable } from './Parts.jsx';
 import { Grid, Row } from './xl.jsx';
 import SettingsSheet from './SettingsSheet.jsx';
+import ReportSheet from './ReportSheet.jsx';
 
 // One pump = one workbook. `sheet` picks the tab: machines | people | settings | details.
 export default function PumpSheets({ id, sheet, onCred, onChanged }) {
@@ -17,6 +18,7 @@ export default function PumpSheets({ id, sheet, onCred, onChanged }) {
   if (!d) return <p className="muted">Loading…</p>;
   if (sheet === 'machines') return <Machines d={d} act={act} />;
   if (sheet === 'people') return <People d={d} act={act} />;
+  if (sheet === 'report') return <ReportSheet d={d} act={act} />;
   if (sheet === 'settings') return <SettingsSheet d={d} act={act} />;
   return <Details d={d} act={act} />;
 }

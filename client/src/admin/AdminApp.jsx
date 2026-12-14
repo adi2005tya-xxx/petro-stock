@@ -24,7 +24,7 @@ function AdminLogin({ onDone }) {
   );
 }
 
-const TABS = [['machines', 'Machines'], ['people', 'People'], ['settings', 'Settings'], ['details', 'Details']];
+const TABS = [['machines', 'Machines'], ['people', 'People'], ['settings', 'Settings'], ['report', 'PDF report'], ['details', 'Details']];
 
 // The admin portal is a workbook: sheet tabs along the bottom, one grid per sheet, a status bar under it.
 export default function AdminApp() {

@@ -1,3 +1,4 @@
+import { mergeReport, DEFAULT_REPORT } from './report.js';
 // Pump types, their colour themes, and the per-pump settings the admin can change.
 export const PUMP_TYPES = {
   IOCL:   { label: 'Indian Oil (IOCL)',        short: 'IndianOil', brand: '#e8590c', bar: ['#b4410a', '#f26f21'], accent: '#1b3f94' },
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   footer_color: '#64748b',
   features: { extras: true, whatsapp: true, pdf: true },
   calc: { big_jump: 3000 },
+  report: DEFAULT_REPORT,     // layout of the PDF shift report
 };
 const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? v : d);
 const str = (v, n) => String(v ?? '').slice(0, n);
@@ -42,6 +44,7 @@ export function mergeSettings(raw) {
     logo_left: img(r.logo_left), logo_right: img(r.logo_right),
     footer_text: str(r.footer_text, 140), footer_color: hex(r.footer_color, D.footer_color),
     features: { extras: f.extras !== false, whatsapp: f.whatsapp !== false, pdf: f.pdf !== false },
+    report: mergeReport(r.report),
     calc: { big_jump: Number.isFinite(bj) && bj >= 100 && bj <= 100000 ? Math.round(bj) : D.calc.big_jump },
   };
 }
