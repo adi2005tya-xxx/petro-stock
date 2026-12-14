@@ -5,8 +5,8 @@ export const NOZZLES = [
   { id: 2, label: 'Diesel meter', fuel: 'Diesel', tank: 'T2', machine: 1 },
 ];
 export const TANKS = [
-  { id: 'T1', label: 'Petrol tank', fuel: 'Petrol' },
-  { id: 'T2', label: 'Diesel tank', fuel: 'Diesel' },
+  { id: 'T1', label: 'Petrol tank', fuel: 'Petrol', capacity: 20000 },     // 20 KL, the size of the dip chart
+  { id: 'T2', label: 'Diesel tank', fuel: 'Diesel', capacity: 20000 },
 ];
 // Used only for the very first shift, when there is no earlier closing reading yet. Replace them by scanning the real opening readings.
 export const ASSUMED_OPENINGS = { 1: 12345.678, 2: 1234567.89 };

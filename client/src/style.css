@@ -754,3 +754,23 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .colchips{display:flex;flex-wrap:wrap;gap:6px}
 .colchips .chip{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:13px;font-weight:600;background:var(--surface);color:var(--muted)}
 .colchips .chip.on{background:var(--brand-50);border-color:var(--brand);color:var(--brand-700)}
+
+/* fuel tanks on the owner's home */
+.tanks{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.tank{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 8px;border-radius:14px;background:var(--surface-2);border:1px solid var(--line);--tk:var(--petrol)}
+.tank.Diesel{--tk:var(--diesel)}
+.tank svg{width:100%;max-width:130px;height:auto}
+.tkbody{fill:var(--surface);stroke:none}
+.tkline{fill:none;stroke:var(--tk);stroke-width:3}
+.tkcap{fill:var(--tk)}
+.tkmark{stroke:rgba(0,0,0,.18);stroke-width:1.5}
+.tkmt{font-size:9px;fill:rgba(0,0,0,.4)}
+.tkbadge{fill:#fff;opacity:.95;stroke:var(--tk);stroke-width:1.5}
+.tkpct{font-size:20px;font-weight:800;fill:#14231b}
+.tkinfo{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px}
+.tkl{font-size:20px;font-weight:800}
+.tklow{margin-top:4px;padding:2px 10px;border-radius:999px;background:var(--danger-50);color:var(--danger);font-weight:700;font-size:12px}
+@media (min-width:960px){
+  .dash .dstock{grid-column:span 3}.dash .ddebt{grid-column:span 3}.dash .dshort{grid-column:span 6}
+  .tank svg{max-width:150px}
+}
