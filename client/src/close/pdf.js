@@ -143,7 +143,7 @@ export async function makeShiftPdf(s, meta = {}) {
       return rowOf(sec, { worker: w.name, needed: rs(w.needed), counted: rs(w.handed), diff: { content: Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? 'Short ' + rs(-d) : 'Excess ' + rs(d), styles: { ...B, textColor: Math.abs(d) < 0.005 ? GRN : d < 0 ? RED : [180, 83, 9] } } }); });
     const tn = T.rows.reduce((a, w) => a + w.needed, 0), th = T.rows.reduce((a, w) => a + w.handed, 0), td = Math.round((th - tn) * 100) / 100;
     body.push(rowOf(sec, { worker: { content: 'Total', styles: B }, needed: { content: rs(tn), styles: B }, counted: { content: rs(th), styles: B }, diff: { content: Math.abs(td) < 0.005 ? 'Matches' : td < 0 ? 'Short ' + rs(-td) : 'Excess ' + rs(td), styles: { ...B, textColor: Math.abs(td) < 0.005 ? GRN : td < 0 ? RED : [180, 83, 9] } } }));
-    body.push([{ content: `Cash counted by ${T.tallied_by || 'owner'}${T.tallied_at ? ' on ' + new Date(T.tallied_at).toLocaleString('en-IN') : ''}`, colSpan: cols.length, styles: { fontStyle: 'italic', textColor: [110, 110, 110] } }]);
+    if (T.tallied_at) body.push([{ content: `Cash counted by ${T.tallied_by || 'owner'} on ${new Date(T.tallied_at).toLocaleString('en-IN')}`, colSpan: cols.length, styles: { fontStyle: 'italic', textColor: [110, 110, 110] } }]);
     return { head: headOf(sec), body };
   };
 

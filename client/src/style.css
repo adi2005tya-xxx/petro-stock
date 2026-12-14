@@ -461,11 +461,6 @@ table.sheet td input[type=color]{width:56px;height:36px;padding:2px}
   .tiles{grid-template-columns:repeat(3,1fr)}
   .tile b{font-size:26px}
   .bars{height:180px}
-  .trow{grid-template-columns:1.4fr 1fr 1.6fr 1.2fr;padding:10px 4px}
-  .trow.thead{display:grid;font-size:12px;color:var(--muted);border-top:0;padding-bottom:0}
-  .trow .tname{grid-column:auto}
-  .trow [data-l]::before{display:none}
-  .trow .tnote{grid-column:2/-1}
   .tallyhead,.tallytable{max-width:none}
 }
 .bars{justify-content:flex-start;gap:6px}
@@ -695,7 +690,7 @@ table.xl .xb{white-space:nowrap}
 .tallyreport{display:flex;flex-direction:column;gap:12px;min-width:0}
 .tallyh{margin:6px 2px 0}
 @media (min-width:960px){
-  .tallysplit{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
+  .tallysplit{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:20px;align-items:start}
   .tallymain{position:sticky;top:76px}
 }
 .brandlogo{height:40px;max-width:96px}
@@ -704,3 +699,22 @@ table.xl .xb{white-space:nowrap}
 .loginlogos img{height:72px;max-width:120px;object-fit:contain}
 .a4prev{position:relative;width:150px;aspect-ratio:210/297;border:1px solid #aebbb4;background:#fff center/cover no-repeat;display:inline-block;vertical-align:middle;margin-right:10px}
 .a4prev i{position:absolute;border:1.5px dashed #0f7a3d;background:rgba(15,122,61,.06)}
+
+/* tally rows: compact, so the paper on the right stays big */
+.trow{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:8px 0}
+.trow .tname{grid-column:1;font-size:15px}
+.trow .tneed{grid-column:2;text-align:right;font-size:14px}
+.trow .tneed[data-l]::before{display:inline;margin-right:6px}
+.trow .tin{grid-column:1}
+.trow .tdiff{grid-column:2;text-align:right;font-size:13px}
+.trow .tdiff[data-l]::before{display:none}
+.trow .tin input{height:38px;padding:0 10px;min-width:90px}
+.trow .tin .mini{padding:6px 9px}
+.trow .tnote{grid-column:1/-1;height:34px;font-size:13px;padding:0 10px}
+.trow.ttotal [data-l]::before{display:inline;margin-right:6px}
+.trow.thead{display:none}
+.pdfpane{display:flex;flex-direction:column;gap:6px;position:sticky;top:76px;min-width:0}
+.pdfbar{display:flex;align-items:center;gap:10px;font-size:13px}.pdfbar .mini{margin-left:auto}
+.pdfpane iframe{width:100%;height:calc(100vh - 150px);min-height:520px;border:1px solid var(--line);border-radius:10px;background:#525659}
+.pdfblank{display:grid;place-items:center;height:520px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);background:var(--surface)}
+.pdfbar a.mini{padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);text-decoration:none;font-weight:600;font-size:13px}

@@ -38,11 +38,42 @@ export default function Tally({ initialId, onChanged }) {
   );
 }
 
+// The report as the real PDF, so the owner sees exactly the paper that will be kept (laptop). It follows the cash as it is typed.
+function PdfPane({ d, tally }) {
+  const cfg = useSettings();
+  const [url, setUrl] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const last = useRef('');
+  const key = JSON.stringify(tally.rows) + tally.tallied_at;
+  useEffect(() => {
+    let dead = false;
+    const t = setTimeout(async () => {
+      setBusy(true); setErr('');
+      try {
+        const { makeShiftPdf } = await import('../close/pdf.js');
+        const doc = await makeShiftPdf(d.summary, { lockedBy: d.shift.locked_by, lockedAt: d.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally });
+        if (dead) return;
+        const u = doc.output('bloburl'); if (last.current) URL.revokeObjectURL(last.current); last.current = u; setUrl(u);
+      } catch (e) { if (!dead) setErr(e.message); }
+      if (!dead) setBusy(false);
+    }, 450);
+    return () => { dead = true; clearTimeout(t); };
+  }, [key]);                                                    // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="pdfpane">
+      <div className="pdfbar"><b>Shift report (PDF)</b><span className="muted">{busy ? 'updating…' : tally.tallied_at ? 'final' : 'draft — follows the cash you enter'}</span>{url && <a className="mini" href={url} target="_blank" rel="noreferrer">Open ↗</a>}</div>
+      {err && <p className="err">{err}</p>}
+      {url ? <iframe title="Shift report PDF" src={url + '#toolbar=0&navpanes=0&view=FitH'} /> : <div className="pdfblank">Making the report…</div>}
+    </div>
+  );
+}
+
 function TallyShift({ id, onDone }) {
   const [d, setD] = useState(null);
   const [vals, setVals] = useState({});          // name -> {handed, note} (text being typed)
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pdfBusy, setPdfBusy] = useState(false);
   const cfg = useSettings();
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 960px)').matches);
+  useEffect(() => { const m = window.matchMedia('(min-width: 960px)'), f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   const rowsRef = useRef({});
   useEffect(() => { api('shifts?id=' + id).then((x) => { setD(x); setVals(Object.fromEntries(x.tally.rows.map((r) => [r.name, { handed: r.handed ?? '', note: r.note || '' }]))); }).catch((e) => setErr(e.message)); }, [id]);
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
@@ -104,10 +135,12 @@ function TallyShift({ id, onDone }) {
           <button className="primary big" disabled={busy || !allIn} onClick={async () => { if (await call('tally_confirm', { rows: body() })) window.scrollTo({ top: 0 }); }}>{busy ? 'Saving…' : allIn ? 'Confirm tally ✓' : 'Enter all the cash first'}</button>)}
       </div>
       </div>
-      <div className="tallyreport">
-        <h3 className="tallyh">All accounts of this shift</h3>
-        <ShiftReport s={d.summary} />
-      </div>
+      {wide
+        ? <PdfPane d={d} tally={{ tallied_by: t.tallied_by, tallied_at: t.tallied_at, rows: t.rows.map((r) => ({ name: r.name, needed: r.needed, handed: handedOf(r) })).filter((r) => r.handed != null) }} />
+        : <div className="tallyreport">
+            <h3 className="tallyh">All accounts of this shift</h3>
+            <ShiftReport s={d.summary} />
+          </div>}
     </div>
   );
 }
