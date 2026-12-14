@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
@@ -98,6 +98,8 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const reload = async () => { try { setData(await api('shifts?id=' + id)); } catch (e) { setErr(e.message); } };
   async function addWorker(name) { try { const { worker } = await api('workers', { method: 'POST', body: { name } }); setWorkers((w) => [...w, worker]); return worker; } catch (e) { setErr(e.message); return null; } }
 
+  const stepRef = useRef(step); stepRef.current = step;
+  const okRef = useRef(false);
   const ok = [
     data.shift.prices_confirmed,
     data.dips.every((x) => x.litres != null && x.opening_litres != null),
@@ -107,6 +109,12 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     true, true][step];
   const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Choose salesperson', 'Confirm entries', '', ''][step];
 
+  okRef.current = ok;
+  // The keyboard's → / Enter key: go to the next step as soon as this step is complete (it waits a moment for the last value to be saved).
+  function advance() {
+    const from = stepRef.current; let n = 0;
+    const t = setInterval(() => { n++; if (stepRef.current !== from) return clearInterval(t); if (okRef.current) { clearInterval(t); setStep(from + 1); } else if (n > 15) clearInterval(t); }, 200);
+  }
   async function lock() {
     setLocking(true); setErr(''); setProblems([]);
     try { setData(await api('shifts', { method: 'POST', body: { action: 'lock', id } })); }
@@ -121,22 +129,21 @@ function Wizard({ data, setData, role, onExit, goTab }) {
           <div className="stepper">{STEPS.map((t, i) => <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span></button>)}</div></div>, barSlot)}
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
-      {step === 1 && <DipStep data={data} act={act} />}
-      {step === 2 && <MeterStep data={data} act={act} onReady={setMeterReady} />}
+      {step === 1 && <DipStep data={data} act={act} onAdvance={advance} />}
+      {step === 2 && <MeterStep data={data} act={act} onReady={setMeterReady} onAdvance={advance} />}
       {step === 3 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
       {step === 4 && <DebtStep data={data} act={act} role={role} reload={reload} />}
       {step === 5 && <ExtrasStep data={data} act={act} workers={workers} />}
       {step === 6 && (<>
         <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-        <div className="card"><button className="primary big" disabled={locking} onClick={lock}>{locking ? 'Locking…' : '🔒 Confirm & lock this shift'}</button></div>
       </>)}
       {step < 6 && (
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(step - 1)}>← Back</button>
           <button className="primary" disabled={!ok} onClick={() => setStep(step + 1)}>{ok ? 'Next →' : hint}</button>
         </div>)}
-      {step === 6 && <div className="wizbar"><button onClick={() => setStep(5)}>← Back</button></div>}
+      {step === 6 && <div className="wizbar"><button onClick={() => setStep(5)}>← Back</button><button className="primary" disabled={locking} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
     </>
   );
 }

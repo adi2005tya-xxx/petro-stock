@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { NOZZLES, TANKS, FUELS, BIG_JUMP_LITRES } from '../config.js';
 import { Icon } from '../components.jsx';
@@ -34,7 +34,7 @@ export function PriceStep({ data, act, onDone }) {
 }
 
 /* ---------- 2. Dip: just the dip, and the stock it means ---------- */
-function DipCard({ tank, data, act, chart }) {
+function DipCard({ tank, data, act, chart, index, total, inputRef, onAdvance }) {
   const d = data.dips.find((x) => x.tank === tank.id) || {};
   const [dip, setDip] = useState(d.dip != null ? String(d.dip) : '');
   useEffect(() => { if (Number(dip) !== d.dip) setDip(d.dip != null ? String(d.dip) : ''); }, [d.dip]);
@@ -48,16 +48,20 @@ function DipCard({ tank, data, act, chart }) {
   return (
     <div className={'card tankcard ' + tank.fuel}>
       <div className="step"><h3>{tank.label}</h3><Fuel f={tank.fuel} /></div>
-      <input className={'bigin' + (info && info.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder="Dip" value={dip} onChange={(e) => setDip(e.target.value)} />
+      <input ref={inputRef} className={'bigin' + (info && info.error ? ' invalid' : '')} type="text" inputMode="decimal" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Dip" value={dip} onChange={(e) => setDip(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onAdvance(index); } }} />
       <div className="stockbox"><small>Stock</small><b>{stock != null ? fmtL(stock) : '—'}<span> litres</span></b></div>
     </div>
   );
 }
 
-export function DipStep({ data, act }) {
+export function DipStep({ data, act, onAdvance }) {
   const [charts, setCharts] = useState({});
+  const refs = useRef([]);
   useEffect(() => { api('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
-  return <>{TANKS.map((t) => <DipCard key={t.id} tank={t} data={data} act={act} chart={(charts[t.id] || []).length >= 2 ? charts[t.id] : DEFAULT_DIP_CHART} />)}</>;
+  const next = (i) => { if (i < TANKS.length - 1) refs.current[i + 1]?.focus(); else { refs.current[i]?.blur(); onAdvance?.(); } };     // → on the keyboard: next dip, then next step
+  return <>{TANKS.map((t, i) => <DipCard key={t.id} tank={t} data={data} act={act} index={i} total={TANKS.length} inputRef={(el) => (refs.current[i] = el)} onAdvance={next}
+    chart={(charts[t.id] || []).length >= 2 ? charts[t.id] : DEFAULT_DIP_CHART} />)}</>;
 }
 
 /* ---------- 3. Meter readings ---------- */
@@ -65,7 +69,7 @@ const LABELS = 'nozzle-labels-v1';
 const getLabels = () => { try { return JSON.parse(localStorage.getItem(LABELS)) || {}; } catch { return {}; } };
 const setLabel = (label, id) => { try { localStorage.setItem(LABELS, JSON.stringify({ ...getLabels(), [label]: id })); } catch { /* ignore */ } };
 
-function MeterRow({ n, m, rate, prevLitres, act, acked, setAck }) {
+function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, inputRef, onEnter }) {
   const [cl, setCl] = useState(m.closing ?? '');
   useEffect(() => { setCl(m.closing ?? ''); }, [m.closing]);
   const closing = num(cl), litres = closing != null && m.opening != null ? Math.round((closing - m.opening) * 1000) / 1000 : null;
@@ -75,16 +79,19 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck }) {
   return (
     <div className={'mrow ' + n.fuel}>
       <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.label}</b>
-        <input className="mval" type="number" inputMode="decimal" step="0.001" placeholder="—" value={cl} onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} /></div>
-      <div className="mrow-sub"><span>Previous {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}</span>
-        {litres !== null && (lower ? <span className="neg">lower than previous</span> : <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>)}</div>
+        <input ref={inputRef} className="mval" type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Opening" value={cl}
+          onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} /></div>
+      <div className="mrow-sub"><span>Closing {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}</span>
+        {litres !== null && (lower ? <span className="neg">lower than closing</span> : <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>)}</div>
       {unusual && !acked && <div className="warnbox">{fmtL(litres)} L is high{prevLitres ? ` (last shift ${fmtL(prevLitres)} L)` : ''}. <button onClick={() => setAck(true)}>It is correct</button></div>}
     </div>
   );
 }
 
-export function MeterStep({ data, act, onReady }) {
+export function MeterStep({ data, act, onReady, onAdvance }) {
   const [scanning, setScanning] = useState(false);
+  const refs = useRef([]);
+  const nextRow = (i) => { if (i < NOZZLES.length - 1) refs.current[i + 1]?.focus(); else onAdvance?.(); };     // → on the keyboard: next meter, then next step
   const [pick, setPick] = useState(null);          // {reading, label}: scanned but the meter is unclear
   const [acks, setAcks] = useState({});
   const rates = data.shift.rates;
@@ -115,7 +122,7 @@ export function MeterStep({ data, act, onReady }) {
           : <button className="scanstart" onClick={() => setScanning(true)}><Icon name="camera" size={34} /><b>{doneCount === NOZZLES.length ? 'Scan again' : 'Scan meters'}</b></button>}
       </div>
       <div className="card readings">
-        {NOZZLES.map((n) => <MeterRow key={n.id} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
+        {NOZZLES.map((n, i) => <MeterRow key={n.id} index={i} total={NOZZLES.length} inputRef={(el) => (refs.current[i] = el)} onEnter={nextRow} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
       </div>
       {pick && (
         <div className="modal"><div className="modalcard"><h3>Which meter?</h3>
@@ -151,6 +158,8 @@ export function DebtStep({ data, act, role, reload }) {
   const [add, setAdd] = useState(false);
   const [edit, setEdit] = useState(null);                 // {id, amount, fuel, note, kind}
   const [msg, setMsg] = useState('');
+  const addRef = useRef();
+  useEffect(() => { if (add) setTimeout(() => addRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }, [add]);
   const entries = data.entries, open = entries.filter((e) => !e.confirmed);
   const conf = entries.filter((e) => e.confirmed && e.kind === 'debt');
   const tot = (f) => conf.filter((e) => e.fuel === f).reduce((s, e) => s + e.amount, 0);
@@ -190,7 +199,7 @@ export function DebtStep({ data, act, role, reload }) {
         {conf.length > 0 && <div className="kv"><span>Confirmed credit</span><b><span className="fuel Petrol">P</span> {fmtR(tot('Petrol'))} &nbsp; <span className="fuel Diesel">D</span> {fmtR(tot('Diesel'))}</b></div>}
       </div>
       <button className="big" onClick={() => setAdd(!add)}>{add ? 'Close' : '＋ Add entry'}</button>
-      {add && <AddDebt role={role} onSaved={() => { reload(); setAdd(false); }} />}
+      {add && <div ref={addRef} className="scrollhere"><AddDebt role={role} onSaved={() => { reload(); setAdd(false); }} /></div>}
     </>
   );
 }

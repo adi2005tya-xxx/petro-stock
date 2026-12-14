@@ -29,6 +29,7 @@ export default function AddDebt({ role, onSaved }) {
   const [msg, setMsg] = useState('');
   const [pend, setPend] = useState(pendingCount());
   const timer = useRef();
+  const top = useRef();                          // the card: brought into view after picking a customer, so you never scroll up
 
   const canPay = true;                                       // sales: online only, ledger: cash or online, stock: no payments
   const kinds = role === 'stock' ? ['debt'] : ['debt', 'payment'];
@@ -63,6 +64,7 @@ export default function AddDebt({ role, onSaved }) {
   }
   function pick(c) {
     setCust(c); setQ(''); setVal(''); setMsg('');
+    setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   }
   async function addCustomer(e) {
     e.preventDefault(); setMsg('');
@@ -116,7 +118,7 @@ export default function AddDebt({ role, onSaved }) {
   );
 
   return (
-    <div className="card compact">
+    <div className="card compact" ref={top}>
       {kinds.length > 1 && (
         <div className="seg">{kinds.map((k) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setVal(''); }}>{k === 'debt' ? 'Credit sale' : 'Payment received'}</button>)}</div>)}
       {pend > 0 && <p className="warn-s">📴 {pend} entr{pend === 1 ? 'y' : 'ies'} waiting for internet <button onClick={sync}>Send now</button></p>}

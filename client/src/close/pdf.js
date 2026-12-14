@@ -21,13 +21,19 @@ export async function makeShiftPdf(s, meta = {}) {
   const table = (o) => { autoTable(doc, { startY: y, margin: { left: M, right: M }, styles: { fontSize: 8.5, cellPadding: 3 }, headStyles: head, ...o }); y = doc.lastAutoTable.finalY; };
   const meters = [...s.meters].sort((a, b) => (a.fuel === b.fuel ? a.nozzle_id - b.nozzle_id : a.fuel === 'Petrol' ? -1 : 1));
 
+  const TINT = { Petrol: [255, 241, 230], Diesel: [232, 238, 252] };
+  const cell = (content, fuel, extra = {}) => ({ content, styles: { fillColor: TINT[fuel], ...extra } });
   doc.lastAutoTable = null;
   section('Dip & stock');
-  table({ head: [['Fuel', 'Dip', 'Stock (L)']], body: s.stock.map((t) => [t.fuel, t.dip != null ? lt(t.dip) : '-', lt(t.litres)]) });
+  table({ head: [['Fuel', 'Dip', 'Stock (L)']], body: s.stock.map((t) => [cell(t.fuel, t.fuel), cell(t.dip != null ? lt(t.dip) : '-', t.fuel), cell(lt(t.litres), t.fuel, { fontStyle: 'bold' })]) });
   section('Machines');
-  table({ head: [['Name', 'Open', 'Close', 'Rate', 'Total']], body: meters.map((m) => [m.label, lt(m.opening), lt(m.closing), lt(m.rate), rs(m.amount)]) });
-  section('New sale');
-  table({ head: [['Fuel', 'Litres', 'Amount']], body: [['Petrol', lt(s.fuelTotals.Petrol.litres), rs(s.fuelTotals.Petrol.amount)], ['Diesel', lt(s.fuelTotals.Diesel.litres), rs(s.fuelTotals.Diesel.amount)], ['Total', '', rs(s.totals.fuel)]] });
+  const mbody = [];
+  for (const f of ['Petrol', 'Diesel']) {
+    mbody.push([{ content: f, colSpan: 5, styles: { fillColor: TINT[f], fontStyle: 'bold' } }]);
+    for (const m of meters.filter((x) => x.fuel === f)) mbody.push([cell(m.label, f), cell(lt(m.closing), f), cell(lt(m.opening), f), cell(lt(m.rate), f), cell(rs(m.amount), f)]);
+    mbody.push([{ content: `Net sale - ${lt(s.fuelTotals[f].litres)} L`, colSpan: 4, styles: { fillColor: TINT[f], fontStyle: 'bold' } }, { content: rs(s.fuelTotals[f].amount), styles: { fillColor: TINT[f], fontStyle: 'bold' } }]);
+  }
+  table({ head: [['Name', 'Open', 'Close', 'Rate', 'Total']], body: mbody });
   if (s.extras.items.length) { section('Additional sales'); table({ head: [['Item', 'Sold by', 'Amount']], body: [...s.extras.items.map((x) => [x.item, x.worker || '-', rs(x.amount)]), ['Total', '', rs(s.extras.total)]] }); }
 
   // credit on the left half, worker-wise collection on the right half
@@ -35,9 +41,11 @@ export async function makeShiftPdf(s, meta = {}) {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text('Credit', M, y); doc.text('Collection', HALF + 6, y); y += 5;
   const top = y;
   autoTable(doc, { startY: top, margin: { left: M, right: HALF + 6 }, styles: { fontSize: 8.5, cellPadding: 3 }, headStyles: head, head: [['Name', 'Petrol', 'Diesel']],
-    body: s.debt.customers.length ? [...s.debt.customers.map((c) => [c.name, c.Petrol.amount ? rs(c.Petrol.amount) : '-', c.Diesel.amount ? rs(c.Diesel.amount) : '-']), ['Total', rs(s.debt.Petrol.amount), rs(s.debt.Diesel.amount)]] : [['None', '', '']] });
+    body: s.debt.customers.length ? [...s.debt.customers.map((c) => [c.name, cell(c.Petrol.amount ? lt(c.Petrol.amount) : '-', 'Petrol'), cell(c.Diesel.amount ? lt(c.Diesel.amount) : '-', 'Diesel')]),
+      [{ content: 'Total', styles: { fontStyle: 'bold' } }, cell(lt(s.debt.Petrol.amount), 'Petrol', { fontStyle: 'bold' }), cell(lt(s.debt.Diesel.amount), 'Diesel', { fontStyle: 'bold' })],
+      [{ content: 'Net Total', styles: { fontStyle: 'bold' } }, { content: lt(s.debt.total), colSpan: 2, styles: { fontStyle: 'bold', halign: 'right' } }]] : [['None', '', '']] });
   const left = doc.lastAutoTable.finalY;
-  autoTable(doc, { startY: top, margin: { left: HALF + 6, right: M }, styles: { fontSize: 8.5, cellPadding: 3 }, headStyles: head, head: [['Worker', 'Sales', 'Credit', 'Collect']],
+  autoTable(doc, { startY: top, margin: { left: HALF + 6, right: M }, styles: { fontSize: 8.5, cellPadding: 3 }, headStyles: head, head: [['Worker', 'Sales', 'Credit', 'Needed']],
     body: (s.workers || []).map((w) => [w.name, rs(w.sales), rs(w.credit), rs(w.collection)]) });
   doc.lastAutoTable.finalY = Math.max(left, doc.lastAutoTable.finalY);
 

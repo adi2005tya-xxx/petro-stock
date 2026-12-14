@@ -319,3 +319,15 @@ button{padding:9px 13px;font-size:14px;border-radius:12px}
 .halves .tbl{font-size:10.5px;width:100%}
 .halves .tbl td,.halves .tbl th{white-space:normal;padding:5px 2px;word-break:break-word}
 .halves .tbl td:not(:first-child),.halves .tbl th:not(:first-child){white-space:nowrap}
+
+.scrollhere,.compact{scroll-margin-top:92px}
+
+/* ===== Slight orange / blue shades for petrol and diesel in the report ===== */
+:root{--petrol-50:#fff1e6;--diesel-50:#e8eefc}
+@media (prefers-color-scheme: dark){:root{--petrol-50:#2d1a0c;--diesel-50:#101a3a}}
+.tint{border-radius:10px;padding:6px 9px}.tint.Petrol{background:var(--petrol-50)}.tint.Diesel{background:var(--diesel-50)}
+.tbl tbody.grp.Petrol td{background:var(--petrol-50)}.tbl tbody.grp.Diesel td{background:var(--diesel-50)}
+.tbl .gh td{padding-bottom:2px;border-bottom:0}
+.tbl tr.net td{font-weight:800;border-top:1.5px solid var(--line)}
+th.cP,td.cP{background:var(--petrol-50)}th.cD,td.cD{background:var(--diesel-50)}
+.tbl tr.net td[colspan="2"]{text-align:right}
