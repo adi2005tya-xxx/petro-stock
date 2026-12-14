@@ -12,12 +12,14 @@ export default function Login({ onLogin }) {
   const [pinRequired, setPinRequired] = useState(null);      // null = still checking
   const [pin, setPin] = useState('');
   const [creds, setCreds] = useState(false);
+  const [pump, setPump] = useState(null);
+  const code = (() => { const s = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase(); if (s && s !== 'admin') return s; try { return localStorage.getItem('pump-code') || ''; } catch { return ''; } })();
   const [user, setUser] = useState('');
   const [pass, setPass] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { api('login').then((d) => { setCreds(!!d.credentials); setPinRequired(d.pinRequired); }).catch((e) => { setErr(e.message); setPinRequired(false); }); }, []);
+  useEffect(() => { api('login' + (code ? '?pump=' + encodeURIComponent(code) : '')).then((d) => { setPump(d.pump || null); setCreds(!!d.credentials); setPinRequired(d.pinRequired); }).catch((e) => { setErr(e.message); setPinRequired(false); }); }, []);
 
   async function go(body) {
     setErr(''); setBusy(true);
@@ -29,8 +31,8 @@ export default function Login({ onLogin }) {
 
   if (pinRequired === null) return <main><div className="card login">{brand}<p className="muted center">Loading…</p></div></main>;
   if (creds) return (
-    <main><form className="card login" onSubmit={(e) => { e.preventDefault(); go({ username: user.trim(), password: pass }); }}>
-      {brand}<p className="muted" style={{ textAlign: 'center', margin: 0 }}>Sign in</p>
+    <main><form className="card login" onSubmit={(e) => { e.preventDefault(); go({ username: user.trim(), password: pass, pump: code || undefined }); }}>
+      <div className="brand"><Icon name="pump" size={64} /><h2>{pump?.name || 'Petrol Pump'}</h2></div><p className="muted" style={{ textAlign: 'center', margin: 0 }}>{pump?.city ? pump.city + ' · ' : ''}Sign in</p>
       <input autoFocus autoCapitalize="none" autoComplete="username" placeholder="Username" value={user} onChange={(e) => setUser(e.target.value)} />
       <input type="password" autoComplete="current-password" placeholder="Password" value={pass} onChange={(e) => setPass(e.target.value)} />
       {err && <p className="err">{err}</p>}

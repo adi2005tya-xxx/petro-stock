@@ -12,7 +12,18 @@ const hasUsers = async () => { try { await init(); return (await query('SELECT 1
 // Sign-in modes, in order: (1) people created in the admin portal sign in with username + password;
 // (2) otherwise PINs from Vercel variables; (3) otherwise open mode (pick a role) while building.
 export default async function handler(req, res) {
-  if (req.method === 'GET') return res.json({ pinRequired: pinMode(), credentials: await hasUsers() });
+  if (req.method === 'GET') {
+    const base = { pinRequired: pinMode(), credentials: await hasUsers() };
+    const code = String(req.query?.pump || '').trim().toLowerCase();
+    if (!code) return res.json(base);
+    // the pump's own link (/<code>): show which pump this is and its machines
+    await init();
+    const p = (await query('SELECT id, code, name, city FROM pumps WHERE code=$1 AND active', [code])).rows[0];
+    if (!p) return res.status(404).json({ error: 'No petrol pump with this link' });
+    const ms = (await query('SELECT id, name FROM pump_machines WHERE pump_id=$1 ORDER BY position, id', [p.id])).rows;
+    const mt = (await query('SELECT machine_id, name, fuel FROM pump_meters WHERE pump_id=$1 ORDER BY position, id', [p.id])).rows;
+    return res.json({ ...base, credentials: true, pump: { code: p.code, name: p.name, city: p.city, machines: ms.map((m) => ({ name: m.name, meters: mt.filter((t) => t.machine_id === m.id).map((t) => ({ name: t.name, fuel: t.fuel })) })) } });
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST only' });
   const body = req.body || {};
 
@@ -21,9 +32,10 @@ export default async function handler(req, res) {
     const f = fails.get(ip);
     if (f && f.n >= 5 && Date.now() - f.t < 60_000) return res.status(429).json({ error: 'Too many wrong attempts. Wait a minute.' });
     await init();
-    const u = (await query(`SELECT u.id, u.role, u.name, u.username, u.pass_hash, u.pump_id, p.name AS pump_name, p.active AS pump_active
+    const u = (await query(`SELECT u.id, u.role, u.name, u.username, u.pass_hash, u.pump_id, p.code AS pump_code, p.name AS pump_name, p.active AS pump_active
       FROM pump_users u JOIN pumps p ON p.id = u.pump_id WHERE u.username = $1 AND u.active`, [String(body.username).trim().toLowerCase()])).rows[0];
-    if (!u || !u.pump_active || !checkPw(body.password || '', u.pass_hash)) {
+    const wrongPump = u && body.pump && String(body.pump).toLowerCase() !== u.pump_code;   // signing in on another pump's link
+    if (!u || wrongPump || !u.pump_active || !checkPw(body.password || '', u.pass_hash)) {
       fails.set(ip, { n: (f && Date.now() - f.t < 60_000 ? f.n : 0) + 1, t: Date.now() });
       await new Promise((r) => setTimeout(r, 500));
       return res.status(401).json({ error: 'Wrong username or password' });
@@ -31,7 +43,7 @@ export default async function handler(req, res) {
     fails.delete(ip);
     await query('UPDATE pump_users SET last_login=now() WHERE id=$1', [u.id]);
     const role = APP_ROLE[u.role];
-    return res.json({ token: sign(role, { uid: u.id, pump: u.pump_id, kind: u.role, name: u.name }), role, kind: u.role, name: u.name, pump: { id: u.pump_id, name: u.pump_name } });
+    return res.json({ token: sign(role, { uid: u.id, pump: u.pump_id, kind: u.role, name: u.name }), role, kind: u.role, name: u.name, pump: { id: u.pump_id, code: u.pump_code, name: u.pump_name } });
   }
 
   if (await hasUsers()) return res.status(401).json({ error: 'Sign in with your username and password' });
