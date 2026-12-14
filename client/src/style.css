@@ -146,3 +146,7 @@ th,td{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line)}tr:las
 .cropmask{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.55);border:2px solid #fff;pointer-events:none}
 input[type=range]{accent-color:var(--brand);width:100%}
 .modalcard .row{width:100%}.modalcard .row button{white-space:nowrap}.modalcard .row button:first-child{flex:.6}
+
+.photobtn.avatarbtn{padding:0;border:0;background:none;border-radius:50%;flex:none}
+.avwrap{position:relative;display:inline-block;line-height:0}
+.camdot{position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;border:2px solid var(--surface);line-height:0}

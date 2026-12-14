@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, inr } from '../api.js';
-import { Avatar, PhotoButton } from '../components.jsx';
+import { Avatar, PhotoAvatar } from '../components.jsx';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -62,8 +62,7 @@ function Detail({ c, role, onBack }) {
   return (
     <div className="card">
       <button className="ghost" onClick={onBack}>← Back</button>
-      <div className="picked"><Avatar c={photo ? { ...c, photo } : c} size={72} /><div style={{ flex: 1, minWidth: 0 }}><h3>{c.name}</h3><small className="muted">{c.phone}</small></div>
-        <PhotoButton onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }}>📷 Photo</PhotoButton></div>
+      <div className="picked"><PhotoAvatar c={photo ? { ...c, photo } : c} size={76} onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }} /><div style={{ flex: 1, minWidth: 0 }}><h3>{c.name}</h3><small className="muted">{c.phone}</small></div></div>
       {data && <h2 className={data.balance > 0 ? 'neg' : ''}>{data.balance > 0 ? 'Owes ' : data.balance < 0 ? 'Advance ' : ''}{inr(Math.abs(data.balance))}</h2>}
       {role === 'ledger' && (
         <form className="card inner" onSubmit={pay}>

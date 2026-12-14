@@ -97,6 +97,18 @@ function Cropper({ file, onDone, onCancel }) {
     </div>, document.body);
 }
 
+// The round picture itself is the button: tap it to add or change the photo (small camera badge in the corner).
+export function PhotoAvatar({ c, size = 72, onPick }) {
+  return (
+    <PhotoButton className="avatarbtn" onPick={onPick}>
+      <span className="avwrap" style={{ width: size, height: size }}>
+        <Avatar c={c} size={size} />
+        <span className="camdot"><Icon name="camera" size={size > 60 ? 15 : 12} /></span>
+      </span>
+    </PhotoButton>
+  );
+}
+
 // "Take / choose photo" button: opens the camera (or gallery), lets you crop to the face, returns a small data URL.
 export function PhotoButton({ onPick, children, className = '' }) {
   const [file, setFile] = useState(null);

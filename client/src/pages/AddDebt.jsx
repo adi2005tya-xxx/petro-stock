@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, inr, queueEntry, flushPending, pendingCount } from '../api.js';
 import { RATES } from '../config.js';
-import { Avatar, PhotoButton, Icon } from '../components.jsx';
+import { Avatar, PhotoAvatar, Icon } from '../components.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -124,8 +124,8 @@ export default function AddDebt({ role }) {
         {nn && (
           <form className="card inner" onSubmit={addCustomer}>
             <div className="row" style={{ alignItems: 'center' }}>
-              <Avatar c={{ name: nn.name || '?', photo: nn.photo }} size={72} />
-              <PhotoButton onPick={(photo) => setNn({ ...nn, photo })}>{nn.photo ? '📷 Change photo' : '📷 Add photo'}</PhotoButton>
+              <PhotoAvatar c={{ name: nn.name || '?', photo: nn.photo }} size={84} onPick={(photo) => setNn({ ...nn, photo })} />
+              <small className="muted" style={{ flex: 2 }}>{nn.photo ? 'Tap the photo to change it' : 'Tap the circle to add a photo'}</small>
             </div>
             <input autoFocus required placeholder="Customer name" value={nn.name} onChange={(e) => setNn({ ...nn, name: e.target.value })} />
             <input inputMode="tel" placeholder="Phone (optional)" value={nn.phone} onChange={(e) => setNn({ ...nn, phone: e.target.value })} />
@@ -133,8 +133,7 @@ export default function AddDebt({ role }) {
           </form>)}
         {msg && <p className="err">{msg}</p>}
       </>) : (<>
-        <div className="picked"><Avatar c={cust} size={56} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>
-          {!cust.photo && <PhotoButton onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }}>📷 Photo</PhotoButton>}
+        <div className="picked"><PhotoAvatar c={cust} size={60} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>
           <button onClick={() => { setCust(null); setVal(''); }}>Change</button></div>
 
         {kind === 'debt' && (<div className="two">
