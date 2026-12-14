@@ -32,4 +32,7 @@ export async function flushPending() {
   return { sent, dropped, left: left.length };
 }
 
+// Short form for narrow places: 9,87,654 -> ₹9.88 lakh, 1,25,00,000 -> ₹1.25 crore
+export const inrShort = (n) => { n = Number(n); const f = (v) => String(Math.round(v * 100) / 100);
+  return n >= 1e7 ? '₹' + f(n / 1e7) + ' crore' : n >= 1e5 ? '₹' + f(n / 1e5) + ' lakh' : inr(n); };
 export const inr = (n) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });

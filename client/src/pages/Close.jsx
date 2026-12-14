@@ -28,7 +28,7 @@ export default function Close({ role, goTab }) {
   const [err, setErr] = useState('');
   const [startOpts, setStartOpts] = useState({});
   const [busy, setBusy] = useState(false);
-  const load = () => api('shifts').then((d) => { setInfo(d); setErr(''); }).catch((e) => setErr(e.message));
+  const load = () => api('shifts').then((d) => { setInfo(d); setErr(''); window.dispatchEvent(new Event('shift-changed')); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   useBackStep(!!data, () => { setData(null); load(); });          // phone Back = back to the shift list
 
@@ -117,7 +117,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   }
   async function lock() {
     setLocking(true); setErr(''); setProblems([]);
-    try { setData(await api('shifts', { method: 'POST', body: { action: 'lock', id } })); }
+    try { setData(await api('shifts', { method: 'POST', body: { action: 'lock', id } })); window.dispatchEvent(new Event('shift-changed')); }
     catch (e) { setErr(e.message); setProblems(e.problems || []); }
     setLocking(false);
   }
@@ -167,7 +167,7 @@ function Closed({ data, setData, role, onExit }) {
         <h2>Shift closed</h2>
         <p style={{ margin: 0 }}><b>Shift {sh.shift_no}</b> · {fmtDate(sh.shift_date)}</p>
         <button className="primary big" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download PDF report'}</button>
-        <div className="row"><button onClick={edit}>✎ Edit</button><button onClick={onExit}>Done</button></div>
+        <div className="row okrow"><button onClick={edit}>Edit</button><button onClick={onExit}>Done</button></div>
         {msg && <p className="err">{msg}</p>}
       </div>
       <ShiftReport s={s} />

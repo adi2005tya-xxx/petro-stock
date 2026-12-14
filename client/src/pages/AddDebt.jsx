@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, inr, queueEntry, flushPending, pendingCount } from '../api.js';
+import { api, inr, inrShort, queueEntry, flushPending, pendingCount } from '../api.js';
 import { useRates } from '../rates.js';
 import { useBackStep } from '../nav.js';
 import { Avatar, PhotoAvatar, Icon, SignOut } from '../components.jsx';
@@ -128,7 +128,7 @@ export default function AddDebt({ role, onSaved }) {
         <input className="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
         {loadErr && <p className="err">{loadErr}</p>}
         <div className="chips">
-          {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} />{c.name}{c.balance > 0 && <small>owes {inr(c.balance)}</small>}</button>)}
+          {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span>{c.balance > 0 && <small>{c.balance >= 1e5 ? inrShort(c.balance) : inr(c.balance)}</small>}</button>)}
           <button className="chip add" onClick={() => setNn({ name: q, phone: '' })}>New customer</button>
         </div>
         {nn && (

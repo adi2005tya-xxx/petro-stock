@@ -5,7 +5,9 @@ import { api } from './api.js';
 // The current shift (date and number) shown in the top bar. Refreshes when `key` changes.
 export function useShift(key, enabled) {
   const [shift, setShift] = useState(null);
-  useEffect(() => { if (enabled) api('rates').then((d) => setShift(d.shift || null)).catch(() => {}); }, [key, enabled]);
+  const [bump, setBump] = useState(0);
+  useEffect(() => { const f = () => setBump((n) => n + 1); window.addEventListener('shift-changed', f); return () => window.removeEventListener('shift-changed', f); }, []);
+  useEffect(() => { if (enabled) api('rates').then((d) => setShift(d.shift || null)).catch(() => {}); }, [key, enabled, bump]);
   return shift;
 }
 

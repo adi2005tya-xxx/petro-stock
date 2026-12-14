@@ -145,7 +145,7 @@ export function CrewStep({ data, act, workers, goWorkers }) {
     <div className="card">
       <h3>Salesperson</h3>
       {sp.length === 0 ? <button className="big" onClick={goWorkers}>Add workers first →</button> : NOZZLES.map((n) => { const m = data.meters.find((x) => x.nozzle_id === n.id) || {};
-        return (<div key={n.id} className="kv"><span>{n.label} <Fuel f={n.fuel} /></span>
+        return (<div key={n.id} className="crewrow"><span className="crewlabel">{n.label} <Fuel f={n.fuel} /></span>
           <select value={m.worker_id || ''} onChange={(e) => choose(n.id, e.target.value)}>
             <option value="">Choose</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>); })}
     </div>
@@ -186,15 +186,16 @@ export function DebtStep({ data, act, role, reload }) {
             <div className="row"><button onClick={() => { setEdit(null); setMsg(''); }}>Cancel</button><button className="primary" disabled={!(num(edit.amount) > 0)} onClick={saveEdit}>Confirm edit</button></div>
           </div>
         ) : (
-          <div key={e.id} className={'entryrow' + (e.confirmed ? ' done' : '')}>
-            <div><b>{e.name}</b> <span className={'tag ' + e.kind}>{e.kind === 'debt' ? 'Credit' : 'Paid ' + e.method}</span> {e.fuel && <Fuel f={e.fuel} />}{e.edited && <span className="tag">edited</span>}
-              <small>{e.litres ? fmtL(e.litres) + ' L · ' : ''}{time(e.created_at)} · {e.by_role}{e.note ? ' · “' + e.note + '”' : ''}</small></div>
-            <div className="entryact"><b className={e.kind === 'debt' ? 'neg' : 'pos'}>{e.kind === 'debt' ? '' : '−'}{fmtR(e.amount)}</b>
-              <div className="row2">
-                <button className="mini" onClick={() => setEdit({ id: e.id, kind: e.kind, amount: String(e.amount), fuel: e.fuel || 'Petrol', note: e.note || '' })}>Edit</button>
-                {e.confirmed ? <button className="mini ok" onClick={() => act({ action: 'unconfirm', entry_id: e.id })}>✓ Confirmed</button>
-                  : <><button className="primary" onClick={() => act({ action: 'confirm', ids: [e.id] })}>Confirm</button>{role === 'ledger' && <button className="mini" onClick={() => voidIt(e)}>Void</button>}</>}
-              </div></div>
+          <div key={e.id} className={'entryrow2' + (e.confirmed ? ' done' : '')}>
+            <div className="er-top"><b className="er-name">{e.name}</b><b className={'er-amt ' + (e.kind === 'debt' ? 'neg' : 'pos')}>{e.kind === 'debt' ? '' : '− '}{fmtR(e.amount)}</b></div>
+            <div className="er-meta"><span className={'tag ' + e.kind}>{e.kind === 'debt' ? 'Credit' : 'Paid ' + e.method}</span>{e.fuel && <Fuel f={e.fuel} />}{e.edited && <span className="tag">edited</span>}
+              <small>{e.litres ? fmtL(e.litres) + ' L · ' : ''}{time(e.created_at)} · {e.by_role}</small></div>
+            {e.note && <small className="er-note">“{e.note}”</small>}
+            <div className="er-act">
+              <button className="mini" onClick={() => setEdit({ id: e.id, kind: e.kind, amount: String(e.amount), fuel: e.fuel || 'Petrol', note: e.note || '' })}>Edit</button>
+              {e.confirmed ? <button className="mini ok" onClick={() => act({ action: 'unconfirm', entry_id: e.id })}>✓ Confirmed</button>
+                : <>{role === 'ledger' && <button className="mini" onClick={() => voidIt(e)}>Void</button>}<button className="primary" onClick={() => act({ action: 'confirm', ids: [e.id] })}>Confirm</button></>}
+            </div>
           </div>))}
         {conf.length > 0 && <div className="kv"><span>Confirmed credit</span><b><span className="fuel Petrol">P</span> {fmtR(tot('Petrol'))} &nbsp; <span className="fuel Diesel">D</span> {fmtR(tot('Diesel'))}</b></div>}
       </div>

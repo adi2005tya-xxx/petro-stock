@@ -331,3 +331,23 @@ button{padding:9px 13px;font-size:14px;border-radius:12px}
 .tbl tr.net td{font-weight:800;border-top:1.5px solid var(--line)}
 th.cP,td.cP{background:var(--petrol-50)}th.cD,td.cD{background:var(--diesel-50)}
 .tbl tr.net td[colspan="2"]{text-align:right}
+
+/* ===== Layout fixes found by the audit ===== */
+.entryrow2{padding:10px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}.entryrow2:last-of-type{border-bottom:0}
+.entryrow2.done{opacity:.85}
+.er-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.er-name{min-width:0;font-size:15px;word-break:break-word}.er-amt{white-space:nowrap;font-size:15.5px;flex:none}
+.er-meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.er-meta small{color:var(--muted)}
+.er-note{color:var(--muted);font-style:italic;word-break:break-word}
+.er-act{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.er-act button{white-space:nowrap;min-height:36px;padding:6px 14px}.er-act .primary{font-size:14px}
+.mini{min-height:32px;padding:5px 11px}
+.barsteps .dot,.stepper .dot{height:34px}.barback{height:34px;width:40px}
+.chip small{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== More layout fixes ===== */
+.cname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;max-width:100%}
+.crewrow{display:flex;flex-direction:column;gap:5px;padding:4px 0}.crewlabel{color:var(--muted);font-weight:600;display:flex;align-items:center;gap:6px}
+.crewrow select{width:100%;max-width:none}
+.okcard .okrow{width:100%}.okcard .okrow button{flex:1;min-height:44px}
+.rowbtn{padding:11px 0}
