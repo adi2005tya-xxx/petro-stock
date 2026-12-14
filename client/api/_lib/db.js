@@ -1,0 +1,50 @@
+import pg from 'pg';
+
+let pool, ready;
+const real = (text, params) => {
+  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set in Vercel');
+  pool ||= new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false }, max: 1 });
+  return pool.query(text, params);
+};
+export const query = (text, params) => (globalThis.__queryOverride || real)(text, params);   // override is used by tests only
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS customers (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  phone TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS customers_name_idx ON customers (lower(name));
+CREATE TABLE IF NOT EXISTS ledger (
+  id SERIAL PRIMARY KEY,
+  customer_id INT NOT NULL REFERENCES customers(id),
+  kind TEXT NOT NULL CHECK (kind IN ('debt','payment')),
+  fuel TEXT,
+  litres NUMERIC(12,3),
+  rate NUMERIC(10,2),
+  amount NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+  method TEXT,
+  vehicle TEXT,
+  note TEXT,
+  by_role TEXT NOT NULL,
+  client_id TEXT UNIQUE,
+  voided BOOLEAN NOT NULL DEFAULT false,
+  void_reason TEXT,
+  voided_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ledger_customer_idx ON ledger (customer_id, created_at DESC);
+`;
+
+export function init() {                                   // creates the tables on first use
+  ready ||= query(SCHEMA).catch((e) => { ready = null; throw e; });
+  return ready;
+}
+
+export async function balanceOf(customerId) {
+  const r = await query(
+    `SELECT COALESCE(SUM(CASE WHEN kind='debt' THEN amount ELSE -amount END),0)::float8 AS b
+     FROM ledger WHERE customer_id=$1 AND NOT voided`, [customerId]);
+  return r.rows[0].b;
+}

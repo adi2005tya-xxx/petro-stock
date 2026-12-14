@@ -16,3 +16,28 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 .guide{position:absolute;left:5%;width:90%;top:37%;height:26%;border:3px solid #facc15;border-radius:8px;box-shadow:0 0 0 999px #0006}
 .guide.ok{border-color:#22c55e}
 .live{position:absolute;bottom:8px;left:0;right:0;text-align:center;color:#fff;font:700 28px monospace;text-shadow:0 1px 4px #000}
+
+/* ---- debt screens (mobile first) ---- */
+.big{padding:16px;font-size:18px}.center{text-align:center;align-items:center}.bal{font-size:20px;font-weight:700}
+.pin{font-size:28px;text-align:center;letter-spacing:8px}
+.search{font-size:18px;padding:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{flex:1 1 44%;padding:16px 8px;font-size:17px;font-weight:600;border:1px solid #d1d5db;border-radius:12px;background:#f9fafb;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.chip small{font-weight:400;color:#b45309;font-size:12px}.chip.add{background:#ecfdf5;border-style:dashed;color:#166534}
+.inner{box-shadow:none;border:1px solid #e5e7eb;background:#fafafa}
+.picked{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:18px}
+.seg{display:flex;gap:6px}.seg button{flex:1;padding:12px 6px;border:1px solid #d1d5db;border-radius:10px;background:#fff;font-size:16px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.seg button small{font-weight:400;color:#6b7280;font-size:11px}.seg button.on{background:#16a34a;color:#fff;border-color:#16a34a}.seg button.on small{color:#dcfce7}
+.seg.small button{padding:8px;font-size:14px}
+.display{text-align:center;padding:6px 0}.big-num{display:block;font-size:44px;font-weight:700}.calc{color:#6b7280}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.keypad button{padding:18px 0;font-size:26px;border:1px solid #d1d5db;border-radius:12px;background:#fff;cursor:pointer}.keypad button:active{background:#e5e7eb}
+.veh{font-size:16px;text-transform:uppercase}
+.warn-s{background:#fef3c7;padding:8px;border-radius:8px;font-size:14px;margin:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.tile b{font-size:22px}.tile small{color:#6b7280}
+.rowbtn{display:flex;justify-content:space-between;align-items:center;padding:14px 4px;border:0;border-bottom:1px solid #eee;background:none;font-size:17px;text-align:left;cursor:pointer;width:100%}
+.rowbtn span small{display:block;color:#6b7280;font-size:12px}
+.neg{color:#dc2626}.pos{color:#16a34a}
+.entry{display:flex;justify-content:space-between;gap:8px;padding:10px 0;border-bottom:1px solid #eee}.entry small{display:block}.entry.void{opacity:.45;text-decoration:line-through}
+button{font:inherit}

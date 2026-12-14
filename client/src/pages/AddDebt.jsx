@@ -1,0 +1,155 @@
+import { useEffect, useRef, useState } from 'react';
+import { api, inr, queueEntry, flushPending, pendingCount } from '../api.js';
+import { RATES } from '../config.js';
+
+const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+const r2 = (n) => Math.round(n * 100) / 100;
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
+
+export default function AddDebt({ role }) {
+  const [customers, setCustomers] = useState([]);
+  const [loadErr, setLoadErr] = useState('');
+  const [q, setQ] = useState('');
+  const [cust, setCust] = useState(null);
+  const [kind, setKind] = useState('debt');                  // debt | payment
+  const [fuel, setFuel] = useState(ls('last-fuel', 'Petrol'));
+  const [mode, setMode] = useState('amount');                // amount | litres
+  const [val, setVal] = useState('');
+  const [vehicle, setVehicle] = useState('');
+  const [method, setMethod] = useState('online');
+  const [nn, setNn] = useState(null);                        // new customer form {name, phone}
+  const [saved, setSaved] = useState(null);
+  const [undoLeft, setUndoLeft] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [pend, setPend] = useState(pendingCount());
+  const timer = useRef();
+
+  const canPay = true;                                       // sales: online only, ledger: cash or online, stock: no payments
+  const kinds = role === 'stock' ? ['debt'] : ['debt', 'payment'];
+
+  async function load() {
+    try { setCustomers((await api('customers')).customers); setLoadErr(''); }
+    catch (e) { setLoadErr(e.status ? e.message : 'No internet. You can still pick a recent customer below.'); }
+  }
+  async function sync() {
+    if (!pendingCount()) return;
+    const r = await flushPending(); setPend(r.left);
+    if (r.sent) { setMsg(`${r.sent} saved offline ${r.sent === 1 ? 'entry was' : 'entries were'} sent.`); load(); }
+  }
+  useEffect(() => { load(); sync(); window.addEventListener('online', sync); return () => { window.removeEventListener('online', sync); clearInterval(timer.current); }; }, []);
+
+  const rate = RATES[fuel];
+  const num = parseFloat(val) || 0;
+  const amount = kind === 'payment' || mode === 'amount' ? num : r2(num * rate);
+  const litres = kind === 'debt' ? (mode === 'litres' ? num : r2(num / rate)) : null;
+
+  function press(k) {
+    setMsg('');
+    if (k === '⌫') return setVal(val.slice(0, -1));
+    if (k === '.') return val.includes('.') ? null : setVal((val || '0') + '.');
+    if (val.replace('.', '').length >= 8 || /\.\d\d$/.test(val)) return;
+    setVal(val === '0' ? k : val + k);
+  }
+  function pick(c) {
+    setCust(c); setQ(''); setVal(''); setMsg('');
+    setVehicle(ls('veh:' + c.id));
+  }
+  async function addCustomer(e) {
+    e.preventDefault(); setMsg('');
+    try { const { customer } = await api('customers', { method: 'POST', body: nn }); setNn(null); setCustomers([customer, ...customers]); pick(customer); }
+    catch (x) { setMsg(x.message); }
+  }
+
+  async function save() {
+    if (!cust || !(amount > 0)) return;
+    setBusy(true); setMsg('');
+    const entry = {
+      customer_id: cust.id, kind, client_id: uuid(), amount,
+      fuel: kind === 'debt' ? fuel : null, litres: kind === 'debt' ? litres : null, rate: kind === 'debt' ? rate : null,
+      method: kind === 'payment' ? (role === 'ledger' ? method : 'online') : null,
+      vehicle: kind === 'debt' ? vehicle.trim().toUpperCase() || null : null,
+    };
+    try {
+      const r = await api('ledger', { method: 'POST', body: entry });
+      lsSet('last-fuel', fuel); if (entry.vehicle) lsSet('veh:' + cust.id, entry.vehicle);
+      navigator.vibrate?.(80);
+      setSaved({ id: r.entry.id, name: cust.name, kind, amount, balance: r.balance });
+      setUndoLeft(60); clearInterval(timer.current);
+      timer.current = setInterval(() => setUndoLeft((n) => { if (n <= 1) clearInterval(timer.current); return n - 1; }), 1000);
+      load();
+    } catch (e) {
+      if (e.status) setMsg(e.message);
+      else { queueEntry(entry); setPend(pendingCount()); setSaved({ offline: true, name: cust.name, kind, amount }); }       // no signal: keep and send later
+    }
+    setBusy(false);
+  }
+  async function undo() {
+    try { await api('ledger', { method: 'PATCH', body: { id: saved.id, undo: true } }); clearInterval(timer.current); setSaved({ undone: true }); load(); }
+    catch (e) { setMsg(e.message); }
+  }
+  function again() { setSaved(null); setCust(null); setVal(''); setVehicle(''); setKind('debt'); setMsg(''); }
+
+  const list = q ? customers.filter((c) => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q.toLowerCase())).slice(0, 8) : customers.slice(0, 6);
+
+  if (saved) return (
+    <div className="card center">
+      {saved.undone ? <h3>↩ Entry undone</h3> : saved.offline ? (<>
+        <h3>📴 Saved on this phone</h3><p>{inr(saved.amount)} for {saved.name} will be sent when the internet is back.</p></>) : (<>
+        <h2 style={{ color: '#16a34a' }}>✓ Saved</h2>
+        <p><b>{saved.name}</b> · {saved.kind === 'debt' ? 'credit sale' : 'payment'} {inr(saved.amount)}</p>
+        <p className="bal">{saved.balance > 0 ? `${saved.name} owes ${inr(saved.balance)}` : saved.balance < 0 ? `Advance of ${inr(-saved.balance)}` : 'No balance'}</p>
+        {undoLeft > 0 && <button onClick={undo}>↩ Undo ({undoLeft}s)</button>}</>)}
+      {msg && <p className="err">{msg}</p>}
+      <button className="primary big" onClick={again}>+ Add another</button>
+    </div>
+  );
+
+  return (
+    <div className="card">
+      {kinds.length > 1 && (
+        <div className="seg">{kinds.map((k) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setVal(''); }}>{k === 'debt' ? 'Credit sale' : 'Payment received'}</button>)}</div>)}
+      {pend > 0 && <p className="warn-s">📴 {pend} entr{pend === 1 ? 'y' : 'ies'} waiting for internet <button onClick={sync}>Send now</button></p>}
+
+      {!cust ? (<>
+        <h3>Who?</h3>
+        <input className="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
+        {loadErr && <p className="err">{loadErr}</p>}
+        <div className="chips">
+          {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}>{c.name}{c.balance > 0 && <small>owes {inr(c.balance)}</small>}</button>)}
+          <button className="chip add" onClick={() => setNn({ name: q, phone: '' })}>＋ New customer</button>
+        </div>
+        {nn && (
+          <form className="card inner" onSubmit={addCustomer}>
+            <input autoFocus required placeholder="Customer name" value={nn.name} onChange={(e) => setNn({ ...nn, name: e.target.value })} />
+            <input inputMode="tel" placeholder="Phone (optional)" value={nn.phone} onChange={(e) => setNn({ ...nn, phone: e.target.value })} />
+            <div className="row"><button className="primary" disabled={nn.name.trim().length < 2}>Add customer</button><button type="button" onClick={() => setNn(null)}>Cancel</button></div>
+          </form>)}
+        {msg && <p className="err">{msg}</p>}
+      </>) : (<>
+        <div className="picked"><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}<button onClick={() => { setCust(null); setVal(''); }}>Change</button></div>
+
+        {kind === 'debt' && (<>
+          <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} className={fuel === f ? 'on' : ''} onClick={() => setFuel(f)}>{f}<small>{inr(RATES[f])}/L</small></button>)}</div>
+          <div className="seg small">{[['amount', 'Enter ₹'], ['litres', 'Enter litres']].map(([m, l]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); setVal(''); }}>{l}</button>)}</div>
+        </>)}
+        {kind === 'payment' && role === 'ledger' && (
+          <div className="seg small">{['online', 'cash'].map((m) => <button key={m} className={method === m ? 'on' : ''} onClick={() => setMethod(m)}>{m === 'online' ? 'Online' : 'Cash'}</button>)}</div>)}
+        {kind === 'payment' && role !== 'ledger' && <small className="muted">Online payment</small>}
+
+        <div className="display">
+          <span className="big-num">{kind === 'debt' && mode === 'litres' ? (val || '0') + ' L' : '₹' + (val || '0')}</span>
+          {kind === 'debt' && num > 0 && <span className="calc">{mode === 'amount' ? `= ${litres} L` : `= ${inr(amount)}`} @ {inr(rate)}/L</span>}
+        </div>
+        <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
+
+        {kind === 'debt' && <input className="veh" placeholder="Vehicle no. (optional)" value={vehicle} onChange={(e) => setVehicle(e.target.value.toUpperCase())} />}
+        {msg && <p className="err">{msg}</p>}
+        <button className="primary big" disabled={!(amount > 0) || busy} onClick={save}>
+          {busy ? 'Saving…' : kind === 'debt' ? `Save debt${amount > 0 ? ' · ' + inr(amount) : ''}` : `Save payment${amount > 0 ? ' · ' + inr(amount) : ''}`}</button>
+      </>)}
+    </div>
+  );
+}

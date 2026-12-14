@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-const RATES = { Petrol: 101.05, Diesel: 95.67 };
+import { RATES } from '../config.js';
 const NOZZLES = [
   { id: 1, label: 'Nozzle 1', fuel: 'Petrol' },
   { id: 2, label: 'Nozzle 2', fuel: 'Petrol' },

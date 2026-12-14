@@ -1,14 +1,35 @@
-const BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-export const getToken = () => localStorage.getItem('token');
-export async function api(path, opts = {}) {
-  const res = await fetch(BASE + '/api' + path, {
-    method: opts.method || 'GET',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + getToken() },
-    body: opts.body ? JSON.stringify(opts.body) : undefined,
+const AUTH = 'auth-v1', PQ = 'pending-ledger-v1';
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+export const getAuth = () => read(AUTH, null);
+export const setAuth = (a) => write(AUTH, a);
+export const clearAuth = () => { try { localStorage.removeItem(AUTH); } catch {} };
+
+export async function api(path, { method = 'GET', body } = {}) {
+  const a = getAuth();
+  const res = await fetch('/api/' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(a ? { Authorization: 'Bearer ' + a.token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) { localStorage.clear(); location.reload(); }
-  if (!res.ok) throw new Error(data.error || 'Request failed');
-  return data;
+  if (res.status === 401 && path !== 'login') { clearAuth(); location.reload(); }
+  if (!res.ok) { const e = new Error(data.error || 'Request failed (' + res.status + ')'); e.status = res.status; throw e; }
+  return data;       // a network failure throws a TypeError with no .status = offline
 }
-export const inr = (n) => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+// Entries saved while offline are kept here and sent later (client_id makes re-sending safe).
+export const pendingCount = () => read(PQ, []).length;
+export const queueEntry = (e) => write(PQ, [...read(PQ, []), e]);
+export async function flushPending() {
+  const left = []; let sent = 0, dropped = 0;
+  for (const e of read(PQ, [])) {
+    try { await api('ledger', { method: 'POST', body: e }); sent++; }
+    catch (err) { if (err.status && err.status < 500) dropped++; else left.push(e); }
+  }
+  write(PQ, left);
+  return { sent, dropped, left: left.length };
+}
+
+export const inr = (n) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
