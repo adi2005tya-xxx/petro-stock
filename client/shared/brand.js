@@ -1,9 +1,9 @@
 import { mergeReport, DEFAULT_REPORT } from './report.js';
 // Pump types, their colour themes, and the per-pump settings the admin can change.
 export const PUMP_TYPES = {
-  IOCL:   { label: 'Indian Oil (IOCL)',        short: 'IndianOil', brand: '#e8590c', bar: ['#b4410a', '#f26f21'], accent: '#1b3f94' },
-  BPCL:   { label: 'Bharat Petroleum (BPCL)',  short: 'BPCL',      brand: '#0a7d3c', bar: ['#075c2b', '#0a9a49'], accent: '#fdb913' },
-  HPCL:   { label: 'Hindustan Petroleum (HPCL)', short: 'HP',      brand: '#0b3d91', bar: ['#082a66', '#1450c0'], accent: '#e11d2e' },
+  IOCL:   { label: 'Indian Oil (IOCL)',        short: 'IndianOil', logo: '/logos/iocl.png', brand: '#e8590c', bar: ['#b4410a', '#f26f21'], accent: '#1b3f94' },
+  BPCL:   { label: 'Bharat Petroleum (BPCL)',  short: 'BPCL',      logo: '/logos/bpcl.png', brand: '#0a7d3c', bar: ['#075c2b', '#0a9a49'], accent: '#fdb913' },
+  HPCL:   { label: 'Hindustan Petroleum (HPCL)', short: 'HP',      logo: '/logos/hpcl.png', brand: '#0b3d91', bar: ['#082a66', '#1450c0'], accent: '#e11d2e' },
   JIOBP:  { label: 'Jio-bp',                   short: 'jio-bp',    brand: '#0b5ed7', bar: ['#083b8a', '#1d6fe0'], accent: '#facc15' },
   SHELL:  { label: 'Shell',                    short: 'Shell',     brand: '#c8102e', bar: ['#9b0d23', '#e5243b'], accent: '#fbce07' },
   NAYARA: { label: 'Nayara Energy',            short: 'Nayara',    brand: '#d9480f', bar: ['#9a3412', '#f97316'], accent: '#1d4ed8' },
@@ -30,6 +30,8 @@ export const DEFAULT_SETTINGS = {
   calc: { big_jump: 3000 },
   report: DEFAULT_REPORT,     // layout of the PDF shift report
 };
+// The left (oil company) logo: the one uploaded, else the company's own logo, else none (the name shows as a badge)
+export const leftLogo = (s) => s.logo_left || (PUMP_TYPES[s.type] && PUMP_TYPES[s.type].logo) || '';
 const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? v : d);
 const str = (v, n) => String(v ?? '').slice(0, n);
 const img = (v) => { const s = String(v || ''); return /^data:image\/(png|jpe?g|webp|svg\+xml);base64,[a-z0-9+/=]+$/i.test(s) && s.length <= 260000 ? s : ''; };

@@ -698,3 +698,9 @@ table.xl .xb{white-space:nowrap}
   .tallysplit{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
   .tallymain{position:sticky;top:76px}
 }
+.brandlogo{height:40px;max-width:96px}
+.barbrand{min-height:42px}
+.loginlogos{display:flex;gap:14px;align-items:center;justify-content:center}
+.loginlogos img{height:72px;max-width:120px;object-fit:contain}
+.a4prev{position:relative;width:150px;aspect-ratio:210/297;border:1px solid #aebbb4;background:#fff center/cover no-repeat;display:inline-block;vertical-align:middle;margin-right:10px}
+.a4prev i{position:absolute;border:1.5px dashed #0f7a3d;background:rgba(15,122,61,.06)}

@@ -32,7 +32,7 @@ export default function AddDebt({ role, onSaved }) {
   const top = useRef();                          // the card: brought into view after picking a customer, so you never scroll up
 
   const canPay = true;                                       // sales: online only, ledger: cash or online, stock: no payments
-  const kinds = role === 'stock' ? ['debt'] : ['debt', 'payment'];
+  const kinds = ['debt'];                                    // only the owner records payments (from the customer's page)
 
   async function load() {
     try { setCustomers((await api('customers')).customers); setLoadErr(''); }

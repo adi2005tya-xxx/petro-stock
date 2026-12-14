@@ -6,9 +6,8 @@ const COLS = `id, customer_id, kind, fuel, litres::float8 AS litres, rate::float
 
 // who may add what
 function canCreate(role, kind, method) {
-  if (role === 'ledger') return true;                       // manager B: everything
-  if (role === 'stock') return kind === 'debt';             // manager A: debt
-  if (role === 'sales') return kind === 'debt' || (kind === 'payment' && method === 'online');   // sales: debt + online payments only
+  if (role === 'owner') return true;                        // only the owner takes money from the creditors (payments)
+  if (role === 'ledger' || role === 'stock' || role === 'sales') return kind === 'debt';   // everyone else can only add credit sales
   return false;
 }
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -57,12 +56,13 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'PATCH' && (req.body || {}).edit) {   // managers: correct a credit / payment entry (before its shift is closed). The old values are kept.
-      if (!['stock', 'ledger'].includes(user.role)) return res.status(403).json({ error: 'Your role cannot do this' });
+      if (!['stock', 'ledger', 'owner'].includes(user.role)) return res.status(403).json({ error: 'Your role cannot do this' });
       const b = req.body, e = b.edit;
       const row = (await query(`SELECT l.id, l.customer_id, l.kind, l.fuel, l.litres::float8 AS litres, l.rate::float8 AS rate, l.amount::float8 AS amount, l.method, l.note, l.voided,
           (l.shift_id IS NOT NULL AND s.status = 'locked') AS closed
         FROM ledger l LEFT JOIN shifts s ON s.id = l.shift_id WHERE l.id=$1`, [Number(b.id)])).rows[0];
       if (!row) return res.status(404).json({ error: 'Entry not found' });
+      if ((row.kind === 'payment') !== (user.role === 'owner')) return res.status(403).json({ error: row.kind === 'payment' ? 'Only the owner can change a payment' : 'The owner changes payments only' });
       if (row.voided) return res.status(409).json({ error: 'This entry was voided' });
       if (row.closed) return res.status(409).json({ error: 'This entry is in a closed shift. Unlock the shift first.' });
       const amount = num(e.amount);
@@ -80,14 +80,15 @@ export default async function handler(req, res) {
 
     if (req.method === 'PATCH') {                            // undo (creator, 90 s) or void (manager B)
       const { id, reason, undo } = req.body || {};
-      const row = (await query(`SELECT id, customer_id, by_role, voided, (created_at > now() - interval '90 seconds') AS fresh FROM ledger WHERE id=$1`, [Number(id)])).rows[0];
+      const row = (await query(`SELECT id, customer_id, kind, by_role, voided, (created_at > now() - interval '90 seconds') AS fresh FROM ledger WHERE id=$1`, [Number(id)])).rows[0];
       if (!row) return res.status(404).json({ error: 'Entry not found' });
       let why;
       if (undo) {
         if (row.by_role !== user.role || !row.fresh) return res.status(403).json({ error: 'Undo time is over. Ask the ledger manager to void it.' });
         why = 'Undone by ' + user.role;
       } else {
-        if (user.role !== 'ledger') return res.status(403).json({ error: 'Only the ledger manager can void entries' });
+        const may = user.role === 'owner' || (user.role === 'ledger' && row.kind === 'debt');      // payments are voided only by the owner
+        if (!may) return res.status(403).json({ error: row.kind === 'payment' ? 'Only the owner can void a payment' : 'Only the ledger manager or the owner can void entries' });
         why = String(reason || '').trim();
         if (why.length < 3) return res.status(400).json({ error: 'Give a reason' });
       }

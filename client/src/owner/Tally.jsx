@@ -5,6 +5,7 @@ import { fmtDate, fmtR, num } from '../close/fmt.js';
 import ShiftReport from '../close/Report.jsx';
 import { downloadShiftPdf } from '../close/pdf.js';
 import { useSettings, pumpName } from '../settings.js';
+import { leftLogo } from '../../shared/brand.js';
 
 const diffText = (d) => (Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? `Short ${fmtR(-d)}` : `Excess ${fmtR(d)}`);
 const diffClass = (d) => (Math.abs(d) < 0.005 ? 'ok' : d < 0 ? 'short' : 'excess');
@@ -63,7 +64,7 @@ function TallyShift({ id, onDone }) {
   const diff = totalHanded - totalNeed;
   async function pdf() {
     setPdfBusy(true); setErr('');
-    try { await downloadShiftPdf(d.summary, { lockedBy: d.shift.locked_by, lockedAt: d.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, tally: t }); }
+    try { await downloadShiftPdf(d.summary, { lockedBy: d.shift.locked_by, lockedAt: d.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: t }); }
     catch (e) { setErr('Could not make the PDF: ' + e.message); }
     setPdfBusy(false);
   }

@@ -47,3 +47,8 @@ Not yet done: separating each pump's data and using its own machine layout in th
 ## Owner (dashboard and cash tally)
 The **owner** login (create it in `/admin`, or set `PIN_OWNER`) sees: cash waiting to be counted, the latest shift (sales, petrol/diesel, credit, cash needed), sales trend, fuel stock, customers owing, and each worker's cash short/excess over 30 days. It has a phone layout (bottom tabs) and a laptop layout (side menu and grid).
 Flow: the manager closes a shift, it appears under **Tally**, the owner enters the cash counted per worker against **Needed**, and confirms. A closed shift that has been tallied cannot be edited by the manager until the owner reopens it. Shortages stay with that shift (no running balance yet).
+
+## Payments, company look, PDF letterhead
+- **Only the owner records payments** from credit customers (Customers tab, "Record payment"). Managers and workers can only add credit sales; managers confirm the owner's payments when closing a shift. Voiding a payment is also owner-only.
+- Choosing a pump type in `/admin` (Look & settings) saves at once and applies the company's colours and logo (IOCL, BPCL, HPCL logos are bundled in `client/public/logos`; other types show a name badge until a logo is uploaded). The pump's sign-in page (`/<code>`) wears the same colours and logo.
+- **PDF report sheet** (admin): a letterhead (logos + 3 lines, or one banner picture), your own A4 sheet behind the report, and a print area set in millimetres from each edge.

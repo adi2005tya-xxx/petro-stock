@@ -11,8 +11,15 @@ export const SECTION_ORDER = Object.keys(SECTION_DEFS);
 export const TEXT_SIZES = { small: 'Small', normal: 'Normal', large: 'Large' };
 
 const section = (id) => ({ id, show: true, title: SECTION_DEFS[id].title, cols: SECTION_DEFS[id].cols.map(([c, label]) => ({ id: c, show: true, label })) });
-export const DEFAULT_REPORT = { title: '{pump} - Shift Report', date_line: true, closed_by: true, page_numbers: true, head_color: '#0f7a3d', text_size: 'normal', sections: SECTION_ORDER.map(section) };
+// header: a letterhead on top of the PDF (company + firm logos, up to 3 lines, or one banner image).
+// page: print area in millimetres from the edge of the A4 sheet, and an optional A4 sheet (scan of the pre-printed paper) drawn behind everything.
+export const DEFAULT_REPORT = { title: '{pump} - Shift Report', date_line: true, closed_by: true, page_numbers: true, head_color: '#0f7a3d', text_size: 'normal',
+  header: { show: false, logos: true, line1: '', line2: '', line3: '', image: '' },
+  page: { bg: '', bg_pages: 'all', top: 11.5, bottom: 12, left: 12.7, right: 12.7 },
+  sections: SECTION_ORDER.map(section) };
 
+const dataImg = (v, max) => { const s = String(v || ''); return /^data:image\/(png|jpe?g|webp);base64,[a-z0-9+/=]+$/i.test(s) && s.length <= max ? s : ''; };
+const mm = (v, d, lo = 0, hi = 120) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n * 10) / 10)) : d; };
 const str = (v, n, d) => { const s = String(v ?? '').replace(/[\r\n]+/g, ' ').trim().slice(0, n); return s || d; };
 // A complete, safe layout (anything missing or invalid falls back to the standard report)
 export function mergeReport(raw) {
@@ -34,7 +41,11 @@ export function mergeReport(raw) {
   return {
     title: str(r.title, 80, DEFAULT_REPORT.title), date_line: r.date_line !== false, closed_by: r.closed_by !== false, page_numbers: r.page_numbers !== false,
     head_color: /^#[0-9a-f]{6}$/i.test(String(r.head_color || '')) ? r.head_color : DEFAULT_REPORT.head_color,
-    text_size: TEXT_SIZES[r.text_size] ? r.text_size : 'normal', sections,
+    text_size: TEXT_SIZES[r.text_size] ? r.text_size : 'normal',
+    header: (() => { const h = r.header || {}; return { show: h.show === true, logos: h.logos !== false, line1: str(h.line1, 90, ''), line2: str(h.line2, 90, ''), line3: str(h.line3, 90, ''), image: dataImg(h.image, 450000) }; })(),
+    page: (() => { const g = r.page || {}, D = DEFAULT_REPORT.page; const left = mm(g.left, D.left, 0, 90), right = mm(g.right, D.right, 0, 90);
+      return { bg: dataImg(g.bg, 1100000), bg_pages: g.bg_pages === 'first' ? 'first' : 'all', top: mm(g.top, D.top, 0, 150), bottom: mm(g.bottom, D.bottom, 0, 150), left, right: left + right > 160 ? D.right : right }; })(),
+    sections,
   };
 }
 

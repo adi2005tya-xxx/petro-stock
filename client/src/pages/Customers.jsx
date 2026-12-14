@@ -66,7 +66,7 @@ function Detail({ c, role, onBack }) {
       <button className="ghost" onClick={onBack}>← Back</button>
       <div className="picked"><PhotoAvatar c={photo ? { ...c, photo } : c} size={76} onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }} /><div style={{ flex: 1, minWidth: 0 }}><h3>{c.name}</h3><small className="muted">{c.phone}</small></div></div>
       {data && <h2 className={data.balance > 0 ? 'neg' : ''}>{data.balance > 0 ? 'Owes ' : data.balance < 0 ? 'Advance ' : ''}{inr(Math.abs(data.balance))}</h2>}
-      {role === 'ledger' && (
+      {role === 'owner' && (
         <form className="card inner" onSubmit={pay}>
           <b>Record payment</b>
           <input required type="number" inputMode="decimal" min="1" step="0.01" placeholder="Amount received ₹" value={amt} onChange={(e) => setAmt(e.target.value)} />
@@ -81,7 +81,7 @@ function Detail({ c, role, onBack }) {
             <small> {en.kind === 'debt' ? <>{en.fuel && <span className={'fuel ' + en.fuel}>{en.fuel}</span>} {en.litres ? en.litres + ' L' : ''} {en.vehicle || ''}</> : `paid ${en.method}`}</small>
             {en.note && <small>“{en.note}”</small>}
             <small className="muted">{when(en.created_at)} · {en.by_role}{en.voided ? ` · VOID: ${en.void_reason}` : ''}</small></div>
-          {role === 'ledger' && !en.voided && <button onClick={() => voidIt(en)}>Void</button>}
+          {(role === 'owner' || (role === 'ledger' && en.kind === 'debt')) && !en.voided && <button onClick={() => voidIt(en)}>Void</button>}
         </div>))}
     </div>
   );

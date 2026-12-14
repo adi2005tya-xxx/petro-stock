@@ -195,9 +195,9 @@ export function DebtStep({ data, act, role, reload }) {
               <small>{e.litres ? fmtL(e.litres) + ' L · ' : ''}{time(e.created_at)} · {e.by_role}</small></div>
             {e.note && <small className="er-note">“{e.note}”</small>}
             <div className="er-act">
-              <button className="mini" onClick={() => setEdit({ id: e.id, kind: e.kind, amount: String(e.amount), fuel: e.fuel || 'Petrol', note: e.note || '' })}>Edit</button>
+              {e.kind === 'debt' && <button className="mini" onClick={() => setEdit({ id: e.id, kind: e.kind, amount: String(e.amount), fuel: e.fuel || 'Petrol', note: e.note || '' })}>Edit</button>}
               {e.confirmed ? <button className="mini ok" onClick={() => act({ action: 'unconfirm', entry_id: e.id })}>✓ Confirmed</button>
-                : <>{role === 'ledger' && <button className="mini" onClick={() => voidIt(e)}>Void</button>}<button className="primary" onClick={() => act({ action: 'confirm', ids: [e.id] })}>Confirm</button></>}
+                : <>{role === 'ledger' && e.kind === 'debt' && <button className="mini" onClick={() => voidIt(e)}>Void</button>}<button className="primary" onClick={() => act({ action: 'confirm', ids: [e.id] })}>Confirm</button></>}
             </div>
           </div>))}
         {conf.length > 0 && <div className="kv"><span>Confirmed credit</span><b><span className="fuel Petrol">P</span> {fmtR(tot('Petrol'))} &nbsp; <span className="fuel Diesel">D</span> {fmtR(tot('Diesel'))}</b></div>}

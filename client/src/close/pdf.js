@@ -32,31 +32,74 @@ function autofit(doc, { head, body, avail, max = 8.5, min = 4.75, pad = 3 }) {
 // Largest font size (down to `min`) at which a single line of text fits in `width`.
 const fitFont = (doc, text, width, size, min = 8) => { for (let f = size; f > min; f -= 0.5) { doc.setFontSize(f); if (doc.getTextWidth(text) <= width) return f; } return min; };
 
-// Builds the shift report as a PDF (jsPDF is loaded only when the button is pressed). Sections, order, columns and labels come from the pump's report layout.
+const MM = 72 / 25.4;
+// A logo / image given as a data URL, or a file on this site (fetched). '' when it cannot be had (svg is not supported inside a PDF).
+async function dataUrlOf(src) {
+  try {
+    if (!src) return '';
+    let u = src;
+    if (!/^data:/.test(u)) { const r = await fetch(u); if (!r.ok) return ''; const b = await r.blob(); u = await new Promise((res, rej) => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.onerror = rej; f.readAsDataURL(b); }); }
+    return /^data:image\/(png|jpe?g|webp)/i.test(u) ? u : '';
+  } catch { return ''; }
+}
+const fmtOf = (u) => (/^data:image\/png/i.test(u) ? 'PNG' : /^data:image\/webp/i.test(u) ? 'WEBP' : 'JPEG');
+
+// Builds the shift report as a PDF (jsPDF is loaded only when the button is pressed). Sections, order, columns, labels, letterhead and the print area
+// come from the pump's report layout. `meta.logos` = { left, right } (data URLs or site paths); `meta.tally` adds the cash tally (final PDF).
 export async function makeShiftPdf(s, meta = {}) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const R = mergeReport(meta.report), SCALE = { small: 0.88, normal: 1, large: 1.12 }[R.text_size];
   const rgb = [1, 3, 5].map((i) => parseInt(R.head_color.slice(i, i + 2), 16));
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth(), M = 36, HALF = W / 2;
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const ML = R.page.left * MM, MR = R.page.right * MM, TOP = R.page.top * MM, BOT = R.page.bottom * MM, CW = W - ML - MR;
+  const FOOT = R.page_numbers || meta.footer ? 16 : 0;                    // room kept inside the print area for the page number / footer line
+  const midX = ML + CW / 2, halfAvail = CW / 2 - 8, maxFont = 8.5 * SCALE, limit = H - BOT - FOOT;
   const dt = new Date(s.shift.date + 'T00:00:00');
-  let y = 44;
+
+  // the pre-printed A4 sheet goes behind every page (or the first page only)
+  const bgDone = new Set();
+  const bg = R.page.bg;
+  const paintBg = () => { const n = doc.internal.getCurrentPageInfo().pageNumber; if (!bg || bgDone.has(n) || (R.page.bg_pages === 'first' && n > 1)) return; bgDone.add(n); try { doc.addImage(bg, fmtOf(bg), 0, 0, W, H); } catch { /* unreadable image: print without it */ } };
+  paintBg();
+  const newPage = () => { doc.addPage(); paintBg(); return TOP; };
+  let y = TOP;
+
+  // letterhead
+  const logos = { left: R.header.show && R.header.logos ? await dataUrlOf(meta.logos && meta.logos.left) : '', right: R.header.show && R.header.logos ? await dataUrlOf(meta.logos && meta.logos.right) : '' };
+  if (R.header.show) {
+    const img = await dataUrlOf(R.header.image);
+    const place = (u, x, top, boxW, boxH, align) => { try { const p = doc.getImageProperties(u), k = Math.min(boxW / p.width, boxH / p.height), w = p.width * k, h = p.height * k; doc.addImage(u, fmtOf(u), align === 'right' ? x + boxW - w : align === 'center' ? x + (boxW - w) / 2 : x, top + (boxH - h) / 2, w, h); return h; } catch { return 0; } };
+    if (img) { const h = place(img, ML, y, CW, 80, 'center'); y += Math.max(h, 20) + 6; }
+    else {
+      const lines = [R.header.line1, R.header.line2, R.header.line3].filter(Boolean), boxH = Math.max(46, lines.length * 15 + 8);
+      if (logos.left) place(logos.left, ML, y, 70, boxH, 'left');
+      if (logos.right) place(logos.right, W - MR - 70, y, 70, boxH, 'right');
+      const tx0 = ML + (logos.left ? 78 : 0), tx1 = W - MR - (logos.right ? 78 : 0), cx = (tx0 + tx1) / 2, tw = tx1 - tx0;
+      let ty = y + (boxH - lines.length * 15) / 2 + 11;
+      lines.forEach((t, i) => { doc.setFont('helvetica', i === 0 ? 'bold' : 'normal'); doc.setFontSize(fitFont(doc, t, tw, (i === 0 ? 15 : 9.5) * SCALE, 6)); doc.setTextColor(i === 0 ? 0 : 90); doc.text(t, cx, ty, { align: 'center' }); ty += i === 0 ? 16 : 13; });
+      doc.setTextColor(0); y += boxH + 4;
+    }
+    doc.setDrawColor(...rgb); doc.setLineWidth(1.2); doc.line(ML, y, W - MR, y); y += 16;
+  }
+
+  if (!R.header.show) y += 13;                       // the first line's baseline sits one line below the top edge of the print area
   const title = R.title.replace(/\{pump\}/gi, meta.pumpName || PUMP_NAME);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(fitFont(doc, title, W - 2 * M, 16 * SCALE)); doc.text(title, M, y);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(fitFont(doc, title, CW, 16 * SCALE)); doc.text(title, ML, y);
   y += 20;
   if (R.date_line) {
     const dateLine = `${dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} - ${dt.toLocaleDateString('en-IN', { weekday: 'long' })} - Shift ${s.shift.no}`;
-    doc.setFontSize(fitFont(doc, dateLine, W - 2 * M, 12 * SCALE)); doc.text(dateLine, M, y);
+    doc.setFontSize(fitFont(doc, dateLine, CW, 12 * SCALE)); doc.text(dateLine, ML, y);
   } else y -= 4;
   doc.setFont('helvetica', 'normal');
-  if (R.closed_by && (meta.lockedBy || meta.lockedAt)) { y += 13; doc.setFontSize(9); doc.setTextColor(110); doc.text(`Closed by ${meta.lockedBy || ''} ${meta.lockedAt ? 'on ' + new Date(meta.lockedAt).toLocaleString('en-IN') : ''}`, M, y); doc.setTextColor(0); }
+  if (R.closed_by && (meta.lockedBy || meta.lockedAt)) { y += 13; doc.setFontSize(9); doc.setTextColor(110); doc.text(`Closed by ${meta.lockedBy || ''} ${meta.lockedAt ? 'on ' + new Date(meta.lockedAt).toLocaleString('en-IN') : ''}`, ML, y); doc.setTextColor(0); }
   y += 8;
   const head = { fillColor: rgb, textColor: 255, fontSize: 9 };
-  const maxFont = 8.5 * SCALE;
-  const section = (t, x = M) => { y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > 770) { doc.addPage(); y = 44; } doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(t, x, y); y += 5; };
+  const section = (t, x = ML) => { y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > limit - 60) { y = newPage(); } doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(t, x, y); y += 5; };
+  const tableMargin = (left, right) => ({ left, right, top: TOP, bottom: BOT + FOOT });
   const table = (o) => {
-    const fit = autofit(doc, { head: o.head, body: o.body, avail: W - 2 * M, max: maxFont });
-    autoTable(doc, { startY: y, margin: { left: M, right: M }, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; }, ...o });
+    const fit = autofit(doc, { head: o.head, body: o.body, avail: CW, max: maxFont });
+    autoTable(doc, { startY: y, margin: tableMargin(ML, MR), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; }, ...o });
     y = doc.lastAutoTable.finalY;
   };
   const meters = [...s.meters].sort((a, b) => (a.fuel === b.fuel ? a.nozzle_id - b.nozzle_id : a.fuel === 'Petrol' ? -1 : 1));
@@ -107,9 +150,9 @@ export async function makeShiftPdf(s, meta = {}) {
   doc.lastAutoTable = null;
   const shown = R.sections.filter((x) => x.show).map((x) => ({ sec: x, t: build[x.id](x) })).filter((x) => x.t);
   const half = (title, t, left, right, top) => {
-    const fit = autofit(doc, { head: t.head, body: t.body, avail: HALF - M - 8, max: maxFont });
+    const fit = autofit(doc, { head: t.head, body: t.body, avail: halfAvail, max: maxFont });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(title, left, top - 5);
-    autoTable(doc, { startY: top, margin: { left, right }, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, head: t.head, body: t.body,
+    autoTable(doc, { startY: top, margin: tableMargin(left, right), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, head: t.head, body: t.body,
       didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; } });
     return doc.lastAutoTable.finalY;
   };
@@ -117,11 +160,11 @@ export async function makeShiftPdf(s, meta = {}) {
     const a = shown[i], b = shown[i + 1];
     // Credit and Collection side by side when they sit next to each other (stacked when the lists are long or would be too small)
     if (b && ((a.sec.id === 'credit' && b.sec.id === 'collection') || (a.sec.id === 'collection' && b.sec.id === 'credit'))) {
-      const tight = (t) => autofit(doc, { head: t.head, body: t.body, avail: HALF - M - 8, max: maxFont }).fontSize < 6.75;
+      const tight = (t) => autofit(doc, { head: t.head, body: t.body, avail: halfAvail, max: maxFont }).fontSize < 6.75;
       const stacked = a.t.body.length > 22 || b.t.body.length > 22 || tight(a.t) || tight(b.t);
       if (!stacked) {
-        y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > 690) { doc.addPage(); y = 44; }
-        const top = y + 5, e1 = half(a.sec.title, a.t, M, HALF + 6, top), e2 = half(b.sec.title, b.t, HALF + 6, M, top);
+        y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > limit - 150) { y = newPage(); }
+        const top = y + 5, e1 = half(a.sec.title, a.t, ML, W - midX + 6, top), e2 = half(b.sec.title, b.t, midX + 6, MR, top);
         doc.lastAutoTable.finalY = Math.max(e1, e2); i++; continue;
       }
     }
@@ -129,11 +172,11 @@ export async function makeShiftPdf(s, meta = {}) {
   }
 
   if (R.page_numbers || meta.footer) {
-    const pages = doc.getNumberOfPages();
+    const pages = doc.getNumberOfPages(), fy = H - BOT - 3;
     for (let i = 1; i <= pages; i++) {
       doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setTextColor(130);
-      if (R.page_numbers) { doc.setFontSize(8); doc.text(`Page ${i} of ${pages}`, W - M, 820, { align: 'right' }); }
-      if (meta.footer) { doc.setFontSize(fitFont(doc, meta.footer, W - 2 * M - 70, 8, 5)); doc.text(meta.footer, M, 820); }
+      if (R.page_numbers) { doc.setFontSize(8); doc.text(`Page ${i} of ${pages}`, W - MR, fy, { align: 'right' }); }
+      if (meta.footer) { doc.setFontSize(fitFont(doc, meta.footer, CW - 70, 8, 5)); doc.text(meta.footer, ML, fy); }
     }
   }
   return doc;

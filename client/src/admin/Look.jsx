@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PUMP_TYPES, FONTS, mergeSettings, themeVars } from '../../shared/brand.js';
+import { PUMP_TYPES, FONTS, mergeSettings, themeVars, leftLogo } from '../../shared/brand.js';
 import { BrandMark } from '../components.jsx';
 import { Toggle, Field } from './Pieces.jsx';
 
@@ -27,23 +27,23 @@ export default function Look({ d, act }) {
   const set = (k, v) => setS((x) => ({ ...x, [k]: v }));
   const feat = (k, v) => setS((x) => ({ ...x, features: { ...x.features, [k]: v } }));
   const upload = (k) => async (e) => { setErr(''); try { set(k, await readLogo(e.target.files[0])); } catch (x) { setErr(x.message); } e.target.value = ''; };
-  async function save() { setBusy(true); setErr(''); const r = await act({ action: 'save_settings', id: d.pump.id, settings: s }); setBusy(false); if (r) { const m = mergeSettings(r.pump.settings); setS(m); setSaved(JSON.stringify(m)); } }
+  async function save(next = s) { setBusy(true); setErr(''); const r = await act({ action: 'save_settings', id: d.pump.id, settings: next }); setBusy(false); if (r) { const m = mergeSettings(r.pump.settings); setS(m); setSaved(JSON.stringify(m)); } }
   const m = mergeSettings(s), t = PUMP_TYPES[m.type];
   const logo = (k, title, hint) => (
-    <div className="ac-logo"><div className="box">{s[k] ? <img src={s[k]} alt="" /> : <span>none</span>}</div>
+    <div className="ac-logo"><div className="box">{(k === 'logo_left' ? leftLogo(m) : s[k]) ? <img src={k === 'logo_left' ? leftLogo(m) : s[k]} alt="" /> : <span>none</span>}</div>
       <div><b>{title}</b><small className="ac-muted">{hint}</small>
         <div className="ac-row"><label className="ac-btn ghost sm">Upload<input type="file" accept="image/*" hidden onChange={upload(k)} /></label>{s[k] && <button className="ac-btn ghost sm danger" onClick={() => set(k, '')}>Remove</button>}</div></div></div>);
   return (
     <div className="ac-two wide-left">
       <div className="ac-col">
         <section className="ac-card">
-          <h3>Pump type</h3><small className="ac-muted">Sets the colours of the whole app for this pump.</small>
+          <h3>Pump type</h3><small className="ac-muted">Pick the oil company: the colours and its logo are applied to the whole app straight away.</small>
           <div className="ac-types">{Object.entries(PUMP_TYPES).map(([k, v]) => (
-            <button key={k} type="button" className={'ac-type' + (s.type === k ? ' on' : '')} onClick={() => set('type', k)}><i style={{ background: `linear-gradient(135deg, ${v.bar[0]}, ${v.bar[1]})` }}><u style={{ background: v.accent }} /></i>{v.label}</button>))}</div>
+            <button key={k} type="button" className={'ac-type' + (s.type === k ? ' on' : '')} onClick={() => { const next = { ...s, type: k }; setS(next); save(next); }}><i style={{ background: `linear-gradient(135deg, ${v.bar[0]}, ${v.bar[1]})` }}><u style={{ background: v.accent }} /></i>{v.label}</button>))}</div>
         </section>
         <section className="ac-card">
           <h3>Top bar</h3>
-          <div className="ac-pair">{logo('logo_left', 'Left logo', 'Oil company mark. Empty shows the type name.')}{logo('logo_right', 'Right logo', 'Your firm’s logo.')}</div>
+          <div className="ac-pair">{logo('logo_left', 'Left logo', 'Empty = the oil company’s own logo.')}{logo('logo_right', 'Right logo', 'Your firm’s logo.')}</div>
           <Field label="Heading" hint="Centre of the top bar. Empty shows the pump name."><input value={s.heading} maxLength={60} placeholder={d.pump.name} onChange={(e) => set('heading', e.target.value)} /></Field>
           <div className="ac-pair"><Field label="Heading font"><select value={s.heading_font} onChange={(e) => set('heading_font', e.target.value)}>{Object.entries(FONTS).map(([k, f]) => <option key={k} value={k}>{f.label}</option>)}</select></Field>
             <Field label="Colours"><div className="ac-row"><label className="ac-color">Text<input type="color" value={s.heading_color} onChange={(e) => set('heading_color', e.target.value)} /></label>
@@ -65,13 +65,13 @@ export default function Look({ d, act }) {
         <section className="ac-card">
           <h3>Preview</h3>
           <div className="appbar branded ac-preview" style={{ position: 'static', ...themeVars(m) }}>
-            <div className="barbrand"><BrandMark logo={m.logo_left} text={t.short} side="l" />
+            <div className="barbrand"><BrandMark logo={leftLogo(m)} text={t.short} side="l" />
               <div className="barname" style={{ color: m.heading_color, fontFamily: FONTS[m.heading_font].css }}>{m.heading || d.pump.name}</div>
               <BrandMark logo={m.logo_right} text="" side="r" /></div></div>
           {m.footer_text && <small className="ac-foot" style={{ color: m.footer_color }}>{m.footer_text}</small>}
         </section>
         {err && <p className="ac-err">{err}</p>}
-        <div className="ac-savebar"><button className="ac-btn primary lg" disabled={!dirty || busy} onClick={save}>{busy ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}</button>{dirty && <button className="ac-btn ghost lg" onClick={() => setS(JSON.parse(saved))}>Undo</button>}</div>
+        <div className="ac-savebar"><button className="ac-btn primary lg" disabled={!dirty || busy} onClick={() => save()}>{busy ? "Saving…" : dirty ? "Save changes" : 'Saved'}</button>{dirty && <button className="ac-btn ghost lg" onClick={() => setS(JSON.parse(saved))}>Undo</button>}</div>
       </aside>
     </div>
   );

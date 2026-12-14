@@ -10,7 +10,7 @@ import { Icon, BrandMark } from './components.jsx';
 import { getAuth } from './api.js';
 import { useShift } from './rates.js';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
-import { PUMP_TYPES, FONTS } from '../shared/brand.js';
+import { PUMP_TYPES, FONTS, leftLogo } from '../shared/brand.js';
 
 const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 
@@ -57,7 +57,7 @@ export default function App() {
       <header className={'appbar' + (owner ? ' ownerbar' : '') + (closing ? ' closing' : ' branded')}>
         <div className="barclose"><div className="bartitle">{shift ? `${shortDate(shift.date)} · Shift ${shift.no}` : ' '}</div><div id="bar-extra" /></div>
         <div className="barbrand">
-          <BrandMark logo={cfg.logo_left} text={type.short} side="l" />
+          <BrandMark logo={leftLogo(cfg)} text={type.short} side="l" />
           <div className="barname" style={{ color: cfg.heading_color, fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
           <BrandMark logo={cfg.logo_right} text="" side="r" />
         </div>

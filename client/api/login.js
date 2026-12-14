@@ -1,6 +1,7 @@
 import { roleForPin, sign, PIN_ENV } from './_lib/auth.js';
 import { query, init } from './_lib/db.js';
 import { checkPw, APP_ROLE } from './_lib/users.js';
+import { mergeSettings } from '../shared/brand.js';
 
 const fails = new Map();                                   // ip -> {n, t}: slows down PIN guessing (per server instance)
 const pinMode = () => Object.values(PIN_ENV).some((k) => process.env[k]);
@@ -18,11 +19,12 @@ export default async function handler(req, res) {
     if (!code) return res.json(base);
     // the pump's own link (/<code>): show which pump this is and its machines
     await init();
-    const p = (await query('SELECT id, code, name, city FROM pumps WHERE code=$1 AND active', [code])).rows[0];
+    const p = (await query('SELECT id, code, name, city, settings FROM pumps WHERE code=$1 AND active', [code])).rows[0];
     if (!p) return res.status(404).json({ error: 'No petrol pump with this link' });
     const ms = (await query('SELECT id, name FROM pump_machines WHERE pump_id=$1 ORDER BY position, id', [p.id])).rows;
     const mt = (await query('SELECT machine_id, name, fuel FROM pump_meters WHERE pump_id=$1 ORDER BY position, id', [p.id])).rows;
-    return res.json({ ...base, credentials: true, pump: { code: p.code, name: p.name, city: p.city, machines: ms.map((m) => ({ name: m.name, meters: mt.filter((t) => t.machine_id === m.id).map((t) => ({ name: t.name, fuel: t.fuel })) })) } });
+    const { report, ...look } = mergeSettings(p.settings);        // the sign-in page already wears the pump's colours and logos
+    return res.json({ ...base, credentials: true, pump: { code: p.code, name: p.name, city: p.city, look, machines: ms.map((m) => ({ name: m.name, meters: mt.filter((t) => t.machine_id === m.id).map((t) => ({ name: t.name, fuel: t.fuel })) })) } });
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'GET or POST only' });
   const body = req.body || {};

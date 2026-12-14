@@ -10,6 +10,7 @@ import Statements from '../close/Statements.jsx';
 import { downloadShiftPdf } from '../close/pdf.js';
 import { fmtDate, fmtR } from '../close/fmt.js';
 import { useSettings, pumpName } from '../settings.js';
+import { leftLogo } from '../../shared/brand.js';
 
 const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Salesperson', 'Credit', 'Other sales', 'Report'];
 
@@ -158,7 +159,7 @@ function Closed({ data, setData, role, onExit }) {
   const [pdfBusy, setPdfBusy] = useState(false);
   const s = data.summary, sh = data.shift;
   const cfg = useSettings(), F = cfg.features;
-  async function pdf() { setPdfBusy(true); try { await downloadShiftPdf(s, { lockedBy: sh.locked_by, lockedAt: sh.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, tally: data.tally && data.tally.tallied_at ? data.tally : undefined }); } catch (e) { setMsg('Could not make the PDF: ' + e.message); } setPdfBusy(false); }
+  async function pdf() { setPdfBusy(true); try { await downloadShiftPdf(s, { lockedBy: sh.locked_by, lockedAt: sh.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: data.tally && data.tally.tallied_at ? data.tally : undefined }); } catch (e) { setMsg('Could not make the PDF: ' + e.message); } setPdfBusy(false); }
   async function edit() {
     const reason = window.prompt('Why do you need to change this closed shift? (kept in the history)');
     if (!reason) return;

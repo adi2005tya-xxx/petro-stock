@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api, setAuth } from '../api.js';
-import { Icon } from '../components.jsx';
+import { Icon, BrandMark } from '../components.jsx';
+import { applySettings } from '../settings.js';
+import { leftLogo, PUMP_TYPES } from '../../shared/brand.js';
 
 const ROLES = [
   ['sales', 'Sales person', 'Add credit sales and online payments', 'fuel'],
@@ -20,7 +22,7 @@ export default function Login({ onLogin }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => { api('login' + (code ? '?pump=' + encodeURIComponent(code) : '')).then((d) => { setPump(d.pump || null); setCreds(!!d.credentials); setPinRequired(d.pinRequired); }).catch((e) => { setErr(e.message); setPinRequired(false); }); }, []);
+  useEffect(() => { api('login' + (code ? '?pump=' + encodeURIComponent(code) : '')).then((d) => { setPump(d.pump || null); if (d.pump && d.pump.look) applySettings(d.pump.look); setCreds(!!d.credentials); setPinRequired(d.pinRequired); }).catch((e) => { setErr(e.message); setPinRequired(false); }); }, []);
 
   async function go(body) {
     setErr(''); setBusy(true);
@@ -33,7 +35,7 @@ export default function Login({ onLogin }) {
   if (pinRequired === null) return <main><div className="card login">{brand}<p className="muted center">Loading…</p></div></main>;
   if (creds) return (
     <main><form className="card login" onSubmit={(e) => { e.preventDefault(); go({ username: user.trim(), password: pass, pump: code || undefined }); }}>
-      <div className="brand"><Icon name="pump" size={64} /><h2>{pump?.name || 'Petrol Pump'}</h2></div><p className="muted" style={{ textAlign: 'center', margin: 0 }}>{pump?.city ? pump.city + ' · ' : ''}Sign in</p>
+      <div className="brand">{pump && pump.look && (leftLogo(pump.look) || pump.look.logo_right) ? <div className="loginlogos">{leftLogo(pump.look) && <img src={leftLogo(pump.look)} alt="" />}{pump.look.logo_right && <img src={pump.look.logo_right} alt="" />}</div> : <Icon name="pump" size={64} />}<h2>{pump?.name || 'Petrol Pump'}</h2></div><p className="muted" style={{ textAlign: 'center', margin: 0 }}>{pump?.city ? pump.city + ' · ' : ''}Sign in</p>
       <input autoFocus autoCapitalize="none" autoComplete="username" placeholder="Username" value={user} onChange={(e) => setUser(e.target.value)} />
       <input type="password" autoComplete="current-password" placeholder="Password" value={pass} onChange={(e) => setPass(e.target.value)} />
       {err && <p className="err">{err}</p>}
