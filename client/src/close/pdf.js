@@ -38,7 +38,7 @@ export async function makeShiftPdf(s, meta = {}) {
   const W = doc.internal.pageSize.getWidth(), M = 36, HALF = W / 2;
   const dt = new Date(s.shift.date + 'T00:00:00');
   let y = 44;
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(fitFont(doc, PUMP_NAME + ' - Shift Report', W - 2 * M, 16)); doc.text(PUMP_NAME + ' - Shift Report', M, y);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(fitFont(doc, (meta.pumpName || PUMP_NAME) + ' - Shift Report', W - 2 * M, 16)); doc.text((meta.pumpName || PUMP_NAME) + ' - Shift Report', M, y);
   y += 20;
   const dateLine = `${dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} - ${dt.toLocaleDateString('en-IN', { weekday: 'long' })} - Shift ${s.shift.no}`;
   doc.setFontSize(fitFont(doc, dateLine, W - 2 * M, 12)); doc.text(dateLine, M, y);
@@ -95,7 +95,7 @@ export async function makeShiftPdf(s, meta = {}) {
   }
 
   const pages = doc.getNumberOfPages();
-  for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(130); doc.text(`Page ${i} of ${pages}`, W - M, 820, { align: 'right' }); }
+  for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(130); doc.text(`Page ${i} of ${pages}`, W - M, 820, { align: 'right' }); if (meta.footer) { doc.setFontSize(fitFont(doc, meta.footer, W - 2 * M - 70, 8, 5)); doc.text(meta.footer, M, 820); } }
   return doc;
 }
 export async function downloadShiftPdf(s, meta) {

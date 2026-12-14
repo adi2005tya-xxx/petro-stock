@@ -4,9 +4,11 @@ import AddDebt from './pages/AddDebt.jsx';
 import Customers from './pages/Customers.jsx';
 import Close from './pages/Close.jsx';
 import Workers from './pages/Workers.jsx';
-import { Icon } from './components.jsx';
+import { Icon, BrandMark } from './components.jsx';
 import { getAuth } from './api.js';
 import { useShift } from './rates.js';
+import { useSettings, useLoadSettings, pumpName } from './settings.js';
+import { PUMP_TYPES, FONTS } from '../shared/brand.js';
 
 const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 
@@ -14,6 +16,12 @@ export default function App() {
   const [auth, setAuth] = useState(getAuth);
   const [tab, setTab] = useState('add');
   const shift = useShift(tab, !!auth);
+  const cfg = useSettings();
+  useLoadSettings(!!auth);
+  const [closing, setClosing] = useState(false);          // the date / shift bar only shows while a shift is being closed
+  useEffect(() => { const f = (e) => setClosing(!!e.detail); window.addEventListener('closing', f); return () => window.removeEventListener('closing', f); }, []);
+  useEffect(() => { if (tab !== 'close') setClosing(false); }, [tab]);
+  const type = PUMP_TYPES[cfg.type] || PUMP_TYPES.OTHER;
 
   // The bottom bar hides while you scroll down and comes back when you scroll up, reach the bottom, or the page is short.
   useEffect(() => {
@@ -41,9 +49,13 @@ export default function App() {
   const tabs = [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user']] : [])];
   return (
     <div>
-      <header className="appbar">
-        <div className="bartitle">{shift ? `${shortDate(shift.date)} · Shift ${shift.no}` : ' '}</div>
-        <div id="bar-extra" />
+      <header className={'appbar' + (closing ? ' closing' : ' branded')}>
+        <div className="barclose"><div className="bartitle">{shift ? `${shortDate(shift.date)} · Shift ${shift.no}` : ' '}</div><div id="bar-extra" /></div>
+        <div className="barbrand">
+          <BrandMark logo={cfg.logo_left} text={type.short} side="l" />
+          <div className="barname" style={{ color: cfg.heading_color, fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
+          <BrandMark logo={cfg.logo_right} text="" side="r" />
+        </div>
       </header>
       <main>
         {tab === 'add' && <AddDebt role={role} />}
@@ -51,6 +63,7 @@ export default function App() {
         {tab === 'cust' && role !== 'sales' && <Customers role={role} />}
         {tab === 'work' && role !== 'sales' && <Workers role={role} />}
       </main>
+      {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
       {tabs.length > 1 && <nav className="tabbar"><div className="tabbar-in">
         {tabs.map(([k, label, icon]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
       </div></nav>}

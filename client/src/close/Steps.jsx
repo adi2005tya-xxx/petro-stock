@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
-import { NOZZLES, TANKS, FUELS, BIG_JUMP_LITRES } from '../config.js';
+import { NOZZLES, TANKS, FUELS, BIG_JUMP_LITRES as BIG_DEFAULT } from '../config.js';
+import { useSettings } from '../settings.js';
 import { Icon } from '../components.jsx';
 import { fmtL, fmtR, num } from './fmt.js';
 import { describeDip } from './dip.js';
@@ -70,6 +71,7 @@ const getLabels = () => { try { return JSON.parse(localStorage.getItem(LABELS)) 
 const setLabel = (label, id) => { try { localStorage.setItem(LABELS, JSON.stringify({ ...getLabels(), [label]: id })); } catch { /* ignore */ } };
 
 function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, inputRef, onEnter }) {
+  const BIG_JUMP_LITRES = useSettings().calc.big_jump;
   const [cl, setCl] = useState(m.closing ?? '');
   useEffect(() => { setCl(m.closing ?? ''); }, [m.closing]);
   const closing = num(cl), litres = closing != null && m.opening != null ? Math.round((closing - m.opening) * 1000) / 1000 : null;
@@ -89,6 +91,7 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
 }
 
 export function MeterStep({ data, act, onReady, onAdvance }) {
+  const BIG_JUMP_LITRES = useSettings().calc.big_jump;
   const [scanning, setScanning] = useState(false);
   const refs = useRef([]);
   const nextRow = (i) => { if (i < NOZZLES.length - 1) refs.current[i + 1]?.focus(); else onAdvance?.(); };     // → on the keyboard: next meter, then next step

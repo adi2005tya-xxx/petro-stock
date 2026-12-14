@@ -4,7 +4,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 
 export const getAuth = () => read(AUTH, null);
 export const setAuth = (a) => write(AUTH, a);
-export const clearAuth = () => { try { localStorage.removeItem(AUTH); } catch {} };
+export const clearAuth = () => { try { localStorage.removeItem(AUTH); localStorage.removeItem('pump-settings-v1'); } catch {} };
 
 export async function api(path, { method = 'GET', body } = {}) {
   const a = getAuth();

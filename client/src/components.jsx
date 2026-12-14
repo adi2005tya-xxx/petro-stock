@@ -3,6 +3,12 @@ import { createPortal } from 'react-dom';
 import { clearAuth } from './api.js';
 import { ROLE_LABEL } from './config.js';
 
+// The firm / oil-company mark in the top bar: the uploaded logo, else the pump type's name as a badge.
+export function BrandMark({ logo, text, side }) {
+  if (logo) return <img className={'brandlogo ' + side} src={logo} alt="" />;
+  return text ? <span className={'brandbadge ' + side}>{text}</span> : <span className={'brandlogo ' + side} />;
+}
+
 export function SignOut({ role }) {
   return <div className="signout"><small className="muted">{ROLE_LABEL[role]}</small><button onClick={() => { clearAuth(); location.reload(); }}>Sign out</button></div>;
 }

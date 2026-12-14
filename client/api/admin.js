@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { query, init, errMsg } from './_lib/db.js';
 import { authed, sign } from './_lib/auth.js';
+import { mergeSettings } from '../shared/brand.js';
 import { hashPw, genPassword, cleanUsername, slug, KINDS, FUEL_CHOICES } from './_lib/users.js';
 
 // Admin portal API (platform admin only): pumps, their machines / meters / tanks (the naming), and the logins of owner, managers, workers.
@@ -19,7 +20,7 @@ async function detail(pumpId) {
   const machines = (await query('SELECT id, name, position FROM pump_machines WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
   const meters = (await query('SELECT id, machine_id, name, fuel, tank_id, position FROM pump_meters WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
   const users = (await query('SELECT id, role, name, username, active, last_login FROM pump_users WHERE pump_id=$1 ORDER BY (role=\'owner\') DESC, (role=\'manager\') DESC, lower(name)', [pumpId])).rows;
-  return { pump, tanks, machines: machines.map((m) => ({ ...m, meters: meters.filter((x) => x.machine_id === m.id) })), users };
+  return { pump: { ...pump, settings: mergeSettings(pump.settings) }, tanks, machines: machines.map((m) => ({ ...m, meters: meters.filter((x) => x.machine_id === m.id) })), users };
 }
 
 async function uniqueCode(base) {
@@ -60,9 +61,15 @@ export default async function handler(req, res) {
 
     const user = authed(req, res, ['admin']); if (!user) return;
 
+    if (req.method === 'POST' && b.action === 'save_settings') {
+      const id = Number(b.id); const p = (await query('SELECT id FROM pumps WHERE id=$1', [id])).rows[0]; if (!p) return fail(res, 'Pump not found', 404);
+      await query('UPDATE pumps SET settings=$1::jsonb WHERE id=$2', [JSON.stringify(mergeSettings(b.settings)), id]);
+      return res.json(await detail(id));
+    }
+
     if (req.method === 'GET') {
       if (req.query.pump) { const d = await detail(Number(req.query.pump)); return d ? res.json(d) : fail(res, 'Pump not found', 404); }
-      const r = await query(`SELECT p.*, (SELECT count(*) FROM pump_machines m WHERE m.pump_id=p.id)::int AS machines, (SELECT count(*) FROM pump_meters m WHERE m.pump_id=p.id)::int AS meters,
+      const r = await query(`SELECT p.id, p.code, p.name, p.owner_name, p.phone, p.address, p.city, p.active, p.created_at, (SELECT count(*) FROM pump_machines m WHERE m.pump_id=p.id)::int AS machines, (SELECT count(*) FROM pump_meters m WHERE m.pump_id=p.id)::int AS meters,
         (SELECT count(*) FROM pump_users u WHERE u.pump_id=p.id AND u.active)::int AS people FROM pumps p ORDER BY p.created_at DESC, p.id DESC`);
       return res.json({ pumps: r.rows });
     }

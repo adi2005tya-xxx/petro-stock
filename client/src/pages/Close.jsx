@@ -9,6 +9,7 @@ import ShiftReport from '../close/Report.jsx';
 import Statements from '../close/Statements.jsx';
 import { downloadShiftPdf } from '../close/pdf.js';
 import { fmtDate, fmtR } from '../close/fmt.js';
+import { useSettings, pumpName } from '../settings.js';
 
 const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Salesperson', 'Credit', 'Other sales', 'Report'];
 
@@ -88,6 +89,9 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const [locking, setLocking] = useState(false);
   const [barSlot, setBarSlot] = useState(null);
   useEffect(() => setBarSlot(document.getElementById('bar-extra')), []);
+  useEffect(() => { window.dispatchEvent(new CustomEvent('closing', { detail: true })); return () => window.dispatchEvent(new CustomEvent('closing', { detail: false })); }, []);
+  const F = useSettings().features;
+  const nxt = (s) => (s + 1 === 5 && !F.extras ? 6 : s + 1), prv = (s) => (s - 1 === 5 && !F.extras ? 4 : s - 1);   // "Other sales" can be switched off
 
   useEffect(() => { api('workers').then((d) => setWorkers(d.workers)).catch(() => {}); }, []);
   const act = async (body) => {
@@ -113,7 +117,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   // The keyboard's → / Enter key: go to the next step as soon as this step is complete (it waits a moment for the last value to be saved).
   function advance() {
     const from = stepRef.current; let n = 0;
-    const t = setInterval(() => { n++; if (stepRef.current !== from) return clearInterval(t); if (okRef.current) { clearInterval(t); setStep(from + 1); } else if (n > 15) clearInterval(t); }, 200);
+    const t = setInterval(() => { n++; if (stepRef.current !== from) return clearInterval(t); if (okRef.current) { clearInterval(t); setStep(nxt(from)); } else if (n > 15) clearInterval(t); }, 200);
   }
   async function lock() {
     setLocking(true); setErr(''); setProblems([]);
@@ -126,7 +130,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     <>
       {barSlot && createPortal(
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
-          <div className="stepper">{STEPS.map((t, i) => <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span></button>)}</div></div>, barSlot)}
+          <div className="stepper">{STEPS.map((t, i) => (i === 5 && !F.extras ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span></button>))}</div></div>, barSlot)}
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
       {step === 1 && <DipStep data={data} act={act} onAdvance={advance} />}
@@ -140,10 +144,10 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       </>)}
       {step < 6 && (
         <div className="wizbar">
-          <button disabled={step === 0} onClick={() => setStep(step - 1)}>← Back</button>
-          <button className="primary" disabled={!ok} onClick={() => setStep(step + 1)}>{ok ? 'Next →' : hint}</button>
+          <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
+          <button className="primary" disabled={!ok} onClick={() => setStep(nxt(step))}>{ok ? 'Next →' : hint}</button>
         </div>)}
-      {step === 6 && <div className="wizbar"><button onClick={() => setStep(5)}>← Back</button><button className="primary" disabled={locking} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
+      {step === 6 && <div className="wizbar"><button onClick={() => setStep(prv(6))}>← Back</button><button className="primary" disabled={locking} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
     </>
   );
 }
@@ -153,7 +157,8 @@ function Closed({ data, setData, role, onExit }) {
   const [msg, setMsg] = useState('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const s = data.summary, sh = data.shift;
-  async function pdf() { setPdfBusy(true); try { await downloadShiftPdf(s, { lockedBy: sh.locked_by, lockedAt: sh.locked_at }); } catch (e) { setMsg('Could not make the PDF: ' + e.message); } setPdfBusy(false); }
+  const cfg = useSettings(), F = cfg.features;
+  async function pdf() { setPdfBusy(true); try { await downloadShiftPdf(s, { lockedBy: sh.locked_by, lockedAt: sh.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text }); } catch (e) { setMsg('Could not make the PDF: ' + e.message); } setPdfBusy(false); }
   async function edit() {
     const reason = window.prompt('Why do you need to change this closed shift? (kept in the history)');
     if (!reason) return;
@@ -166,12 +171,12 @@ function Closed({ data, setData, role, onExit }) {
         <div className="okmark"><Icon name="check" size={42} /></div>
         <h2>Shift closed</h2>
         <p style={{ margin: 0 }}><b>Shift {sh.shift_no}</b> · {fmtDate(sh.shift_date)}</p>
-        <button className="primary big" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download PDF report'}</button>
+        {F.pdf && <button className="primary big" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download PDF report'}</button>}
         <div className="row okrow"><button onClick={edit}>Edit</button><button onClick={onExit}>Done</button></div>
         {msg && <p className="err">{msg}</p>}
       </div>
       <ShiftReport s={s} />
-      <Statements data={data} act={act} />
+      {F.whatsapp && <Statements data={data} act={act} />}
     </>
   );
 }

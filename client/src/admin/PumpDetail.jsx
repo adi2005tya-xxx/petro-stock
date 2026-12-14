@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { adminGet, adminPost, slugOf, FUELS } from './adminApi.js';
 import { Editable } from './Parts.jsx';
+import SettingsSheet from './SettingsSheet.jsx';
 
 const KIND = { owner: 'Owner', manager: 'Managers', worker: 'Workers' };
 
@@ -21,11 +22,12 @@ export default function PumpDetail({ id, onCred, onChanged }) {
       <div className="card">
         <div className="step"><h3>{pump.name}</h3><span className={'badge ' + (pump.active ? 'ok' : 'warn')}>{pump.active ? 'Active' : 'Disabled'}</span></div>
         <small className="muted">{[pump.city, pump.address].filter(Boolean).join(' · ')}{pump.phone ? ' · ' + pump.phone : ''} · link <b>/{pump.code}</b></small>
-        <div className="seg">{[['machines', 'Machines'], ['people', 'People'], ['about', 'Details']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+        <div className="seg">{[['machines', 'Machines'], ['people', 'People'], ['sheet', 'Settings'], ['about', 'Details']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       </div>
       {err && <p className="err">{err}</p>}
       {tab === 'machines' && <Machines d={d} act={act} />}
       {tab === 'people' && <People d={d} act={act} />}
+      {tab === 'sheet' && <SettingsSheet d={d} act={act} />}
       {tab === 'about' && <About d={d} act={act} />}
     </>
   );
