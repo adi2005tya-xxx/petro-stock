@@ -97,9 +97,27 @@ export async function makeShiftPdf(s, meta = {}) {
   const head = { fillColor: rgb, textColor: 255, fontSize: 9 };
   const section = (t, x = ML) => { y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > limit - 60) { y = newPage(); } doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(t, x, y); y += 5; };
   const tableMargin = (left, right) => ({ left, right, top: TOP, bottom: BOT + FOOT });
-  const table = (o) => {
+  // a section's border: a box round the table, a thicker or dashed one, or lines round every cell
+  const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const borderOf = (sec) => {
+    const b = (sec && sec.border) || { style: 'none' }, c = hexRgb(b.color || '#64748b');
+    if (b.style === 'box') return { tableLineWidth: 0.9, tableLineColor: c };
+    if (b.style === 'thick') return { tableLineWidth: 2.2, tableLineColor: c };
+    if (b.style === 'dashed') return { tableLineWidth: 0.9, tableLineColor: c, dash: true };
+    if (b.style === 'grid') return { theme: 'grid', tableLineWidth: 0.9, tableLineColor: c, cellLine: { lineWidth: 0.4, lineColor: c } };
+    return {};
+  };
+  // draws one table with the section's border (dashes are switched on only while this table is drawn)
+  const draw = (opts, sec) => {
+    const bo = borderOf(sec), { dash, cellLine, ...bopts } = bo;
+    if (cellLine) opts = { ...opts, styles: { ...opts.styles, ...cellLine } };
+    if (dash) doc.setLineDashPattern([3, 2], 0);
+    autoTable(doc, { ...opts, ...bopts });
+    if (dash) doc.setLineDashPattern([], 0);
+  };
+  const table = (o, sec) => {
     const fit = autofit(doc, { head: o.head, body: o.body, avail: CW, max: maxFont });
-    autoTable(doc, { startY: y, margin: tableMargin(ML, MR), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; }, ...o });
+    draw({ startY: y, margin: tableMargin(ML, MR), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; }, ...o }, sec);
     y = doc.lastAutoTable.finalY;
   };
   const meters = [...s.meters].sort((a, b) => (a.fuel === b.fuel ? a.nozzle_id - b.nozzle_id : a.fuel === 'Petrol' ? -1 : 1));
@@ -160,11 +178,11 @@ export async function makeShiftPdf(s, meta = {}) {
   if (final && tsec && ci >= 0) { secs[ci] = { ...tsec, id: 'collection', asTally: true }; secs = secs.filter((x) => x !== tsec); }
   else if (!final) secs = secs.filter((x) => x.id !== 'tally');
   const shown = secs.map((x) => ({ sec: x, t: x.asTally ? build.tally(x) : build[x.id](x) })).filter((x) => x.t);
-  const half = (title, t, left, right, top) => {
+  const half = (title, t, left, right, top, sec) => {
     const fit = autofit(doc, { head: t.head, body: t.body, avail: halfAvail, max: maxFont });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(title, left, top - 5);
-    autoTable(doc, { startY: top, margin: tableMargin(left, right), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, head: t.head, body: t.body,
-      didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; } });
+    draw({ startY: top, margin: tableMargin(left, right), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, head: t.head, body: t.body,
+      didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = (fit.columnStyles[d.column.index] || {}).halign || 'left'; } }, sec);
     return doc.lastAutoTable.finalY;
   };
   for (let i = 0; i < shown.length; i++) {
@@ -175,11 +193,11 @@ export async function makeShiftPdf(s, meta = {}) {
       const stacked = a.t.body.length > 22 || b.t.body.length > 22 || tight(a.t) || tight(b.t);
       if (!stacked) {
         y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > limit - 150) { y = newPage(); }
-        const top = y + 5, e1 = half(a.sec.title, a.t, ML, W - midX + 6, top), e2 = half(b.sec.title, b.t, midX + 6, MR, top);
+        const top = y + 5, e1 = half(a.sec.title, a.t, ML, W - midX + 6, top, a.sec), e2 = half(b.sec.title, b.t, midX + 6, MR, top, b.sec);
         doc.lastAutoTable.finalY = Math.max(e1, e2); i++; continue;
       }
     }
-    section(a.sec.title); table(a.t);
+    section(a.sec.title); table(a.t, a.sec);
   }
 
   if (R.page_numbers || meta.footer) {

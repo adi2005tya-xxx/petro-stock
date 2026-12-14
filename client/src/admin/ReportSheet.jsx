@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { mergeReport, SECTION_DEFS, TEXT_SIZES, SAMPLE_SUMMARY, SAMPLE_TALLY } from '../../shared/report.js';
+import { mergeReport, SECTION_DEFS, TEXT_SIZES, BORDERS, SAMPLE_SUMMARY, SAMPLE_TALLY } from '../../shared/report.js';
 import { mergeSettings as mergeAll, leftLogo } from '../../shared/brand.js';
 import { Grid, Row } from './xl.jsx';
 
@@ -94,12 +94,14 @@ export default function ReportSheet({ d, act }) {
           <Row><td className="ro b">Text size</td><td><select value={r.text_size} onChange={(e) => set('text_size', e.target.value)}>{Object.entries(TEXT_SIZES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td><td className="ro muted">Text always shrinks to fit, never cut</td></Row>
         </Grid>
 
-        <Grid title="Sections — top to bottom" heads={['Show', 'Section', 'Title in the PDF', 'Columns', 'Order']}>
+        <Grid title="Sections — top to bottom" heads={['Show', 'Section', 'Title in the PDF', 'Border', 'Border colour', 'Columns', 'Order']}>
           {r.sections.map((s, i) => (
             <Row key={s.id} cls={(s.show ? '' : 'off ') + (sel === s.id ? 'xpicked' : '')}>
               <td><select value={s.show ? 'yes' : 'no'} onChange={(e) => setSec(s.id, { show: e.target.value === 'yes' })}><option value="yes">Yes</option><option value="no">No</option></select></td>
               <td className="ro b">{SECTION_DEFS[s.id].title}</td>
               <td><input value={s.title} maxLength={40} onChange={(e) => setSec(s.id, { title: e.target.value })} /></td>
+              <td><select value={s.border.style} onChange={(e) => setSec(s.id, { border: { ...s.border, style: e.target.value } })}>{Object.entries(BORDERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
+              <td><input type="color" value={s.border.color} onChange={(e) => setSec(s.id, { border: { ...s.border, color: e.target.value } })} /></td>
               <td className="ro"><button className="xb" onClick={() => setSel(s.id)}>{s.cols.filter((c) => c.show).length} of {s.cols.length} ▸</button></td>
               <td className="act"><button className="xb" aria-label={`Move ${s.title} up`} disabled={i === 0} onClick={() => moveSec(i, i - 1)}>▲</button> <button className="xb" aria-label={`Move ${s.title} down`} disabled={i === r.sections.length - 1} onClick={() => moveSec(i, i + 1)}>▼</button></td>
             </Row>))}

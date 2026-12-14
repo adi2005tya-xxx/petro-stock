@@ -74,6 +74,7 @@ function TallyShift({ id, onDone }) {
   const cfg = useSettings();
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 960px)').matches);
   useEffect(() => { const m = window.matchMedia('(min-width: 960px)'), f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  const [open, setOpen] = useState({});            // which workers' note boxes are open
   const rowsRef = useRef({});
   useEffect(() => { api('shifts?id=' + id).then((x) => { setD(x); setVals(Object.fromEntries(x.tally.rows.map((r) => [r.name, { handed: r.handed ?? '', note: r.note || '' }]))); }).catch((e) => setErr(e.message)); }, [id]);
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
@@ -108,21 +109,29 @@ function TallyShift({ id, onDone }) {
       </div>
       {err && <div className="warnbox bad">{err}</div>}
       <div className="card">
-        <div className="tallytable">
-          <div className="trow thead"><span>Worker</span><span>Needed</span><span>Cash counted</span><span>Difference</span></div>
-          {t.rows.map((r) => { const h = handedOf(r), df = h == null ? null : h - r.needed; return (
-            <div key={r.name} className="trow">
-              <span className="tname"><b>{r.name}</b></span>
-              <span className="tneed" data-l="Needed">{fmtR(r.needed)}</span>
-              <span className="tin" data-l="Cash counted">{done ? <b>{fmtR(r.handed)}</b> : (<>
-                <input inputMode="decimal" placeholder="₹ counted" aria-label={`Cash counted from ${r.name}`} value={vals[r.name]?.handed ?? ''} onChange={(e) => set(r.name, 'handed', e.target.value)} onBlur={save} />
-                <button className="mini" onClick={() => { set(r.name, 'handed', String(r.needed)); setTimeout(save, 50); }}>= needed</button></>)}</span>
-              <span className={'tdiff ' + (df == null ? '' : diffClass(df))} data-l="Difference">{df == null ? '—' : diffText(df)}</span>
-              {!done && <input className="tnote" placeholder="Note (optional)" value={vals[r.name]?.note ?? ''} onChange={(e) => set(r.name, 'note', e.target.value)} onBlur={save} />}
-              {done && r.note && <small className="tnote muted">{r.note}</small>}
+        <div className="tw-list">
+          {t.rows.map((r) => { const h = handedOf(r), df = h == null ? null : h - r.needed, hasNote = !!(vals[r.name]?.note) || open[r.name]; return (
+            <div key={r.name} className="tw">
+              <div className="tw-name">{r.name}</div>
+              <div className="tw-line"><span>Needed</span><b>{fmtR(r.needed)}</b></div>
+              <div className="tw-line"><span>Collected</span>
+                {done ? <b>{fmtR(r.handed)}</b> : (
+                  <span className="tw-in">
+                    <input inputMode="decimal" placeholder="₹" aria-label={`Collected from ${r.name}`} value={vals[r.name]?.handed ?? ''} onChange={(e) => set(r.name, 'handed', e.target.value)} onBlur={save} />
+                    <button type="button" className="mini" onClick={() => { set(r.name, 'handed', String(r.needed)); setTimeout(save, 50); }}>= needed</button>
+                  </span>)}</div>
+              <div className="tw-line net"><span>Net</span><b className={df == null ? '' : diffClass(df)}>{df == null ? '—' : diffText(df)}</b></div>
+              {!done && (hasNote
+                ? <input className="tw-note" placeholder="Note" value={vals[r.name]?.note ?? ''} onChange={(e) => set(r.name, 'note', e.target.value)} onBlur={save} />
+                : <button type="button" className="tw-addnote" onClick={() => setOpen({ ...open, [r.name]: true })}>＋ note</button>)}
+              {done && r.note && <small className="muted">“{r.note}”</small>}
             </div>); })}
-          <div className="trow ttotal"><span><b>Total</b></span><span data-l="Needed"><b>{fmtR(totalNeed)}</b></span><span data-l="Cash counted"><b>{filled.length ? fmtR(totalHanded) : '—'}</b></span>
-            <span className={'tdiff ' + (allIn ? diffClass(diff) : '')} data-l="Difference"><b>{allIn ? diffText(diff) : `${t.rows.length - filled.length} left`}</b></span></div>
+          <div className="tw total">
+            <div className="tw-name">Total</div>
+            <div className="tw-line"><span>Needed</span><b>{fmtR(totalNeed)}</b></div>
+            <div className="tw-line"><span>Collected</span><b>{filled.length ? fmtR(totalHanded) : '—'}</b></div>
+            <div className="tw-line net"><span>Net</span><b className={allIn ? diffClass(diff) : ''}>{allIn ? diffText(diff) : `${t.rows.length - filled.length} left`}</b></div>
+          </div>
         </div>
         {!t.rows.length && <p className="muted">No worker sales in this shift.</p>}
         {done ? (

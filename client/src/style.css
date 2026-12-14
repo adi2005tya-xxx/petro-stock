@@ -718,3 +718,19 @@ table.xl .xb{white-space:nowrap}
 .pdfpane iframe{width:100%;height:calc(100vh - 150px);min-height:520px;border:1px solid var(--line);border-radius:10px;background:#525659}
 .pdfblank{display:grid;place-items:center;height:520px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);background:var(--surface)}
 .pdfbar a.mini{padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);text-decoration:none;font-weight:600;font-size:13px}
+
+/* tally: one simple block per worker  (Name / Needed / Collected  [= needed] / Net) */
+.tw-list{display:flex;flex-direction:column;gap:10px}
+.tw{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.tw.total{background:var(--surface);border-width:2px}
+.tw-name{font-size:17px;font-weight:800}
+.tw-line{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:8px;font-size:15px}
+.tw-line>span:first-child{color:var(--muted);font-size:14px}
+.tw-line>b{font-size:16px;overflow-wrap:anywhere}
+.tw-line.net{padding-top:6px;border-top:1px dashed var(--line)}
+.tw-line.net>b{font-size:17px}
+.tw-in{display:flex;align-items:center;gap:8px;min-width:0}
+.tw-in input{flex:1;min-width:0;height:42px;padding:0 12px;font-size:17px}
+.tw-in .mini{flex:none;padding:9px 12px;font-size:13px}
+.tw-note{height:36px;padding:0 10px;font-size:14px}
+.tw-addnote{all:unset;cursor:pointer;color:var(--brand-700);font-size:13px;font-weight:600;align-self:flex-start;padding:2px 0}

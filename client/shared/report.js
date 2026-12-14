@@ -11,7 +11,8 @@ export const SECTION_DEFS = {
 export const SECTION_ORDER = Object.keys(SECTION_DEFS);
 export const TEXT_SIZES = { small: 'Small', normal: 'Normal', large: 'Large' };
 
-const section = (id) => ({ id, show: true, title: SECTION_DEFS[id].title, cols: SECTION_DEFS[id].cols.map(([c, label]) => ({ id: c, show: true, label })) });
+export const BORDERS = { none: 'No border', box: 'Thin box', thick: 'Thick box', grid: 'Grid (every cell)', dashed: 'Dashed box' };
+const section = (id) => ({ id, show: true, border: { style: 'none', color: '#64748b' }, title: SECTION_DEFS[id].title, cols: SECTION_DEFS[id].cols.map(([c, label]) => ({ id: c, show: true, label })) });
 // header: a letterhead on top of the PDF (company + firm logos, up to 3 lines, or one banner image).
 // page: print area in millimetres from the edge of the A4 sheet, and an optional A4 sheet (scan of the pre-printed paper) drawn behind everything.
 export const DEFAULT_REPORT = { title: 'Shift Report', date_line: true, closed_by: true, page_numbers: true, head_color: '#0f7a3d', text_size: 'normal',
@@ -36,7 +37,8 @@ export function mergeReport(raw) {
     }
     for (const [cid, label] of def.cols) if (!have.has(cid)) cols.push({ id: cid, show: true, label });
     if (!cols.some((c) => c.show)) cols.forEach((c) => { c.show = true; });
-    sections.push({ id: x.id, show: x.show !== false, title: str(x.title, 40, def.title), cols });
+    const bd = x.border || {};
+    sections.push({ id: x.id, show: x.show !== false, border: { style: BORDERS[bd.style] ? bd.style : 'none', color: /^#[0-9a-f]{6}$/i.test(String(bd.color || '')) ? bd.color : '#64748b' }, title: str(x.title, 40, def.title), cols });
   }
   for (const id of SECTION_ORDER) if (!seen.has(id)) sections.push(section(id));
   return {
