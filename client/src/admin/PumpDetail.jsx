@@ -11,7 +11,7 @@ export default function PumpDetail({ id, onCred, onChanged }) {
   useEffect(() => { adminGet('?pump=' + id).then(setD).catch((e) => setErr(e.message)); }, [id]);
   async function act(body) {
     setErr('');
-    try { const r = await adminPost(body); if (r.credentials) onCred({ ...r.credentials, name: r.credentials.name || undefined }, r.pump.name); setD(r); onChanged?.(); return r; }
+    try { const r = await adminPost(body); if (r.credentials) onCred({ ...r.credentials, name: r.credentials.name || undefined, code: r.pump.code }, r.pump.name); setD(r); onChanged?.(); return r; }
     catch (e) { setErr(e.message); return null; }
   }
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
@@ -20,7 +20,7 @@ export default function PumpDetail({ id, onCred, onChanged }) {
     <>
       <div className="card">
         <div className="step"><h3>{pump.name}</h3><span className={'badge ' + (pump.active ? 'ok' : 'warn')}>{pump.active ? 'Active' : 'Disabled'}</span></div>
-        <small className="muted">{[pump.city, pump.address].filter(Boolean).join(' · ')}{pump.phone ? ' · ' + pump.phone : ''} · code <b>{pump.code}</b></small>
+        <small className="muted">{[pump.city, pump.address].filter(Boolean).join(' · ')}{pump.phone ? ' · ' + pump.phone : ''} · link <b>/{pump.code}</b></small>
         <div className="seg">{[['machines', 'Machines'], ['people', 'People'], ['about', 'Details']].map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       </div>
       {err && <p className="err">{err}</p>}

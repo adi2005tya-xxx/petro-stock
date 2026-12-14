@@ -14,7 +14,7 @@ const ROLE_TEXT = { owner: 'Owner', manager: 'Manager', worker: 'Worker' };
 // The login that was just created or reset. The password is shown only now.
 export function CredentialSheet({ cred, pumpName, onClose }) {
   const [copied, setCopied] = useState(false);
-  const text = `${pumpName ? pumpName + '\n' : ''}Login for ${cred.name || cred.username}${cred.role ? ' (' + ROLE_TEXT[cred.role] + ')' : ''}\nLink: ${location.origin}\nUsername: ${cred.username}\nPassword: ${cred.password}`;
+  const text = `${pumpName ? pumpName + '\n' : ''}Login for ${cred.name || cred.username}${cred.role ? ' (' + ROLE_TEXT[cred.role] + ')' : ''}\nLink: ${location.origin}${cred.code ? '/' + cred.code : ''}\nUsername: ${cred.username}\nPassword: ${cred.password}`;
   const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); } catch { window.prompt('Copy this', text); } };
   return createPortal(
     <div className="modal"><div className="modalcard credcard">

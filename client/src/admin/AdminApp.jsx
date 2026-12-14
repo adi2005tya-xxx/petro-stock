@@ -58,7 +58,7 @@ export default function AdminApp() {
       </header>
       <main className="adminmain">
         {view.name === 'list' && <PumpList refreshKey={refresh} onAdd={() => setView({ name: 'add' })} onOpen={(id) => setView({ name: 'pump', id })} />}
-        {view.name === 'add' && <AddPump onCreated={(r) => { setCred({ ...r.credentials, pump: r.pump.name }); setView({ name: 'pump', id: r.pump.id }); }} />}
+        {view.name === 'add' && <AddPump onCreated={(r) => { setCred({ ...r.credentials, pump: r.pump.name, code: r.pump.code }); setView({ name: 'pump', id: r.pump.id }); }} />}
         {view.name === 'pump' && <PumpDetail key={view.id} id={view.id} onCred={(c, pump) => setCred({ ...c, pump })} onChanged={() => setRefresh((n) => n + 1)} />}
       </main>
       {cred && <CredentialSheet cred={cred} pumpName={cred.pump} onClose={() => setCred(null)} />}
