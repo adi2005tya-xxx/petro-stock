@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { clearAuth } from './api.js';
+import { ROLE_LABEL } from './config.js';
+
+export function SignOut({ role }) {
+  return <div className="signout"><small className="muted">{ROLE_LABEL[role]}</small><button onClick={() => { clearAuth(); location.reload(); }}>Sign out</button></div>;
+}
 
 const PATHS = {
   plus: <path d="M12 5v14M5 12h14" />,

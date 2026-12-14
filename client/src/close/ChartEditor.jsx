@@ -15,7 +15,7 @@ export default function ChartEditor() {
   return (
     <div className="card">
       <h3>Tank dip charts</h3>
-      <p className="muted" style={{ margin: 0 }}>{own ? `This tank uses your chart (${own} rows).` : 'This tank uses the assumed 70 KL chart (300 cm dia × 1050 cm).'} Paste a new one to replace it.</p>
+      <p className="muted" style={{ margin: 0 }}>{own ? `This tank uses your chart (${own} rows).` : 'This tank uses the 20 KL tank chart (210 cm dia × 625 cm).'} Paste a new one to replace it.</p>
       <select value={tank} onChange={(e) => { setTank(e.target.value); setMsg(''); }}>{TANKS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
       <textarea rows={6} placeholder={'DIP  VOLUME  DIFF\n1  23.95  2.40\n2  67.91  4.40'} value={text} onChange={(e) => setText(e.target.value)} />
       {msg && <p className={/^Saved/.test(msg) ? 'pos' : 'err'} style={{ margin: 0 }}>{msg}</p>}

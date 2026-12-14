@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import ChartEditor from '../close/ChartEditor.jsx';
+import { SignOut } from '../components.jsx';
 
 const ROLE = { salesperson: 'Salesperson', manager: 'Manager', other: 'Other' };
 
-export default function Workers() {
+export default function Workers({ role }) {
   const [list, setList] = useState(null);
   const [f, setF] = useState({ name: '', phone: '', role: 'salesperson' });
   const [err, setErr] = useState('');
@@ -31,9 +32,9 @@ export default function Workers() {
             <div><b>{w.name}</b><small>{ROLE[w.role]}{w.phone ? ' · ' + w.phone : ''}{w.active ? '' : ' · not working'}</small></div>
             <button className="mini" onClick={() => toggle(w)}>{w.active ? 'Remove' : 'Bring back'}</button>
           </div>))}
-        <small className="muted">Monthly attendance comes next.</small>
       </div>
       <ChartEditor />
+      <SignOut role={role} />
     </>
   );
 }

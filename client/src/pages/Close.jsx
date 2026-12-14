@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
@@ -59,7 +60,6 @@ export default function Close({ role }) {
         </div>) : (
         <div className="card">
           <h3>Close a shift</h3>
-          <p className="muted" style={{ margin: 0 }}>{next.first ? 'First time: you will type the opening readings and stock once. After that everything carries over from the last shift.' : 'Opening readings and stock come from the last closed shift.'}</p>
           <div className="row">
             <label className="lbl">Date<input type="date" value={so.date} onChange={(e) => setStartOpts({ ...startOpts, date: e.target.value })} /></label>
             <label className="lbl">Shift<select value={so.no} onChange={(e) => setStartOpts({ ...startOpts, no: Number(e.target.value) })}><option value={1}>Shift 1</option><option value={2}>Shift 2</option></select></label>
@@ -86,6 +86,8 @@ function Wizard({ data, setData, role, onExit }) {
   const [meterReady, setMeterReady] = useState(false);
   const [problems, setProblems] = useState([]);
   const [locking, setLocking] = useState(false);
+  const [barSlot, setBarSlot] = useState(null);
+  useEffect(() => setBarSlot(document.getElementById('bar-extra')), []);
 
   useEffect(() => { api('workers').then((d) => setWorkers(d.workers)).catch(() => {}); }, []);
   const act = async (body) => {
@@ -94,7 +96,7 @@ function Wizard({ data, setData, role, onExit }) {
     catch (e) { setErr(e.message); window.scrollTo({ top: 0, behavior: 'smooth' }); return null; }
   };
   const reload = async () => { try { setData(await api('shifts?id=' + id)); } catch (e) { setErr(e.message); } };
-  async function addWorker(name) { try { const { worker } = await api('workers', { method: 'POST', body: { name } }); setWorkers([...workers, worker]); return true; } catch (e) { setErr(e.message); return false; } }
+  async function addWorker(name) { try { const { worker } = await api('workers', { method: 'POST', body: { name } }); setWorkers((w) => [...w, worker]); return worker; } catch (e) { setErr(e.message); return null; } }
 
   const ok = [
     data.shift.prices_confirmed,
@@ -103,8 +105,7 @@ function Wizard({ data, setData, role, onExit }) {
     data.meters.every((m) => m.worker_id),
     data.entries.every((e) => e.confirmed),
     true, true][step];
-  const hint = ['Confirm the prices to continue', 'Enter the opening stock and dip for each tank', 'Enter a valid closing reading for each nozzle', 'Choose a salesperson for each nozzle',
-    'Confirm every credit / payment entry', '', ''][step];
+  const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Choose salesperson', 'Confirm entries', '', ''][step];
 
   async function lock() {
     setLocking(true); setErr(''); setProblems([]);
@@ -115,11 +116,9 @@ function Wizard({ data, setData, role, onExit }) {
 
   return (
     <>
-      <div className="wiz">
-        <div className="wiztop"><button className="ghost" onClick={onExit}>← Shifts</button><b>Shift {data.shift.shift_no} · {fmtDate(data.shift.shift_date)}</b></div>
-        <div className="stepper">{STEPS.map((s, i) => <button key={s} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={s}><span>{i < step ? '✓' : i + 1}</span></button>)}</div>
-        <h2 className="steptitle">{STEPS[step]}</h2>
-      </div>
+      {barSlot && createPortal(
+        <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
+          <div className="stepper">{STEPS.map((t, i) => <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span></button>)}</div></div>, barSlot)}
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} />}
       {step === 1 && <DipStep data={data} act={act} />}
@@ -130,8 +129,7 @@ function Wizard({ data, setData, role, onExit }) {
       {step === 6 && (<>
         <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
-        <div className="card"><p style={{ margin: 0 }}>Check the numbers above. After locking, a PDF is created and the shift is saved. Changing it later needs a reason.</p>
-          <button className="primary big" disabled={locking} onClick={lock}>{locking ? 'Locking…' : '🔒 Confirm & lock this shift'}</button></div>
+        <div className="card"><button className="primary big" disabled={locking} onClick={lock}>{locking ? 'Locking…' : '🔒 Confirm & lock this shift'}</button></div>
       </>)}
       {step < 6 && (
         <div className="wizbar">
@@ -161,7 +159,6 @@ function Closed({ data, setData, role, onExit }) {
         <div className="okmark"><Icon name="check" size={42} /></div>
         <h2>Shift closed</h2>
         <p style={{ margin: 0 }}><b>Shift {sh.shift_no}</b> · {fmtDate(sh.shift_date)}</p>
-        <small className="muted">Saved by {sh.locked_by} · {new Date(sh.locked_at).toLocaleString('en-IN')}</small>
         <button className="primary big" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download PDF report'}</button>
         <div className="row"><button onClick={edit}>✎ Edit</button><button onClick={onExit}>Done</button></div>
         {msg && <p className="err">{msg}</p>}

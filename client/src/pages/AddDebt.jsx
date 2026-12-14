@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, inr, queueEntry, flushPending, pendingCount } from '../api.js';
 import { useRates } from '../rates.js';
 import { useBackStep } from '../nav.js';
-import { Avatar, PhotoAvatar, Icon } from '../components.jsx';
+import { Avatar, PhotoAvatar, Icon, SignOut } from '../components.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -139,6 +139,7 @@ export default function AddDebt({ role, onSaved }) {
             <div className="row"><button className="primary" disabled={nn.name.trim().length < 2}>Add customer</button><button type="button" onClick={() => setNn(null)}>Cancel</button></div>
           </form>)}
         {msg && <p className="err">{msg}</p>}
+        {role === 'sales' && <SignOut role={role} />}
       </>) : (<>
         <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>
           <button className="ghost" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>

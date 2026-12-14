@@ -22,7 +22,7 @@ React (Vite) frontend + Vercel serverless functions in `client/api` + free Postg
 Locked shifts are kept as history (past shifts list, PDF re-download). Only the most recent closed shift can be edited, with a reason (audit trail kept).
 After locking, WhatsApp statements can be sent to the customers who had credit/payments in that shift (free click-to-chat links; manager presses Send, then Mark sent).
 Pump layout (meters, tanks, default prices, assumed first openings) is in `client/shared/pump.js`.
-Dip step: type the dip as cm.mm (e.g. 150.7); stock = VOLUME(cm) + mm x DIFF from the tank's dip chart. The assumed 70 KL chart is in `client/shared/dipchart.js`; paste your own chart under Workers > Tank dip charts.
+Dip step: type the dip as cm.mm (e.g. 150.7); stock = VOLUME(cm) + mm x DIFF from the tank's dip chart. The default chart (20 KL tank, 210 cm dia x 625 cm) is in `client/shared/dipchart.js`; paste your own chart under Workers > Tank dip charts.
 Meters step: one scan session reads meter after meter and assigns each reading to the right meter from the last closing readings.
 
 ## Debt ledger

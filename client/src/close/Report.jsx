@@ -9,7 +9,7 @@ export default function ShiftReport({ s }) {
   for (const m of s.meters) if (m.worker && m.litres != null) { const x = (bySales[m.worker] ||= { litres: 0, amount: 0 }); x.litres += m.litres; x.amount += m.amount; }
   return (
     <div className="report">
-      {s.assumed?.length > 0 && <div className="warnbox">These opening values were <b>assumed</b> (first shift): {s.assumed.join(', ')}. The litres and amounts depend on them.</div>}
+      {s.assumed?.length > 0 && <div className="warnbox">Assumed previous values: {s.assumed.join(', ')}</div>}
       <div className="card">
         <h3>1 · Dip &amp; stock</h3>
         {s.stock.map((t) => { const warn = t.variance != null && Math.abs(t.variance) > STOCK_WARN_LITRES; return (
@@ -22,12 +22,11 @@ export default function ShiftReport({ s }) {
             <div className="kv"><span>Dip{t.dip != null ? ` (${fmtL(t.dip)})` : ''}</span><b>{fmtL(t.litres)} L</b></div>
             <div className={'kv' + (warn ? ' neg' : '')}><span>Difference</span><b>{t.variance == null ? '—' : (t.variance > 0 ? '+' : '') + fmtL(t.variance) + ' L'}</b></div>
           </div>); })}
-        {s.stock.some((t) => t.variance != null && Math.abs(t.variance) > STOCK_WARN_LITRES) && <div className="warnbox">Stock difference is more than {STOCK_WARN_LITRES} L. Check the dip, received fuel and meter readings.</div>}
+        {s.stock.some((t) => t.variance != null && Math.abs(t.variance) > STOCK_WARN_LITRES) && <div className="warnbox">Stock difference is over {STOCK_WARN_LITRES} L</div>}
       </div>
 
       <div className="card">
         <h3>2 · Meter readings</h3>
-        <small className="muted">(closing − opening) × price</small>
         {s.meters.map((m) => (
           <div key={m.nozzle_id} className={'blk ' + m.fuel}>
             <div className="step"><b>{m.label}</b><Fuel f={m.fuel} /></div>
@@ -83,7 +82,6 @@ export default function ShiftReport({ s }) {
         <div className="kv total"><span>Total sales</span><b>{fmtR(s.totals.sales)}</b></div>
         <div className="kv"><span>Credit given (debt)</span><b className="neg">− {fmtR(s.totals.debt)}</b></div>
         <div className="kv total"><span>Total after credit</span><b>{fmtR(s.totals.after_debt)}</b></div>
-        {(s.payments.cash > 0 || s.payments.online > 0) && <small className="muted">Old debt paid in this shift: cash {fmtR(s.payments.cash)}, online {fmtR(s.payments.online)} (not included above).</small>}
       </div>
     </div>
   );

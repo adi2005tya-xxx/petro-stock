@@ -239,3 +239,50 @@ h4{margin:6px 0 0;font-size:15px;color:var(--muted)}
 
 .stockbox{display:flex;align-items:baseline;justify-content:space-between;background:var(--brand-50);border-radius:14px;padding:12px 14px}
 .stockbox small{color:var(--muted);font-weight:700;font-size:14px}.stockbox b{font-size:28px;letter-spacing:-.02em}.stockbox b span{font-size:15px;color:var(--muted);font-weight:600}
+
+/* ===== Compact sizing: smaller type, less space ===== */
+body{font-size:14px}
+h2{font-size:19px}h3{font-size:15.5px;font-weight:700}h4{font-size:13px}
+small{font-size:12px}
+main{padding:8px 10px 96px;gap:9px}
+.card{padding:12px;gap:9px;border-radius:15px}
+input,select,textarea{padding:9px 11px;font-size:14.5px;border-radius:12px}
+button{padding:9px 13px;font-size:14px;border-radius:12px}
+.big{padding:12px;font-size:15.5px;border-radius:14px}
+.bigin{font-size:22px;font-weight:700;padding:11px 12px}
+.kv{padding:3px 0}.kv b{font-size:14.5px}.kv.total b{font-size:16px}
+.badge{padding:2px 8px;font-size:12px}.fuel{padding:2px 8px;font-size:11.5px}
+.mini{padding:3px 8px;font-size:12px}
+.calcline{padding:8px 10px;font-size:14px}
+.warnbox{padding:9px 11px;font-size:13px}
+.ratecard{padding:11px 14px;font-size:19px}
+.stockbox{padding:10px 12px}.stockbox b{font-size:24px}
+.entryrow{padding:9px 0}.entryact .primary{padding:7px 12px;font-size:14px}
+.bigtile b{font-size:22px}.bigtile.Debt b{font-size:26px}
+.chip{padding:10px 5px;font-size:14px}
+.keypad button{font-size:22px}
+.big-num{font-size:clamp(28px,5dvh,38px)}
+.rowbtn{font-size:15px;padding:10px 4px}
+.tab{font-size:10.5px;padding:5px 4px;gap:2px}.tab svg{width:21px;height:21px}
+.tabbar{padding-top:4px}
+.stepper .dot{height:28px;font-size:13px}
+.wizbar{padding:8px;gap:8px}.wizbar button{padding:11px 8px;font-size:15px}
+.scanchip{font-size:13px;padding:5px 10px}
+
+/* ===== Top bar: only the date and shift (the steps sit in it during a shift close) ===== */
+.appbar{display:block;text-align:center;padding:7px 12px 6px}
+.bartitle{font-weight:800;font-size:15.5px;letter-spacing:.01em;min-height:20px}
+.barsteps{display:flex;gap:8px;align-items:center;margin-top:6px}
+.barback{flex:none;width:34px;height:28px;padding:0;border-radius:10px;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:17px}
+.barsteps .stepper{flex:1}
+.barsteps .dot{height:28px;background:rgba(255,255,255,.18);border-color:transparent;color:#fff}
+.barsteps .dot.on{background:#fff;color:var(--brand-700)}.barsteps .dot.done{background:rgba(255,255,255,.34);color:#fff}
+.signout{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px}
+
+/* ===== Bottom bar slides away while scrolling down ===== */
+.tabbar{transition:transform .25s ease}
+:root.nav-hidden .tabbar{transform:translateY(115%)}
+:root.nav-hidden{--nav-h:0px}
+.wizbar,.savebar{transition:bottom .25s ease}
+.prevrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);font-weight:600}
+.prevrow b{color:var(--text);font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
