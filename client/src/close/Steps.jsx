@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
-import { NOZZLES, TANKS, FUELS, BIG_JUMP_LITRES as BIG_DEFAULT } from '../config.js';
+import { NOZZLES, TANKS, FUELS, ROLE_LABEL, BIG_JUMP_LITRES as BIG_DEFAULT } from '../config.js';
 import { useSettings } from '../settings.js';
 import { Icon } from '../components.jsx';
 import { fmtL, fmtR, num } from './fmt.js';
@@ -192,7 +192,7 @@ export function DebtStep({ data, act, role, reload }) {
           <div key={e.id} className={'entryrow2' + (e.confirmed ? ' done' : '')}>
             <div className="er-top"><b className="er-name">{e.name}</b><b className={'er-amt ' + (e.kind === 'debt' ? 'neg' : 'pos')}>{e.kind === 'debt' ? '' : '− '}{fmtR(e.amount)}</b></div>
             <div className="er-meta"><span className={'tag ' + e.kind}>{e.kind === 'debt' ? 'Credit' : 'Paid ' + e.method}</span>{e.fuel && <Fuel f={e.fuel} />}{e.edited && <span className="tag">edited</span>}
-              <small>{e.litres ? fmtL(e.litres) + ' L · ' : ''}{time(e.created_at)} · {e.by_role}</small></div>
+              <small>{e.litres ? fmtL(e.litres) + ' L · ' : ''}{time(e.created_at)} · {e.by_name || ROLE_LABEL[e.by_role] || e.by_role}</small></div>
             {e.note && <small className="er-note">“{e.note}”</small>}
             <div className="er-act">
               {e.kind === 'debt' && <button className="mini" onClick={() => setEdit({ id: e.id, kind: e.kind, amount: String(e.amount), fuel: e.fuel || 'Petrol', note: e.note || '' })}>Edit</button>}

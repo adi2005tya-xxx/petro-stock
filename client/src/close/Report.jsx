@@ -5,7 +5,8 @@ const FUELS = ['Petrol', 'Diesel'];
 
 // The shift report, calculated by the server from the saved readings.
 // Naming as used at the pump: Open = the present (bigger) reading that is scanned, Close = the previous (smaller) reading.
-export default function ShiftReport({ s }) {
+export default function ShiftReport({ s, tally }) {
+  const final = !!(tally && tally.tallied_at);
   const dt = new Date(s.shift.date + 'T00:00:00');
   const date = dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   const day = dt.toLocaleDateString('en-IN', { weekday: 'long' });
@@ -47,6 +48,17 @@ export default function ShiftReport({ s }) {
                 <tr className="tot"><td>Total</td><td className="cP">{fmtL(s.debt.Petrol.amount)}</td><td className="cD">{fmtL(s.debt.Diesel.amount)}</td></tr>
                 <tr className="net"><td>Net Total</td><td colSpan="2">{fmtL(s.debt.total)}</td></tr></tbody></table>)}
         </div>
+        {final ? (
+          <div className="card">
+            <h3>Cash tally</h3>
+            {tally.rows.map((w, i) => { const d = Math.round((w.handed - w.needed) * 100) / 100; return (
+              <div key={i} className="wblock"><b>{w.name}</b>
+                <div className="kv sub"><span>Needed</span><span>{fmtR(w.needed)}</span></div>
+                <div className="kv sub"><span>Cash counted</span><span>{fmtR(w.handed)}</span></div>
+                <div className="kv total"><span>Difference</span><b className={Math.abs(d) < 0.005 ? 'ok' : d < 0 ? 'short' : 'excess'}>{Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? 'Short ' + fmtR(-d) : 'Excess ' + fmtR(d)}</b></div></div>); })}
+            <small className="muted">Counted by {tally.tallied_by || 'owner'} on {new Date(tally.tallied_at).toLocaleString('en-IN')}</small>
+          </div>
+        ) : (
         <div className="card">
           <h3>Collection</h3>
           {workers.map((w, i) => (
@@ -54,8 +66,13 @@ export default function ShiftReport({ s }) {
               <div className="kv sub"><span>Sales</span><span>{fmtR(w.sales)}</span></div>
               <div className="kv sub"><span>Credit</span><span>− {fmtR(w.credit)}</span></div>
               <div className="kv total"><span>Needed</span><b>{fmtR(w.collection)}</b></div></div>))}
-        </div>
+        </div>)}
       </div>
+      {s.debt.byGiver && s.debt.byGiver.length > 0 && (
+        <div className="card">
+          <h3>Credit given by</h3>
+          {s.debt.byGiver.map((g) => <div key={g.name} className="kv"><span>{g.name} <small className="muted">{g.count} {g.count === 1 ? 'entry' : 'entries'}</small></span><b>{fmtR(g.amount)}</b></div>)}
+        </div>)}
     </div>
   );
 }

@@ -176,7 +176,7 @@ function Closed({ data, setData, role, onExit }) {
         <div className="row okrow"><button onClick={edit}>Edit</button><button onClick={onExit}>Done</button></div>
         {msg && <p className="err">{msg}</p>}
       </div>
-      <ShiftReport s={s} />
+      <ShiftReport s={s} tally={data.tally} />
       {F.whatsapp && <Statements data={data} act={act} />}
     </>
   );

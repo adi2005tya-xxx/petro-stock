@@ -5,7 +5,8 @@ export const SECTION_DEFS = {
   extras:     { title: 'Additional sales', cols: [['item', 'Item'], ['by', 'Sold by'], ['amount', 'Amount']] },
   credit:     { title: 'Credit',           cols: [['name', 'Name'], ['petrol', 'Petrol'], ['diesel', 'Diesel']] },
   collection: { title: 'Collection',       cols: [['worker', 'Worker'], ['sales', 'Sales'], ['credit', 'Credit'], ['needed', 'Needed']] },
-  tally:      { title: 'Cash tally',       cols: [['worker', 'Worker'], ['needed', 'Needed'], ['counted', 'Cash counted'], ['diff', 'Difference']] },   // only in the final PDF, after the owner has counted the cash
+  tally:      { title: 'Cash tally',       cols: [['worker', 'Worker'], ['needed', 'Needed'], ['counted', 'Cash counted'], ['diff', 'Difference']] },   // after the owner confirms the count it takes the place of Collection
+  givers:     { title: 'Credit given by',  cols: [['name', 'Salesperson'], ['count', 'Entries'], ['amount', 'Credit']] },                                  // who recorded the credit
 };
 export const SECTION_ORDER = Object.keys(SECTION_DEFS);
 export const TEXT_SIZES = { small: 'Small', normal: 'Normal', large: 'Large' };
@@ -61,6 +62,6 @@ export const SAMPLE_SUMMARY = {
   ],
   fuelTotals: { Petrol: { litres: 100, amount: 10105 }, Diesel: { litres: 200, amount: 19134 } },
   extras: { items: [{ item: 'Engine oil', worker: 'Raju Patil', amount: 1200 }], total: 1200 },
-  debt: { customers: [{ name: 'Ramesh Kumar', Petrol: { amount: 2500 }, Diesel: { amount: 956.7 } }, { name: 'Sharma Transport', Petrol: { amount: 0 }, Diesel: { amount: 5003.84 } }], Petrol: { amount: 2500 }, Diesel: { amount: 5960.54 }, total: 8460.54 },
+  debt: { customers: [{ name: 'Ramesh Kumar', Petrol: { amount: 2500 }, Diesel: { amount: 956.7 } }, { name: 'Sharma Transport', Petrol: { amount: 0 }, Diesel: { amount: 5003.84 } }], Petrol: { amount: 2500 }, Diesel: { amount: 5960.54 }, total: 8460.54, byGiver: [{ name: 'Raju Patil', count: 2, amount: 3456.7 }, { name: 'Sunil More', count: 1, amount: 5003.84 }] },
   workers: [{ name: 'Raju Patil', sales: 11305, credit: 2500, collection: 8805 }, { name: 'Sunil More', sales: 19134, credit: 5960.54, collection: 13173.46 }],
 };

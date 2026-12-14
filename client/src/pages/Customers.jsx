@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, inr } from '../api.js';
 import { Avatar, PhotoAvatar } from '../components.jsx';
 import { useBackStep } from '../nav.js';
+import { ROLE_LABEL } from '../config.js';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -80,7 +81,7 @@ function Detail({ c, role, onBack }) {
           <div><b className={en.kind === 'debt' ? 'neg' : 'pos'}>{en.kind === 'debt' ? '+' : '−'}{inr(en.amount)}</b>
             <small> {en.kind === 'debt' ? <>{en.fuel && <span className={'fuel ' + en.fuel}>{en.fuel}</span>} {en.litres ? en.litres + ' L' : ''} {en.vehicle || ''}</> : `paid ${en.method}`}</small>
             {en.note && <small>“{en.note}”</small>}
-            <small className="muted">{when(en.created_at)} · {en.by_role}{en.voided ? ` · VOID: ${en.void_reason}` : ''}</small></div>
+            <small className="muted">{when(en.created_at)} · {en.by_name || ROLE_LABEL[en.by_role] || en.by_role}{en.voided ? ` · VOID: ${en.void_reason}` : ''}</small></div>
           {(role === 'owner' || (role === 'ledger' && en.kind === 'debt')) && !en.voided && <button onClick={() => voidIt(en)}>Void</button>}
         </div>))}
     </div>

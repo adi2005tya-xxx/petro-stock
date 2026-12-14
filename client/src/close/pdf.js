@@ -6,7 +6,7 @@ const lt = (n) => (n === null || n === undefined ? '-' : Number(n).toLocaleStrin
 
 const cellText = (c) => (c !== null && typeof c === 'object' ? String(c.content ?? '') : String(c ?? ''));
 const cellSpan = (c) => (c !== null && typeof c === 'object' && c.colSpan ? c.colSpan : 1);
-const isMoney = (t) => /^[\s\-+]*(Rs\.)?[\s\-+]*[\d,]*\d(\.\d+)?\s*(L)?$/.test(t) || t === '-';
+const isMoney = (t) => /^[\s\-+]*(Rs\.)?[\s\-+]*[\d,]*\d(\.\d+)?\s*(L)?$/.test(t) || t === '-' || t === 'Matches' || /^(Short|Excess)\s+(Rs\.)?\s*[\d,]*\d(\.\d+)?$/.test(t);   // 'Short Rs. 609.29' stays on one line
 
 // Pick the biggest font size (down to `min`) at which every number fits on ONE line and every word fits in its column.
 // Only text columns (names) may wrap, and only at spaces. Returns the font size and the minimum width each column needs.
@@ -133,6 +133,11 @@ export async function makeShiftPdf(s, meta = {}) {
       body.push(net);
       return { head: headOf(sec), body };
     },
+    givers: (sec) => {
+      const g = (s.debt && s.debt.byGiver) || []; if (!g.length) return null;
+      const n = g.reduce((a, x) => a + x.count, 0), t = g.reduce((a, x) => a + x.amount, 0);
+      return { head: headOf(sec), body: [...g.map((x) => rowOf(sec, { name: x.name, count: String(x.count), amount: rs(x.amount) })), rowOf(sec, { name: { content: 'Total', styles: B }, count: { content: String(n), styles: B }, amount: { content: rs(t), styles: B } })] };
+    },
     collection: (sec) => ({ head: headOf(sec), body: (s.workers || []).map((w) => rowOf(sec, { worker: w.name, sales: rs(w.sales), credit: rs(w.credit), needed: rs(w.collection) })) }),
   };
 
@@ -148,7 +153,13 @@ export async function makeShiftPdf(s, meta = {}) {
   };
 
   doc.lastAutoTable = null;
-  const shown = R.sections.filter((x) => x.show).map((x) => ({ sec: x, t: build[x.id](x) })).filter((x) => x.t);
+  // Once the owner has confirmed the count, the Cash tally takes the place of Collection (same spot, same side-by-side with Credit).
+  const final = !!(meta.tally && meta.tally.tallied_at);
+  let secs = R.sections.filter((x) => x.show);
+  const tsec = secs.find((x) => x.id === 'tally'), ci = secs.findIndex((x) => x.id === 'collection');
+  if (final && tsec && ci >= 0) { secs[ci] = { ...tsec, id: 'collection', asTally: true }; secs = secs.filter((x) => x !== tsec); }
+  else if (!final) secs = secs.filter((x) => x.id !== 'tally');
+  const shown = secs.map((x) => ({ sec: x, t: x.asTally ? build.tally(x) : build[x.id](x) })).filter((x) => x.t);
   const half = (title, t, left, right, top) => {
     const fit = autofit(doc, { head: t.head, body: t.body, avail: halfAvail, max: maxFont });
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(title, left, top - 5);

@@ -60,7 +60,7 @@ function PdfPane({ d, tally }) {
   }, [key]);                                                    // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="pdfpane">
-      <div className="pdfbar"><b>Shift report (PDF)</b><span className="muted">{busy ? 'updating…' : tally.tallied_at ? 'final' : 'draft — follows the cash you enter'}</span>{url && <a className="mini" href={url} target="_blank" rel="noreferrer">Open ↗</a>}</div>
+      <div className="pdfbar"><b>Shift report (PDF)</b><span className="muted">{busy ? 'updating…' : tally.tallied_at ? 'final' : 'draft — becomes the cash tally once you confirm'}</span>{url && <a className="mini" href={url} target="_blank" rel="noreferrer">Open ↗</a>}</div>
       {err && <p className="err">{err}</p>}
       {url ? <iframe title="Shift report PDF" src={url + '#toolbar=0&navpanes=0&view=FitH'} /> : <div className="pdfblank">Making the report…</div>}
     </div>
@@ -139,7 +139,7 @@ function TallyShift({ id, onDone }) {
         ? <PdfPane d={d} tally={{ tallied_by: t.tallied_by, tallied_at: t.tallied_at, rows: t.rows.map((r) => ({ name: r.name, needed: r.needed, handed: handedOf(r) })).filter((r) => r.handed != null) }} />
         : <div className="tallyreport">
             <h3 className="tallyh">All accounts of this shift</h3>
-            <ShiftReport s={d.summary} />
+            <ShiftReport s={d.summary} tally={t} />
           </div>}
     </div>
   );

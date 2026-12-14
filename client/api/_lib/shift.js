@@ -38,7 +38,7 @@ export async function loadShift(id) {
     FROM shift_extras e LEFT JOIN workers w ON w.id = e.worker_id WHERE e.shift_id=$1 ORDER BY e.id`, [id])).rows;
   const where = s.status === 'draft' ? '(l.shift_id = $1 OR l.confirmed_at IS NULL)' : 'l.shift_id = $1';
   const entries = (await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.method, l.note,
-      l.by_role, l.created_at, (l.shift_id = $1 AND l.confirmed_at IS NOT NULL) AS confirmed, (l.notified_at IS NOT NULL) AS notified, (l.edited_at IS NOT NULL) AS edited
+      l.by_role, l.by_name, l.created_at, (l.shift_id = $1 AND l.confirmed_at IS NOT NULL) AS confirmed, (l.notified_at IS NOT NULL) AS notified, (l.edited_at IS NOT NULL) AS edited
     FROM ledger l JOIN customers c ON c.id = l.customer_id
     WHERE NOT l.voided AND ${where} ORDER BY l.created_at, l.id`, [id])).rows;
   const prev = await nextInfoBefore(s);
@@ -100,16 +100,20 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
       variance: d.litres != null && expected !== null ? r2(d.litres - expected) : null };
   });
   const confirmed = entries.filter((e) => e.confirmed);
-  const byCust = new Map();
+  const byCust = new Map(), givers = new Map();                      // givers: who recorded the credit (several people can give credit in one shift)
   for (const e of confirmed.filter((x) => x.kind === 'debt')) {
     if (!byCust.has(e.customer_id)) byCust.set(e.customer_id, { customer_id: e.customer_id, name: e.name, Petrol: { litres: 0, amount: 0 }, Diesel: { litres: 0, amount: 0 }, total: 0 });
     const c = byCust.get(e.customer_id), f = FUELS.includes(e.fuel) ? e.fuel : null;
     if (f) { c[f].litres = r3(c[f].litres + (e.litres || 0)); c[f].amount = r2(c[f].amount + e.amount); }
     c.total = r2(c.total + e.amount);
+    const who = e.by_name || (e.by_role === 'sales' ? 'Sales (no name)' : e.by_role === 'owner' ? 'Owner' : 'Manager (no name)');
+    (c.by = c.by || []).includes(who) || c.by.push(who);
+    const g = givers.get(who) || { name: who, count: 0, amount: 0 }; g.count += 1; g.amount = r2(g.amount + e.amount); givers.set(who, g);
   }
   const customers = [...byCust.values()].sort((a, b) => a.name.localeCompare(b.name));
   const debt = { customers, Petrol: { litres: r3(sum(customers, (c) => c.Petrol.litres)), amount: r2(sum(customers, (c) => c.Petrol.amount)) },
-    Diesel: { litres: r3(sum(customers, (c) => c.Diesel.litres)), amount: r2(sum(customers, (c) => c.Diesel.amount)) }, total: r2(sum(customers, (c) => c.total)) };
+    Diesel: { litres: r3(sum(customers, (c) => c.Diesel.litres)), amount: r2(sum(customers, (c) => c.Diesel.amount)) }, total: r2(sum(customers, (c) => c.total)),
+    byGiver: [...givers.values()].sort((a, b) => b.amount - a.amount) };
   const pay = confirmed.filter((x) => x.kind === 'payment');
   const payments = { cash: r2(sum(pay.filter((p) => p.method === 'cash'), (p) => p.amount)), online: r2(sum(pay.filter((p) => p.method === 'online'), (p) => p.amount)),
     items: pay.map((p) => ({ name: p.name, method: p.method, amount: p.amount })) };
