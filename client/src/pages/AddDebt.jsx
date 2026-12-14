@@ -43,6 +43,10 @@ export default function AddDebt({ role }) {
   useEffect(() => { load(); sync(); window.addEventListener('online', sync); return () => { window.removeEventListener('online', sync); clearInterval(timer.current); }; }, []);
 
   const rate = RATES[fuel];
+  useEffect(() => {                      // the whole app takes the fuel's colour: Petrol = orange, Diesel = dark blue
+    if (kind === 'debt') document.documentElement.dataset.fuel = fuel; else delete document.documentElement.dataset.fuel;
+    return () => { delete document.documentElement.dataset.fuel; };
+  }, [fuel, kind]);
   const num = parseFloat(val) || 0;
   const amount = kind === 'payment' || mode === 'amount' ? num : r2(num * rate);
   const litres = kind === 'debt' ? (mode === 'litres' ? num : r2(num / rate)) : null;
@@ -137,8 +141,8 @@ export default function AddDebt({ role }) {
           <button onClick={() => { setCust(null); setVal(''); }}>Change</button></div>
 
         {kind === 'debt' && (<div className="two">
-          <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} className={fuel === f ? 'on' : ''} onClick={() => setFuel(f)}>{f}<small>{inr(RATES[f])}/L</small></button>)}</div>
-          <div className="seg">{[['amount', 'Enter ₹'], ['litres', 'Enter litres']].map(([m, l]) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => { setMode(m); setVal(''); }}>{l}</button>)}</div>
+          <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} data-f={f} className={'fuelbtn' + (fuel === f ? ' on' : '')} onClick={() => setFuel(f)}>{f}</button>)}</div>
+          <div className="seg">{[['amount', '₹', 'Enter amount in rupees'], ['litres', 'L', 'Enter litres']].map(([m, l, t]) => <button key={m} aria-label={t} title={t} className={'modebtn' + (mode === m ? ' on' : '')} onClick={() => { setMode(m); setVal(''); }}>{l}</button>)}</div>
         </div>)}
         {kind === 'payment' && role === 'ledger' && (
           <div className="seg small">{['online', 'cash'].map((m) => <button key={m} className={method === m ? 'on' : ''} onClick={() => setMethod(m)}>{m === 'online' ? 'Online' : 'Cash'}</button>)}</div>)}
@@ -146,7 +150,7 @@ export default function AddDebt({ role }) {
 
         <div className="display">
           <span className="big-num">{kind === 'debt' && mode === 'litres' ? (val || '0') + ' L' : '₹' + (val || '0')}</span>
-          {kind === 'debt' && num > 0 && <span className="calc">{mode === 'amount' ? `= ${litres} L` : `= ${inr(amount)}`} @ {inr(rate)}/L</span>}
+          {kind === 'debt' && num > 0 && <span className="calc">{mode === 'amount' ? `= ${litres} L` : `= ${inr(amount)}`}</span>}
         </div>
         <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
 

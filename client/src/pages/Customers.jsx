@@ -76,7 +76,7 @@ function Detail({ c, role, onBack }) {
       {data?.entries.map((en) => (
         <div key={en.id} className={'entry' + (en.voided ? ' void' : '')}>
           <div><b className={en.kind === 'debt' ? 'neg' : 'pos'}>{en.kind === 'debt' ? '+' : '−'}{inr(en.amount)}</b>
-            <small> {en.kind === 'debt' ? `${en.fuel || ''} ${en.litres ? en.litres + ' L' : ''} ${en.vehicle || ''}` : `paid ${en.method}`}</small>
+            <small> {en.kind === 'debt' ? <>{en.fuel && <span className={'fuel ' + en.fuel}>{en.fuel}</span>} {en.litres ? en.litres + ' L' : ''} {en.vehicle || ''}</> : `paid ${en.method}`}</small>
             {en.note && <small>“{en.note}”</small>}
             <small className="muted">{when(en.created_at)} · {en.by_role}{en.voided ? ` · VOID: ${en.void_reason}` : ''}</small></div>
           {role === 'ledger' && !en.voided && <button onClick={() => voidIt(en)}>Void</button>}

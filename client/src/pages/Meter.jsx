@@ -195,7 +195,7 @@ export default function Meter() {
       <div className="card">
         <h3>Totals</h3>
         <table><thead><tr><th>Nozzle</th><th>Fuel</th><th>Litres</th><th>Amount</th></tr></thead>
-          <tbody>{totals.map((t) => <tr key={t.id}><td>{t.label}</td><td>{t.fuel}</td><td>{t.litres.toFixed(2)}</td><td>{inr(t.amount)}</td></tr>)}
+          <tbody>{totals.map((t) => <tr key={t.id}><td>{t.label}</td><td><span className={'fuel ' + t.fuel}>{t.fuel}</span></td><td>{t.litres.toFixed(2)}</td><td>{inr(t.amount)}</td></tr>)}
             <tr><td colSpan="3"><b>Total</b></td><td><b>{inr(totals.reduce((a, t) => a + t.amount, 0))}</b></td></tr></tbody></table>
         <h3>History</h3>
         <table><thead><tr><th>Time</th><th>Nozzle</th><th>Reading</th><th>Litres</th><th>Amount</th></tr></thead>
