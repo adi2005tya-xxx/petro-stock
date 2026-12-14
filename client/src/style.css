@@ -187,3 +187,45 @@ main{padding-top:10px}
 .compact .veh{padding:10px 12px}
 .compact .big{padding:14px}
 .compact .savebar{padding-top:2px}
+
+/* ===== Shift close ===== */
+textarea{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface);color:var(--text);font:inherit;resize:vertical}
+.lbl{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:600}
+.lbl input,.lbl select{padding:12px}
+.wiz{display:flex;flex-direction:column;gap:8px}
+.wiztop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.stepper{display:flex;gap:6px}
+.dot{flex:1;height:34px;padding:0;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);color:var(--muted);font-weight:700;font-size:14px}
+.dot.on{background:var(--brand);border-color:var(--brand);color:#fff}.dot.done{background:var(--brand-50);border-color:var(--brand-100);color:var(--brand)}
+.steptitle{font-size:22px;margin:2px 0 0}
+.wizbar{position:sticky;bottom:calc(var(--nav-h) + 8px);z-index:6;display:flex;gap:10px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow)}
+.wizbar button{flex:1;padding:14px 8px;font-size:16px}.wizbar .primary{flex:2}
+.warnbox{background:var(--amber-50);color:var(--amber);border-radius:14px;padding:12px;font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.warnbox.bad{background:var(--danger-50);color:var(--danger)}.warnbox ul{margin:0;padding-left:18px}.warnbox button{padding:8px 12px;font-size:14px}
+.ratecard{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:16px;border:2px solid var(--line);font-size:22px}
+.ratecard.Petrol{border-color:var(--petrol)}.ratecard.Diesel{border-color:var(--diesel)}.ratecard small{font-size:13px;color:var(--muted);font-weight:500}.ratecard input{width:130px;text-align:right;font-size:20px}
+.tankcard.Petrol,.nozzlecard.Petrol{border-left:6px solid var(--petrol)}.tankcard.Diesel,.nozzlecard.Diesel{border-left:6px solid var(--diesel)}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0}.kv>span{color:var(--muted);font-weight:600}.kv b{font-size:16px}
+.kv.sub{padding:0 0 0 12px;font-size:14px}.kv.total{border-top:1px solid var(--line);padding-top:10px}.kv.total b{font-size:19px}
+.kv select{width:auto;max-width:55%}
+.inl{display:flex;gap:6px;align-items:center}.inl input{width:140px;padding:9px}
+.mini{padding:4px 9px;font-size:13px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-weight:600}.mini.ok{color:var(--ok);background:var(--brand-50);border-color:var(--brand-100)}
+.bigin{font-size:24px;font-weight:700;padding:14px}
+.scanbtn{flex:none!important;width:56px;height:56px;padding:0;display:grid;place-items:center;background:var(--brand);color:#fff;border:0;border-radius:16px}
+.calcline{background:var(--brand-50);color:var(--text);border-radius:12px;padding:10px 12px;font-size:15px}.calcline.bad{background:var(--danger-50);color:var(--danger);font-weight:600}
+.entryrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.entryrow:last-of-type{border-bottom:0}
+.entryrow small{display:block;color:var(--muted)}.entryrow.done{opacity:.8}
+.entryact{display:flex;flex-direction:column;align-items:flex-end;gap:6px}.entryact .primary{padding:8px 14px;font-size:15px}
+.tag{padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:var(--amber-50);color:var(--amber)}.tag.payment{background:var(--brand-50);color:var(--ok)}
+.chipsrow{display:flex;flex-wrap:wrap;gap:6px}.chipsrow button{padding:8px 12px;font-size:14px;border-radius:999px}.chipsrow button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.report{display:flex;flex-direction:column;gap:14px}
+.scrollx{overflow-x:auto}.tbl{min-width:100%}.tbl td,.tbl th{white-space:nowrap}.tbl tr.tot td{font-weight:800;border-top:2px solid var(--line)}
+.tiles2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bigtile{gap:2px;padding:16px}.bigtile small{color:var(--muted);font-weight:700}.bigtile b{font-size:26px;letter-spacing:-.02em}.bigtile span{color:var(--muted)}
+.bigtile.Petrol{border-top:5px solid var(--petrol)}.bigtile.Diesel{border-top:5px solid var(--diesel)}.bigtile.Debt{border-top:5px solid var(--danger)}.bigtile.Debt b{color:var(--danger);font-size:32px}
+h4{margin:6px 0 0;font-size:15px;color:var(--muted)}
+.okcard{align-items:center;text-align:center}
+
+.blk{border-left:5px solid var(--line);padding:6px 0 6px 12px;margin-top:6px;border-radius:2px}.blk.Petrol{border-left-color:var(--petrol)}.blk.Diesel{border-left-color:var(--diesel)}
+.custrow{padding:8px 0;border-bottom:1px solid var(--line)}.custrow .split{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}
+.card .row input{min-width:0}.row>button.addbtn{flex:none}

@@ -48,6 +48,82 @@ CREATE TABLE IF NOT EXISTS ledger (
 );
 CREATE INDEX IF NOT EXISTS ledger_customer_idx ON ledger (customer_id, created_at DESC);
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
+ALTER TABLE ledger ADD COLUMN IF NOT EXISTS shift_id INT;
+ALTER TABLE ledger ADD COLUMN IF NOT EXISTS confirmed_at TIMESTAMPTZ;
+ALTER TABLE ledger ADD COLUMN IF NOT EXISTS confirmed_by TEXT;
+
+CREATE TABLE IF NOT EXISTS workers (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'salesperson',
+  phone TEXT,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS workers_name_idx ON workers (lower(name));
+
+CREATE TABLE IF NOT EXISTS shifts (
+  id SERIAL PRIMARY KEY,
+  shift_date DATE NOT NULL,
+  shift_no INT NOT NULL CHECK (shift_no IN (1,2)),
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','locked')),
+  rates JSONB NOT NULL,
+  price_changed BOOLEAN NOT NULL DEFAULT false,
+  prices_confirmed BOOLEAN NOT NULL DEFAULT false,
+  opened_by TEXT,
+  locked_by TEXT,
+  locked_at TIMESTAMPTZ,
+  summary JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (shift_date, shift_no)
+);
+CREATE TABLE IF NOT EXISTS shift_meters (
+  shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+  nozzle_id INT NOT NULL,
+  opening NUMERIC(14,3),
+  closing NUMERIC(14,3),
+  worker_id INT REFERENCES workers(id),
+  source TEXT,
+  PRIMARY KEY (shift_id, nozzle_id)
+);
+CREATE TABLE IF NOT EXISTS shift_dips (
+  shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+  tank TEXT NOT NULL,
+  dip NUMERIC(8,2),
+  litres NUMERIC(12,2),
+  opening_litres NUMERIC(12,2),
+  source TEXT,
+  PRIMARY KEY (shift_id, tank)
+);
+CREATE TABLE IF NOT EXISTS shift_receipts (
+  id SERIAL PRIMARY KEY,
+  shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+  tank TEXT NOT NULL,
+  litres NUMERIC(12,2) NOT NULL CHECK (litres > 0),
+  note TEXT
+);
+CREATE TABLE IF NOT EXISTS shift_extras (
+  id SERIAL PRIMARY KEY,
+  shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+  item TEXT NOT NULL,
+  amount NUMERIC(12,2) NOT NULL CHECK (amount > 0),
+  worker_id INT REFERENCES workers(id)
+);
+CREATE TABLE IF NOT EXISTS shift_audit (
+  id SERIAL PRIMARY KEY,
+  shift_id INT NOT NULL,
+  at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  role TEXT,
+  action TEXT NOT NULL,
+  reason TEXT,
+  snapshot JSONB
+);
+CREATE TABLE IF NOT EXISTS dip_charts (
+  tank TEXT NOT NULL,
+  dip NUMERIC(8,2) NOT NULL,
+  litres NUMERIC(12,2) NOT NULL,
+  PRIMARY KEY (tank, dip)
+);
 `;
 
 export function init() {                                   // creates the tables on first use

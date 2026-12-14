@@ -7,16 +7,21 @@ React (Vite) frontend + Vercel serverless functions in `client/api` + free Postg
 | PIN | Role | Can do |
 |---|---|---|
 | `PIN_SALES` | Sales person | add debt, add **online** payments |
-| `PIN_STOCK` | Manager A | add debt (stock updates: planned) |
-| `PIN_LEDGER` | Manager B | record payments (cash/online), void entries, customer ledgers, daily summary |
+| `PIN_STOCK` | Manager A | add debt, close shifts, workers |
+| `PIN_LEDGER` | Manager B | everything Manager A can, plus record payments (cash/online), void entries, customer ledgers |
 
 ## Deploy (Vercel, Root Directory = `client`)
 1. Create a free Postgres (Neon or Supabase) and copy its connection string.
 2. Vercel > Settings > Environment Variables: `DATABASE_URL`, `PIN_SALES`, `PIN_STOCK`, `PIN_LEDGER`, `GEMINI_API_KEY` (see `client/.env.example`). Use 6-digit PINs.
 3. Redeploy. Tables are created automatically on first use.
 
-## Day-end WhatsApp statements
-Managers open **📨 Day end**: each customer with transactions today, with a ready-made message. **📤 WhatsApp** opens WhatsApp with the message filled in (the manager presses Send), then **✓ Mark sent** records it. Uses WhatsApp click-to-chat links, so it is free and needs no WhatsApp Business account. Set the pump name in `client/src/config.js`.
+## Shift close (managers) — 2 shifts a day
+**Close shift** tab: a 7-step wizard. Each step saves immediately, so it can be resumed.
+1. Prices (confirm or change) 2. Dip & stock (opening, fuel received, dip) 3. Meters (closing per nozzle; scan or type; opening is carried over)
+4. Salesperson per nozzle 5. Confirm credit/payment entries (or add missed ones) 6. Additional sales (oil, lubricant) 7. Report, lock, PDF.
+Locked shifts are kept as history (past shifts list, PDF re-download). Only the most recent closed shift can be edited, with a reason (audit trail kept).
+After locking, WhatsApp statements can be sent to the customers who had credit/payments in that shift (free click-to-chat links; manager presses Send, then Mark sent).
+Pump layout (nozzles, tanks, default prices) is in `client/shared/pump.js`. Dip chart per tank is pasted in the Dip step.
 
 ## Debt ledger
 Append-only: every credit sale and payment is a ledger line; a customer's balance is the sum. Nothing is deleted, only voided with a reason.

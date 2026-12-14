@@ -2,8 +2,8 @@ import { useState } from 'react';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
 import Customers from './pages/Customers.jsx';
-import DayEnd from './pages/DayEnd.jsx';
-import Meter from './pages/Meter.jsx';
+import Close from './pages/Close.jsx';
+import Workers from './pages/Workers.jsx';
 import { Icon } from './components.jsx';
 import { getAuth, clearAuth } from './api.js';
 import { ROLE_LABEL } from './config.js';
@@ -13,8 +13,7 @@ export default function App() {
   const [tab, setTab] = useState('add');
   if (!auth) return <Login onLogin={setAuth} />;
   const role = auth.role;
-  const tabs = [['add', 'Debt', 'plus'], ['meter', 'Meter', 'camera'],
-    ...(role !== 'sales' ? [['cust', 'Customers', 'users'], ['day', 'Day end', 'send']] : [])];
+  const tabs = [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user']] : [])];
   return (
     <div>
       <header className="appbar">
@@ -24,13 +23,13 @@ export default function App() {
       </header>
       <main>
         {tab === 'add' && <AddDebt role={role} />}
-        {tab === 'meter' && <Meter />}
+        {tab === 'close' && role !== 'sales' && <Close role={role} />}
         {tab === 'cust' && role !== 'sales' && <Customers role={role} />}
-        {tab === 'day' && role !== 'sales' && <DayEnd />}
+        {tab === 'work' && role !== 'sales' && <Workers />}
       </main>
-      <nav className="tabbar"><div className="tabbar-in">
+      {tabs.length > 1 && <nav className="tabbar"><div className="tabbar-in">
         {tabs.map(([k, label, icon]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
-      </div></nav>
+      </div></nav>}
     </div>
   );
 }

@@ -1,0 +1,118 @@
+import { query } from './db.js';
+import { NOZZLES, TANKS, FUELS, DEFAULT_RATES } from '../../shared/pump.js';
+
+export const r2 = (n) => Math.round(n * 100) / 100;
+export const r3 = (n) => Math.round(n * 1000) / 1000;
+const sum = (a, f) => a.reduce((s, x) => s + (f(x) || 0), 0);
+export const numOrNull = (v) => { if (v === null || v === undefined || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : NaN; };
+
+export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+const addDay = (d) => new Date(new Date(d + 'T00:00:00Z').getTime() + 86400e3).toISOString().slice(0, 10);
+
+const SHIFT_COLS = `id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, status, rates, price_changed, prices_confirmed,
+  opened_by, locked_by, locked_at, summary, created_at`;
+
+// What the next shift should look like (date, number, rates, opening readings, opening stock), from the last closed shift.
+export async function nextInfo() {
+  const last = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0];
+  const out = { date: todayIST(), no: 1, rates: DEFAULT_RATES, openings: {}, opening_litres: {}, prev_litres: {}, first: !last };
+  if (!last) return out;
+  out.no = last.shift_no === 1 ? 2 : 1;
+  out.date = last.shift_no === 1 ? last.shift_date : addDay(last.shift_date);
+  out.rates = last.rates;
+  for (const m of (await query('SELECT nozzle_id, closing::float8 AS closing, opening::float8 AS opening FROM shift_meters WHERE shift_id=$1', [last.id])).rows) {
+    out.openings[m.nozzle_id] = m.closing; out.prev_litres[m.nozzle_id] = m.closing != null && m.opening != null ? r3(m.closing - m.opening) : null;
+  }
+  for (const d of (await query('SELECT tank, litres::float8 AS litres FROM shift_dips WHERE shift_id=$1', [last.id])).rows) out.opening_litres[d.tank] = d.litres;
+  return out;
+}
+
+export async function loadShift(id) {
+  const s = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE id=$1`, [id])).rows[0];
+  if (!s) return null;
+  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.source, w.name AS worker
+    FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id])).rows;
+  const dips = (await query(`SELECT tank, dip::float8 AS dip, litres::float8 AS litres, opening_litres::float8 AS opening_litres, source FROM shift_dips WHERE shift_id=$1 ORDER BY tank`, [id])).rows;
+  const receipts = (await query(`SELECT id, tank, litres::float8 AS litres, note FROM shift_receipts WHERE shift_id=$1 ORDER BY id`, [id])).rows;
+  const extras = (await query(`SELECT e.id, e.item, e.amount::float8 AS amount, e.worker_id, w.name AS worker
+    FROM shift_extras e LEFT JOIN workers w ON w.id = e.worker_id WHERE e.shift_id=$1 ORDER BY e.id`, [id])).rows;
+  const where = s.status === 'draft' ? '(l.shift_id = $1 OR l.confirmed_at IS NULL)' : 'l.shift_id = $1';
+  const entries = (await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.method, l.note,
+      l.by_role, l.created_at, (l.shift_id = $1 AND l.confirmed_at IS NOT NULL) AS confirmed, (l.notified_at IS NOT NULL) AS notified
+    FROM ledger l JOIN customers c ON c.id = l.customer_id
+    WHERE NOT l.voided AND ${where} ORDER BY l.created_at, l.id`, [id])).rows;
+  const prev = await nextInfoBefore(s);
+  const data = { shift: s, meters, dips, receipts, extras, entries };
+  return { ...data, prev_litres: prev, summary: s.status === 'locked' && s.summary ? s.summary : buildSummary(data) };
+}
+
+// litres per nozzle in the shift before this one (used to flag odd numbers)
+async function nextInfoBefore(s) {
+  const r = (await query(`SELECT m.nozzle_id, (m.closing - m.opening)::float8 AS litres FROM shift_meters m JOIN shifts x ON x.id = m.shift_id
+    WHERE x.status='locked' AND (x.shift_date, x.shift_no) < ($1::date, $2) ORDER BY x.shift_date DESC, x.shift_no DESC LIMIT 4`, [s.shift_date, s.shift_no])).rows;
+  const out = {}; for (const m of r) if (out[m.nozzle_id] === undefined) out[m.nozzle_id] = m.litres;
+  return out;
+}
+
+export function buildSummary({ shift, meters, dips, receipts, extras, entries }) {
+  const rates = shift.rates;
+  const rows = NOZZLES.map((n) => {
+    const m = meters.find((x) => x.nozzle_id === n.id) || {};
+    const ok = m.closing != null && m.opening != null;
+    const litres = ok ? r3(m.closing - m.opening) : null;
+    return { nozzle_id: n.id, label: n.label, fuel: n.fuel, tank: n.tank, opening: m.opening ?? null, closing: m.closing ?? null, litres,
+      rate: rates[n.fuel], amount: litres === null ? null : r2(litres * rates[n.fuel]), worker_id: m.worker_id ?? null, worker: m.worker ?? null, source: m.source ?? null };
+  });
+  const fuelTotals = {};
+  for (const f of FUELS) { const rs = rows.filter((r) => r.fuel === f && r.litres !== null); fuelTotals[f] = { litres: r3(sum(rs, (r) => r.litres)), amount: r2(sum(rs, (r) => r.amount)) }; }
+  const stock = TANKS.map((t) => {
+    const d = dips.find((x) => x.tank === t.id) || {};
+    const rec = r2(sum(receipts.filter((r) => r.tank === t.id), (r) => r.litres));
+    const sold = r3(sum(rows.filter((r) => r.tank === t.id && r.litres !== null), (r) => r.litres));
+    const opening = d.opening_litres ?? null;
+    const expected = opening === null ? null : r2(opening + rec - sold);
+    return { tank: t.id, label: t.label, fuel: t.fuel, opening_litres: opening, receipts: rec, sold, expected, dip: d.dip ?? null, litres: d.litres ?? null,
+      variance: d.litres != null && expected !== null ? r2(d.litres - expected) : null };
+  });
+  const confirmed = entries.filter((e) => e.confirmed);
+  const byCust = new Map();
+  for (const e of confirmed.filter((x) => x.kind === 'debt')) {
+    if (!byCust.has(e.customer_id)) byCust.set(e.customer_id, { customer_id: e.customer_id, name: e.name, Petrol: { litres: 0, amount: 0 }, Diesel: { litres: 0, amount: 0 }, total: 0 });
+    const c = byCust.get(e.customer_id), f = FUELS.includes(e.fuel) ? e.fuel : null;
+    if (f) { c[f].litres = r3(c[f].litres + (e.litres || 0)); c[f].amount = r2(c[f].amount + e.amount); }
+    c.total = r2(c.total + e.amount);
+  }
+  const customers = [...byCust.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const debt = { customers, Petrol: { litres: r3(sum(customers, (c) => c.Petrol.litres)), amount: r2(sum(customers, (c) => c.Petrol.amount)) },
+    Diesel: { litres: r3(sum(customers, (c) => c.Diesel.litres)), amount: r2(sum(customers, (c) => c.Diesel.amount)) }, total: r2(sum(customers, (c) => c.total)) };
+  const pay = confirmed.filter((x) => x.kind === 'payment');
+  const payments = { cash: r2(sum(pay.filter((p) => p.method === 'cash'), (p) => p.amount)), online: r2(sum(pay.filter((p) => p.method === 'online'), (p) => p.amount)),
+    items: pay.map((p) => ({ name: p.name, method: p.method, amount: p.amount })) };
+  const extrasTotal = r2(sum(extras, (e) => e.amount));
+  const fuel = r2(sum(FUELS, (f) => fuelTotals[f].amount));
+  const sales = r2(fuel + extrasTotal);
+  return { shift: { date: shift.shift_date, no: shift.shift_no }, rates, stock, meters: rows, fuelTotals,
+    extras: { items: extras.map((e) => ({ item: e.item, amount: e.amount, worker: e.worker })), total: extrasTotal },
+    debt, payments, totals: { fuel, extras: extrasTotal, sales, debt: debt.total, after_debt: r2(sales - debt.total) } };
+}
+
+// Problems that stop a shift from being locked
+export function lockProblems(data) {
+  const p = [], { shift, meters, dips, entries } = data;
+  if (!shift.prices_confirmed) p.push('Confirm the prices');
+  for (const n of NOZZLES) {
+    const m = meters.find((x) => x.nozzle_id === n.id) || {};
+    if (m.opening == null) p.push(`${n.label}: opening reading is missing`);
+    if (m.closing == null) p.push(`${n.label}: closing reading is missing`);
+    else if (m.opening != null && m.closing < m.opening) p.push(`${n.label}: closing is lower than opening`);
+    if (!m.worker_id) p.push(`${n.label}: choose the salesperson`);
+  }
+  for (const t of TANKS) {
+    const d = dips.find((x) => x.tank === t.id) || {};
+    if (d.litres == null) p.push(`${t.label}: enter the dip`);
+    if (d.opening_litres == null) p.push(`${t.label}: opening stock is missing`);
+  }
+  const open = entries.filter((e) => !e.confirmed).length;
+  if (open) p.push(`${open} debt/payment entr${open === 1 ? 'y is' : 'ies are'} not confirmed yet`);
+  return p;
+}

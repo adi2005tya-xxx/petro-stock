@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, inr, queueEntry, flushPending, pendingCount } from '../api.js';
-import { RATES } from '../config.js';
+import { useRates } from '../rates.js';
 import { useBackStep } from '../nav.js';
 import { Avatar, PhotoAvatar, Icon } from '../components.jsx';
 
@@ -10,7 +10,8 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
-export default function AddDebt({ role }) {
+export default function AddDebt({ role, onSaved }) {
+  const RATES = useRates();
   const [customers, setCustomers] = useState([]);
   const [loadErr, setLoadErr] = useState('');
   const [q, setQ] = useState('');
@@ -80,7 +81,7 @@ export default function AddDebt({ role }) {
     };
     try {
       const r = await api('ledger', { method: 'POST', body: entry });
-      lsSet('last-fuel', fuel);
+      lsSet('last-fuel', fuel); onSaved?.();
       navigator.vibrate?.(80);
       setSaved({ id: r.entry.id, name: cust.name, kind, amount, balance: r.balance });
       setUndoLeft(60); clearInterval(timer.current);
