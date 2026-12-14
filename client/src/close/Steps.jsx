@@ -12,12 +12,12 @@ import AddDebt from '../pages/AddDebt.jsx';
 const Fuel = ({ f }) => <span className={'fuel ' + f}>{f}</span>;
 
 /* ---------- 1. Prices ---------- */
-export function PriceStep({ data, act }) {
+export function PriceStep({ data, act, onDone }) {
   const { shift } = data;
   const [edit, setEdit] = useState(false);
   const [r, setR] = useState({ Petrol: String(shift.rates.Petrol), Diesel: String(shift.rates.Diesel) });
   useEffect(() => setR({ Petrol: String(shift.rates.Petrol), Diesel: String(shift.rates.Diesel) }), [shift.rates.Petrol, shift.rates.Diesel]);
-  const save = async () => { const d = await act({ action: 'prices', rates: { Petrol: num(r.Petrol), Diesel: num(r.Diesel) } }); if (d) setEdit(false); };
+  const save = async () => { const d = await act({ action: 'prices', rates: { Petrol: num(r.Petrol), Diesel: num(r.Diesel) } }); if (d) { setEdit(false); onDone?.(); } };
   return (
     <div className="card">
       <div className="step"><h3>Prices</h3>{shift.prices_confirmed && <span className="badge ok">✓ Confirmed</span>}</div>
@@ -26,7 +26,7 @@ export function PriceStep({ data, act }) {
           {edit ? <input type="number" inputMode="decimal" step="0.01" value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}
       {shift.price_changed && !edit && <span className="badge warn">Price changed this shift</span>}
       {!edit ? (<div className="row">
-        {!shift.prices_confirmed && <button className="primary big" onClick={() => act({ action: 'prices', rates: shift.rates })}>✓ No change</button>}
+        {!shift.prices_confirmed && <button className="primary big" onClick={async () => { if (await act({ action: 'prices', rates: shift.rates })) onDone?.(); }}>✓ No change</button>}
         <button className="big" onClick={() => setEdit(true)}>{shift.prices_confirmed ? 'Edit prices' : 'Price changed'}</button></div>)
         : (<div className="row"><button onClick={() => setEdit(false)}>Cancel</button><button className="primary big" disabled={!(num(r.Petrol) > 0 && num(r.Diesel) > 0)} onClick={save}>Save new prices</button></div>)}
     </div>
@@ -37,15 +37,18 @@ export function PriceStep({ data, act }) {
 function DipCard({ tank, data, act, chart }) {
   const d = data.dips.find((x) => x.tank === tank.id) || {};
   const [dip, setDip] = useState(d.dip != null ? String(d.dip) : '');
-  useEffect(() => { setDip(d.dip != null ? String(d.dip) : ''); }, [d.dip]);
+  useEffect(() => { if (Number(dip) !== d.dip) setDip(d.dip != null ? String(d.dip) : ''); }, [d.dip]);
   const info = dip !== '' ? describeDip(chart, dip) : null;
   const stock = info && !info.error ? info.litres : d.litres;
-  const save = () => { if (dip !== '' && info && !info.error) act({ action: 'dip', tank: tank.id, dip: Number(dip), litres: info.litres, source: 'chart' }); };
+  useEffect(() => {                         // saves by itself shortly after a valid dip is typed (no need to tap away)
+    if (!info || info.error || (Number(dip) === d.dip && info.litres === d.litres)) return undefined;
+    const t = setTimeout(() => act({ action: 'dip', tank: tank.id, dip: Number(dip), litres: info.litres, source: 'chart' }), 250);
+    return () => clearTimeout(t);
+  }, [dip]);
   return (
     <div className={'card tankcard ' + tank.fuel}>
       <div className="step"><h3>{tank.label}</h3><Fuel f={tank.fuel} /></div>
-      <input className="bigin" type="text" inputMode="decimal" placeholder="Dip" value={dip} onChange={(e) => setDip(e.target.value)} onBlur={save} />
-      {info && info.error && <div className="calcline bad">{info.error}</div>}
+      <input className={'bigin' + (info && info.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder="Dip" value={dip} onChange={(e) => setDip(e.target.value)} />
       <div className="stockbox"><small>Stock</small><b>{stock != null ? fmtL(stock) : '—'}<span> litres</span></b></div>
     </div>
   );
@@ -62,34 +65,26 @@ const LABELS = 'nozzle-labels-v1';
 const getLabels = () => { try { return JSON.parse(localStorage.getItem(LABELS)) || {}; } catch { return {}; } };
 const setLabel = (label, id) => { try { localStorage.setItem(LABELS, JSON.stringify({ ...getLabels(), [label]: id })); } catch { /* ignore */ } };
 
-function NozzleCard({ n, m, rate, prevLitres, act, acked, setAck }) {
+function MeterRow({ n, m, rate, prevLitres, act, acked, setAck }) {
   const [cl, setCl] = useState(m.closing ?? '');
-  const [op, setOp] = useState(m.opening ?? '');
-  const [openEdit, setOpenEdit] = useState(false);
-  useEffect(() => { setCl(m.closing ?? ''); setOp(m.opening ?? ''); }, [m.closing, m.opening]);
+  useEffect(() => { setCl(m.closing ?? ''); }, [m.closing]);
   const closing = num(cl), litres = closing != null && m.opening != null ? Math.round((closing - m.opening) * 1000) / 1000 : null;
   const lower = litres !== null && litres < 0;
   const unusual = litres !== null && litres >= 0 && (litres > BIG_JUMP_LITRES || (prevLitres != null && prevLitres > 0 && litres > prevLitres * 3 + 200));
-  const saveClosing = () => { if (closing !== m.closing && (closing !== null || m.closing != null)) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
-  const editable = m.opening == null || m.opening_source === 'assumed';            // a carried-over reading is locked
+  const save = () => { if (closing !== m.closing && (closing !== null || m.closing != null)) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
   return (
-    <div className={'card nozzlecard ' + n.fuel}>
-      <div className="step"><h3>{n.label}</h3><Fuel f={n.fuel} /></div>
-      <div className="prevrow"><span>Previous</span>
-        {editable && (m.opening == null || openEdit)
-          ? <span className="inl"><input type="number" inputMode="decimal" placeholder="reading" value={op} onChange={(e) => setOp(e.target.value)} />
-            <button disabled={num(op) === null} onClick={async () => { await act({ action: 'meter', nozzle_id: n.id, opening: num(op) }); setOpenEdit(false); }}>Save</button></span>
-          : <b>{fmtL(m.opening)} {m.opening_source === 'assumed' && <span className="badge warn">assumed</span>} {editable && <button className="mini" aria-label="Edit previous" onClick={() => setOpenEdit(true)}>✎</button>}</b>}</div>
-      <input className="bigin" type="number" inputMode="decimal" step="0.001" placeholder="Reading" value={cl} onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={saveClosing} />
-      {litres !== null && (lower ? <div className="calcline bad">Lower than previous</div>
-        : <div className="calcline"><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></div>)}
+    <div className={'mrow ' + n.fuel}>
+      <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.label}</b>
+        <input className="mval" type="number" inputMode="decimal" step="0.001" placeholder="—" value={cl} onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} /></div>
+      <div className="mrow-sub"><span>Previous {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}</span>
+        {litres !== null && (lower ? <span className="neg">lower than previous</span> : <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>)}</div>
       {unusual && !acked && <div className="warnbox">{fmtL(litres)} L is high{prevLitres ? ` (last shift ${fmtL(prevLitres)} L)` : ''}. <button onClick={() => setAck(true)}>It is correct</button></div>}
     </div>
   );
 }
 
 export function MeterStep({ data, act, onReady }) {
-  const [scan, setScan] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const [pick, setPick] = useState(null);          // {reading, label}: scanned but the meter is unclear
   const [acks, setAcks] = useState({});
   const rates = data.shift.rates;
@@ -105,7 +100,7 @@ export function MeterStep({ data, act, onReady }) {
   // One scan session reads meter after meter and puts each reading on the right meter (matched against the previous readings).
   async function onScanResult({ reading, label }) {
     const id = resolveMeter({ meters: data.meters, reading, label, labels: getLabels(), maxJump: BIG_JUMP_LITRES });
-    if (!id) { setScan(false); setPick({ reading, label }); return { done: true }; }
+    if (!id) { setScanning(false); setPick({ reading, label }); return { done: true }; }
     const n = NOZZLES.find((x) => x.id === id);
     const d = await saveClosing(id, reading, label);
     const left = NOZZLES.filter((x) => !(d ? d.meters : data.meters).find((y) => y.nozzle_id === x.id && y.closing != null));
@@ -114,12 +109,14 @@ export function MeterStep({ data, act, onReady }) {
 
   return (
     <>
-      <div className="card scancard">
-        <button className="primary big" onClick={() => setScan(true)}><Icon name="camera" size={20} /> {doneCount === 0 ? 'Scan meters' : doneCount < NOZZLES.length ? 'Scan remaining' : 'Scan again'}</button>
-        <div className="chipsrow">{NOZZLES.map((n) => <span key={n.id} className={'scanchip ' + n.fuel + (m(n.id).closing != null ? ' ok' : '')}>{m(n.id).closing != null ? '✓' : '○'} {n.label}</span>)}</div>
+      <div className="scanhalf">
+        {scanning
+          ? <Scanner inline multi onResult={onScanResult} onClose={() => setScanning(false)} />
+          : <button className="scanstart" onClick={() => setScanning(true)}><Icon name="camera" size={34} /><b>{doneCount === NOZZLES.length ? 'Scan again' : 'Scan meters'}</b></button>}
       </div>
-      {NOZZLES.map((n) => <NozzleCard key={n.id} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
-      {scan && <Scanner multi title="Scan meters" onResult={onScanResult} onClose={() => setScan(false)} />}
+      <div className="card readings">
+        {NOZZLES.map((n) => <MeterRow key={n.id} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
+      </div>
       {pick && (
         <div className="modal"><div className="modalcard"><h3>Which meter?</h3>
           <p style={{ margin: 0 }}><b>{pick.reading}</b>{pick.label ? ` (tag ${pick.label})` : ''}</p>
@@ -130,27 +127,20 @@ export function MeterStep({ data, act, onReady }) {
 }
 
 /* ---------- 4. Salesperson per nozzle ---------- */
-export function CrewStep({ data, act, workers, addWorker }) {
-  const [nw, setNw] = useState('');
+export function CrewStep({ data, act, workers, goWorkers }) {
   const sp = workers.filter((w) => w.active && w.role !== 'other');
   const free = () => NOZZLES.filter((n) => !(data.meters.find((x) => x.nozzle_id === n.id) || {}).worker_id);
   async function choose(id, wid) {                           // the person picked also covers every meter that has nobody yet
     await act({ action: 'meter', nozzle_id: id, worker_id: wid || null });
     if (wid) for (const n of free()) if (n.id !== id) await act({ action: 'meter', nozzle_id: n.id, worker_id: wid });
   }
-  async function add() {
-    const w = await addWorker(nw); if (!w) return; setNw('');
-    for (const n of free()) await act({ action: 'meter', nozzle_id: n.id, worker_id: w.id });
-  }
   return (
     <div className="card">
       <h3>Salesperson</h3>
-      {sp.length > 0 && NOZZLES.map((n) => { const m = data.meters.find((x) => x.nozzle_id === n.id) || {};
+      {sp.length === 0 ? <button className="big" onClick={goWorkers}>Add workers first →</button> : NOZZLES.map((n) => { const m = data.meters.find((x) => x.nozzle_id === n.id) || {};
         return (<div key={n.id} className="kv"><span>{n.label} <Fuel f={n.fuel} /></span>
           <select value={m.worker_id || ''} onChange={(e) => choose(n.id, e.target.value)}>
             <option value="">Choose</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>); })}
-      <div className="row"><input placeholder="Add salesperson" value={nw} onChange={(e) => setNw(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && nw.trim().length > 1 && add()} />
-        <button className="addbtn primary" disabled={nw.trim().length < 2} onClick={add}>Add</button></div>
     </div>
   );
 }
@@ -159,29 +149,48 @@ export function CrewStep({ data, act, workers, addWorker }) {
 const time = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 export function DebtStep({ data, act, role, reload }) {
   const [add, setAdd] = useState(false);
+  const [edit, setEdit] = useState(null);                 // {id, amount, fuel, note, kind}
+  const [msg, setMsg] = useState('');
   const entries = data.entries, open = entries.filter((e) => !e.confirmed);
   const conf = entries.filter((e) => e.confirmed && e.kind === 'debt');
   const tot = (f) => conf.filter((e) => e.fuel === f).reduce((s, e) => s + e.amount, 0);
   async function voidIt(e) { const reason = window.prompt(`Void this ${e.kind} of ${fmtR(e.amount)} for ${e.name}? Reason:`); if (!reason) return;
     try { await api('ledger', { method: 'PATCH', body: { id: e.id, reason } }); reload(); } catch (x) { alert(x.message); } }
+  async function saveEdit() {
+    setMsg('');
+    const rate = data.shift.rates[edit.fuel];
+    const body = { id: edit.id, edit: edit.kind === 'debt' ? { amount: num(edit.amount), fuel: edit.fuel, litres: rate ? Math.round((num(edit.amount) / rate) * 100) / 100 : null, rate, note: edit.note } : { amount: num(edit.amount), note: edit.note } };
+    try { await api('ledger', { method: 'PATCH', body }); setEdit(null); reload(); } catch (x) { setMsg(x.message); }
+  }
   return (
     <>
       <div className="card">
         <div className="step"><h3>Credit</h3>{open.length > 0 && <button className="primary" onClick={() => act({ action: 'confirm', all: true })}>Confirm all ({open.length})</button>}</div>
         {!entries.length && <div className="empty"><b>🧾</b>No entries</div>}
-        {entries.map((e) => (
+        {msg && <p className="err">{msg}</p>}
+        {entries.map((e) => edit && edit.id === e.id ? (
+          <div key={e.id} className="editbox">
+            <b>{e.name}</b>
+            {e.kind === 'debt' && <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} data-f={f} className={'fuelbtn' + (edit.fuel === f ? ' on' : '')} onClick={() => setEdit({ ...edit, fuel: f })}>{f}</button>)}</div>}
+            <input type="number" inputMode="decimal" placeholder="Amount ₹" value={edit.amount} onChange={(x) => setEdit({ ...edit, amount: x.target.value })} />
+            <input placeholder="Note" value={edit.note} onChange={(x) => setEdit({ ...edit, note: x.target.value })} />
+            <div className="row"><button onClick={() => { setEdit(null); setMsg(''); }}>Cancel</button><button className="primary" disabled={!(num(edit.amount) > 0)} onClick={saveEdit}>Confirm edit</button></div>
+          </div>
+        ) : (
           <div key={e.id} className={'entryrow' + (e.confirmed ? ' done' : '')}>
-            <div><b>{e.name}</b> <span className={'tag ' + e.kind}>{e.kind === 'debt' ? 'Credit' : 'Paid ' + e.method}</span> {e.fuel && <Fuel f={e.fuel} />}
+            <div><b>{e.name}</b> <span className={'tag ' + e.kind}>{e.kind === 'debt' ? 'Credit' : 'Paid ' + e.method}</span> {e.fuel && <Fuel f={e.fuel} />}{e.edited && <span className="tag">edited</span>}
               <small>{e.litres ? fmtL(e.litres) + ' L · ' : ''}{time(e.created_at)} · {e.by_role}{e.note ? ' · “' + e.note + '”' : ''}</small></div>
             <div className="entryact"><b className={e.kind === 'debt' ? 'neg' : 'pos'}>{e.kind === 'debt' ? '' : '−'}{fmtR(e.amount)}</b>
-              {e.confirmed ? <button className="mini ok" onClick={() => act({ action: 'unconfirm', entry_id: e.id })}>✓ Confirmed</button>
-                : <><button className="primary" onClick={() => act({ action: 'confirm', ids: [e.id] })}>Confirm</button>
-                  {role === 'ledger' && <button className="mini" onClick={() => voidIt(e)}>Void</button>}</>}</div>
+              <div className="row2">
+                <button className="mini" onClick={() => setEdit({ id: e.id, kind: e.kind, amount: String(e.amount), fuel: e.fuel || 'Petrol', note: e.note || '' })}>Edit</button>
+                {e.confirmed ? <button className="mini ok" onClick={() => act({ action: 'unconfirm', entry_id: e.id })}>✓ Confirmed</button>
+                  : <><button className="primary" onClick={() => act({ action: 'confirm', ids: [e.id] })}>Confirm</button>{role === 'ledger' && <button className="mini" onClick={() => voidIt(e)}>Void</button>}</>}
+              </div></div>
           </div>))}
         {conf.length > 0 && <div className="kv"><span>Confirmed credit</span><b><span className="fuel Petrol">P</span> {fmtR(tot('Petrol'))} &nbsp; <span className="fuel Diesel">D</span> {fmtR(tot('Diesel'))}</b></div>}
       </div>
       <button className="big" onClick={() => setAdd(!add)}>{add ? 'Close' : '＋ Add entry'}</button>
-      {add && <AddDebt role={role} onSaved={reload} />}
+      {add && <AddDebt role={role} onSaved={() => { reload(); setAdd(false); }} />}
     </>
   );
 }

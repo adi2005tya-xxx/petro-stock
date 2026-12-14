@@ -1,87 +1,58 @@
-import { STOCK_WARN_LITRES } from '../config.js';
 import { fmtL, fmtR } from './fmt.js';
 
 const Fuel = ({ f }) => <span className={'fuel ' + f}>{f}</span>;
+const FUELS = ['Petrol', 'Diesel'];
 
-// The shift report: your 7 points, calculated by the server from the saved readings.
+// The shift report, calculated by the server from the saved readings.
 export default function ShiftReport({ s }) {
-  const bySales = {};
-  for (const m of s.meters) if (m.worker && m.litres != null) { const x = (bySales[m.worker] ||= { litres: 0, amount: 0 }); x.litres += m.litres; x.amount += m.amount; }
+  const dt = new Date(s.shift.date + 'T00:00:00');
+  const date = dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  const day = dt.toLocaleDateString('en-IN', { weekday: 'long' });
+  const meters = [...s.meters].sort((a, b) => (a.fuel === b.fuel ? a.nozzle_id - b.nozzle_id : a.fuel === 'Petrol' ? -1 : 1));      // petrol first, then diesel
+  const workers = s.workers || [];
+  const amt = (c, f) => (c[f].amount ? fmtR(c[f].amount) : '—');
   return (
     <div className="report">
-      {s.assumed?.length > 0 && <div className="warnbox">Assumed previous values: {s.assumed.join(', ')}</div>}
+      <div className="rephead">{date} · {day} · Shift {s.shift.no}</div>
+
       <div className="card">
-        <h3>1 · Dip &amp; stock</h3>
-        {s.stock.map((t) => { const warn = t.variance != null && Math.abs(t.variance) > STOCK_WARN_LITRES; return (
-          <div key={t.tank} className={'blk ' + t.fuel}>
-            <div className="step"><b>{t.label}</b><Fuel f={t.fuel} /></div>
-            <div className="kv"><span>Opening stock</span><b>{fmtL(t.opening_litres)} L</b></div>
-            <div className="kv"><span>+ Received</span><b>{fmtL(t.receipts)} L</b></div>
-            <div className="kv"><span>− Sold (meters)</span><b>{fmtL(t.sold)} L</b></div>
-            <div className="kv total"><span>Expected in tank</span><b>{fmtL(t.expected)} L</b></div>
-            <div className="kv"><span>Dip{t.dip != null ? ` (${fmtL(t.dip)})` : ''}</span><b>{fmtL(t.litres)} L</b></div>
-            <div className={'kv' + (warn ? ' neg' : '')}><span>Difference</span><b>{t.variance == null ? '—' : (t.variance > 0 ? '+' : '') + fmtL(t.variance) + ' L'}</b></div>
-          </div>); })}
-        {s.stock.some((t) => t.variance != null && Math.abs(t.variance) > STOCK_WARN_LITRES) && <div className="warnbox">Stock difference is over {STOCK_WARN_LITRES} L</div>}
+        {s.stock.map((t) => <div key={t.tank} className="kv"><span><Fuel f={t.fuel} /> <small className="muted">Dip {t.dip != null ? fmtL(t.dip) : '—'}</small></span><b>Stock {fmtL(t.litres)} L</b></div>)}
       </div>
 
       <div className="card">
-        <h3>2 · Meter readings</h3>
-        {s.meters.map((m) => (
-          <div key={m.nozzle_id} className={'blk ' + m.fuel}>
-            <div className="step"><b>{m.label}</b><Fuel f={m.fuel} /></div>
-            <div className="kv"><span>Opening → Closing</span><b>{fmtL(m.opening)} → {fmtL(m.closing)}</b></div>
-            <div className="kv"><span>{fmtL(m.litres)} L × {fmtR(m.rate)}</span><b>{fmtR(m.amount)}</b></div>
-          </div>))}
+        <div className="scrollx"><table className="tbl t11"><thead><tr><th>Name</th><th>Open</th><th>Close</th><th>Rate</th><th>Total</th></tr></thead>
+          <tbody>{meters.map((m) => <tr key={m.nozzle_id}><td><span className={'fdot ' + m.fuel} /> {m.label}</td><td>{fmtL(m.opening)}</td><td>{fmtL(m.closing)}</td><td>{fmtL(m.rate)}</td><td><b>{fmtR(m.amount)}</b></td></tr>)}</tbody></table></div>
       </div>
 
       <div className="card">
-        <h3>3 · Machine-wise total</h3>
-        {(s.machines || []).map((mc) => (
-          <div key={mc.machine} className="blk">
-            <div className="kv total"><b>Machine {mc.machine}</b><b>{fmtR(mc.amount)}</b></div>
-            {mc.rows.map((r) => <div key={r.label} className="kv sub"><span>{r.label} <Fuel f={r.fuel} /> <small className="muted">{r.worker || '—'}</small></span><b>{fmtL(r.litres)} L · {fmtR(r.amount)}</b></div>)}
-          </div>))}
-        {Object.keys(bySales).length > 0 && <><h4>By salesperson</h4>
-          {Object.entries(bySales).map(([w, x]) => <div key={w} className="kv"><span>{w}</span><b>{fmtL(Math.round(x.litres * 1000) / 1000)} L · {fmtR(Math.round(x.amount * 100) / 100)}</b></div>)}</>}
+        <h3>New sale</h3>
+        {FUELS.map((f) => <div key={f} className="kv"><span><Fuel f={f} /> <small className="muted">{fmtL(s.fuelTotals[f].litres)} L</small></span><b>{fmtR(s.fuelTotals[f].amount)}</b></div>)}
+        <div className="kv total"><span>Total</span><b>{fmtR(s.totals.fuel)}</b></div>
       </div>
 
-      <div className="tiles2">
-        {['Petrol', 'Diesel'].map((f) => (
-          <div key={f} className={'card bigtile ' + f}><small>4 · {f} total</small><b>{fmtR(s.fuelTotals[f].amount)}</b><span>{fmtL(s.fuelTotals[f].litres)} litres</span></div>))}
-      </div>
+      {s.extras.items.length > 0 && (
+        <div className="card">
+          <h3>Additional sales</h3>
+          {s.extras.items.map((x, i) => <div key={i} className="kv"><span>{x.item} <small className="muted">{x.worker || ''}</small></span><b>{fmtR(x.amount)}</b></div>)}
+          <div className="kv total"><span>Total</span><b>{fmtR(s.extras.total)}</b></div>
+        </div>)}
 
-      <div className="card">
-        <h3>5 · Additional sales</h3>
-        {s.extras.items.length === 0 ? <p className="muted" style={{ margin: 0 }}>None.</p> : s.extras.items.map((x, i) => <div key={i} className="kv"><span>{x.item} <small className="muted">{x.worker || ''}</small></span><b>{fmtR(x.amount)}</b></div>)}
-        {s.extras.items.length > 0 && <div className="kv total"><span>Total</span><b>{fmtR(s.extras.total)}</b></div>}
-      </div>
-
-      <div className="card">
-        <h3>6 · Credit (debt) given</h3>
-        {s.debt.customers.length === 0 ? <p className="muted" style={{ margin: 0 }}>No credit sales.</p> : (<>
-          {s.debt.customers.map((c) => (
-            <div key={c.customer_id} className="custrow">
-              <div className="kv"><b>{c.name}</b><b>{fmtR(c.total)}</b></div>
-              <div className="split">
-                <span>{c.Petrol.amount ? <><Fuel f="Petrol" /> {fmtR(c.Petrol.amount)} <small className="muted">{fmtL(c.Petrol.litres)} L</small></> : <small className="muted">no petrol</small>}</span>
-                <span>{c.Diesel.amount ? <><Fuel f="Diesel" /> {fmtR(c.Diesel.amount)} <small className="muted">{fmtL(c.Diesel.litres)} L</small></> : <small className="muted">no diesel</small>}</span>
-              </div>
-            </div>))}
-          <div className="kv total"><span><Fuel f="Petrol" /> Petrol credit</span><b>{fmtR(s.debt.Petrol.amount)}</b></div>
-          <div className="kv"><span><Fuel f="Diesel" /> Diesel credit</span><b>{fmtR(s.debt.Diesel.amount)}</b></div>
-        </>)}
-      </div>
-
-      <div className="card bigtile Debt"><small>7 · Total debt this shift</small><b>{fmtR(s.debt.total)}</b></div>
-
-      <div className="card">
-        <h3>Summary</h3>
-        <div className="kv"><span>Fuel sales</span><b>{fmtR(s.totals.fuel)}</b></div>
-        <div className="kv"><span>Additional sales</span><b>{fmtR(s.totals.extras)}</b></div>
-        <div className="kv total"><span>Total sales</span><b>{fmtR(s.totals.sales)}</b></div>
-        <div className="kv"><span>Credit given (debt)</span><b className="neg">− {fmtR(s.totals.debt)}</b></div>
-        <div className="kv total"><span>Total after credit</span><b>{fmtR(s.totals.after_debt)}</b></div>
+      <div className="halves">
+        <div className="card">
+          <h3>Credit</h3>
+          {s.debt.customers.length === 0 ? <small className="muted">None</small> : (
+            <table className="tbl t11"><thead><tr><th>Name</th><th>P</th><th>D</th></tr></thead>
+              <tbody>{s.debt.customers.map((c) => <tr key={c.customer_id}><td>{c.name}</td><td>{amt(c, 'Petrol')}</td><td>{amt(c, 'Diesel')}</td></tr>)}
+                <tr className="tot"><td>Total</td><td>{fmtR(s.debt.Petrol.amount)}</td><td>{fmtR(s.debt.Diesel.amount)}</td></tr></tbody></table>)}
+        </div>
+        <div className="card">
+          <h3>Collection</h3>
+          {workers.map((w, i) => (
+            <div key={i} className="wblock"><b>{w.name}</b>
+              <div className="kv sub"><span>Sales</span><span>{fmtR(w.sales)}</span></div>
+              <div className="kv sub"><span>Credit</span><span>− {fmtR(w.credit)}</span></div>
+              <div className="kv total"><span>Collect</span><b>{fmtR(w.collection)}</b></div></div>))}
+        </div>
       </div>
     </div>
   );

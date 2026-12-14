@@ -38,7 +38,7 @@ export async function loadShift(id) {
     FROM shift_extras e LEFT JOIN workers w ON w.id = e.worker_id WHERE e.shift_id=$1 ORDER BY e.id`, [id])).rows;
   const where = s.status === 'draft' ? '(l.shift_id = $1 OR l.confirmed_at IS NULL)' : 'l.shift_id = $1';
   const entries = (await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.method, l.note,
-      l.by_role, l.created_at, (l.shift_id = $1 AND l.confirmed_at IS NOT NULL) AS confirmed, (l.notified_at IS NOT NULL) AS notified
+      l.by_role, l.created_at, (l.shift_id = $1 AND l.confirmed_at IS NOT NULL) AS confirmed, (l.notified_at IS NOT NULL) AS notified, (l.edited_at IS NOT NULL) AS edited
     FROM ledger l JOIN customers c ON c.id = l.customer_id
     WHERE NOT l.voided AND ${where} ORDER BY l.created_at, l.id`, [id])).rows;
   const prev = await nextInfoBefore(s);
@@ -92,11 +92,24 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
   const pay = confirmed.filter((x) => x.kind === 'payment');
   const payments = { cash: r2(sum(pay.filter((p) => p.method === 'cash'), (p) => p.amount)), online: r2(sum(pay.filter((p) => p.method === 'online'), (p) => p.amount)),
     items: pay.map((p) => ({ name: p.name, method: p.method, amount: p.amount })) };
+  // Worker-wise: sales = fuel on their meters + oil/lubricant they sold; credit = the credit given on those fuels (shared by litres when several
+  // people work the same fuel); collection = sales - credit.
+  const wmap = new Map(); const W = (id, name) => { const k = id || 0; if (!wmap.has(k)) wmap.set(k, { worker_id: id || null, name: name || 'Not chosen', fuel: 0, extras: 0, credit: 0 }); return wmap.get(k); };
+  for (const f of FUELS) {
+    const rs = rows.filter((r) => r.fuel === f && r.litres !== null);
+    const L = sum(rs, (r) => r.litres);
+    for (const r of rs) {
+      const w = W(r.worker_id, r.worker); w.fuel += r.amount;
+      w.credit += L > 0 ? (debt[f].amount * r.litres) / L : rs.length ? debt[f].amount / rs.length : 0;
+    }
+  }
+  for (const e of extras) W(e.worker_id, e.worker).extras += e.amount;
+  const workers = [...wmap.values()].map((w) => ({ worker_id: w.worker_id, name: w.name, fuel: r2(w.fuel), extras: r2(w.extras), sales: r2(w.fuel + w.extras), credit: r2(w.credit), collection: r2(w.fuel + w.extras - w.credit) }));
   const extrasTotal = r2(sum(extras, (e) => e.amount));
   const fuel = r2(sum(FUELS, (f) => fuelTotals[f].amount));
   const sales = r2(fuel + extrasTotal);
   const assumed = [...rows.filter((r) => r.opening_assumed).map((r) => r.label + ' opening reading'), ...stock.filter((t) => t.opening_assumed).map((t) => t.label + ' opening stock')];
-  return { shift: { date: shift.shift_date, no: shift.shift_no }, assumed, rates, stock, meters: rows, machines, fuelTotals,
+  return { shift: { date: shift.shift_date, no: shift.shift_no }, assumed, rates, stock, meters: rows, machines, fuelTotals, workers,
     extras: { items: extras.map((e) => ({ item: e.item, amount: e.amount, worker: e.worker })), total: extrasTotal },
     debt, payments, totals: { fuel, extras: extrasTotal, sales, debt: debt.total, after_debt: r2(sales - debt.total) } };
 }

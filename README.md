@@ -19,6 +19,8 @@ React (Vite) frontend + Vercel serverless functions in `client/api` + free Postg
 **Close shift** tab: a 7-step wizard. Each step saves immediately, so it can be resumed.
 1. Prices (confirm or change) 2. Dip & stock (opening, fuel received, dip) 3. Meters (closing per nozzle; scan or type; opening is carried over)
 4. Salesperson per nozzle 5. Confirm credit/payment entries (or add missed ones) 6. Additional sales (oil, lubricant) 7. Report, lock, PDF.
+Report layout: date/day/shift, dip & stock, machines (petrol first), new sale, additional sales, credit (left) and worker-wise collection (right). Worker-wise: sales = fuel on their meters + their extra sales; credit = credit given on those fuels (shared by litres when several people work one fuel); collection = sales - credit.
+Credit entries can be edited (amount, fuel, note) before the shift is closed; the old values are kept in `ledger_edits`.
 Locked shifts are kept as history (past shifts list, PDF re-download). Only the most recent closed shift can be edited, with a reason (audit trail kept).
 After locking, WhatsApp statements can be sent to the customers who had credit/payments in that shift (free click-to-chat links; manager presses Send, then Mark sent).
 Pump layout (meters, tanks, default prices, assumed first openings) is in `client/shared/pump.js`.

@@ -286,3 +286,36 @@ button{padding:9px 13px;font-size:14px;border-radius:12px}
 .wizbar,.savebar{transition:bottom .25s ease}
 .prevrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);font-weight:600}
 .prevrow b{color:var(--text);font-size:13.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+
+/* ===== Meters step: camera across the top, scanned values below ===== */
+.scanhalf{width:100%}
+.scanstart{width:100%;aspect-ratio:16/9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border:0;border-radius:16px;background:linear-gradient(135deg,#0f1f17,#1d3a2a);color:#fff;font-size:16px}
+.scaninline{display:flex;flex-direction:column;gap:6px}
+.scaninline .viewfinder{aspect-ratio:16/9;border-radius:16px}.scaninline .viewfinder video{width:100%;height:100%;object-fit:cover;display:block}
+.scanstatus{margin:0;font-size:12.5px;color:var(--muted);min-height:16px}
+.readings{gap:2px;padding:6px 12px}
+.mrow{padding:9px 0;border-bottom:1px solid var(--line)}.mrow:last-child{border-bottom:0}
+.mrow-top{display:flex;align-items:center;gap:8px}.mrow-top b{font-size:15px}
+.fdot{width:11px;height:11px;border-radius:50%;flex:none}.fdot.Petrol{background:var(--petrol)}.fdot.Diesel{background:var(--diesel)}
+.mval{margin-left:auto;width:auto;max-width:58%;text-align:right;font-size:21px;font-weight:800;border:0;border-bottom:2px solid var(--line);border-radius:0;background:transparent;padding:2px 2px;box-shadow:none}
+.mval:focus{border-bottom-color:var(--brand);box-shadow:none}
+.mrow-sub{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-top:3px;flex-wrap:wrap}
+.invalid{border-color:var(--danger)!important;box-shadow:0 0 0 3px var(--danger-50)!important}
+.editbox{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:8px;margin:6px 0}
+.row2{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex-wrap:wrap}.row2 .primary{padding:6px 11px;font-size:13.5px}
+
+/* ===== Report layout ===== */
+.rephead{font-weight:800;font-size:15px;text-align:left}
+.t11{font-size:11.5px}.t11 td,.t11 th{padding:6px 3px}.t11 th{font-size:10.5px}
+.halves{display:grid;grid-template-columns:1fr 1fr;gap:9px;align-items:start}
+.halves .card{padding:10px 9px}
+.halves h3{font-size:14px}
+.wblock{border-top:1px solid var(--line);padding-top:6px}.wblock:first-of-type{border-top:0;padding-top:0}
+.wblock .kv.sub{padding:0;font-size:12px}.wblock .kv.total{padding-top:3px}.wblock .kv.total b{font-size:14px}
+.report .card{gap:6px}
+/* halves must share the width evenly, tables inside may wrap */
+.halves{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+.halves .card{min-width:0;overflow:hidden}
+.halves .tbl{font-size:10.5px;width:100%}
+.halves .tbl td,.halves .tbl th{white-space:normal;padding:5px 2px;word-break:break-word}
+.halves .tbl td:not(:first-child),.halves .tbl th:not(:first-child){white-space:nowrap}

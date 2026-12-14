@@ -56,6 +56,28 @@ export default async function handler(req, res) {
       return res.status(duplicate ? 200 : 201).json({ entry, balance: await balanceOf(cid), duplicate });
     }
 
+    if (req.method === 'PATCH' && (req.body || {}).edit) {   // managers: correct a credit / payment entry (before its shift is closed). The old values are kept.
+      if (!['stock', 'ledger'].includes(user.role)) return res.status(403).json({ error: 'Your role cannot do this' });
+      const b = req.body, e = b.edit;
+      const row = (await query(`SELECT l.id, l.customer_id, l.kind, l.fuel, l.litres::float8 AS litres, l.rate::float8 AS rate, l.amount::float8 AS amount, l.method, l.note, l.voided,
+          (l.shift_id IS NOT NULL AND s.status = 'locked') AS closed
+        FROM ledger l LEFT JOIN shifts s ON s.id = l.shift_id WHERE l.id=$1`, [Number(b.id)])).rows[0];
+      if (!row) return res.status(404).json({ error: 'Entry not found' });
+      if (row.voided) return res.status(409).json({ error: 'This entry was voided' });
+      if (row.closed) return res.status(409).json({ error: 'This entry is in a closed shift. Unlock the shift first.' });
+      const amount = num(e.amount);
+      if (!(amount > 0 && amount <= 1_000_000)) return res.status(400).json({ error: 'Enter a valid amount' });
+      const next = { amount, note: String(e.note ?? row.note ?? '').slice(0, 200) || null, fuel: row.fuel, litres: row.litres, rate: row.rate, method: row.method };
+      if (row.kind === 'debt') {
+        if (e.fuel !== undefined) { if (!['Petrol', 'Diesel'].includes(e.fuel)) return res.status(400).json({ error: 'Choose Petrol or Diesel' }); next.fuel = e.fuel; }
+        if (e.litres !== undefined) { const l = num(e.litres); if (l !== null && !(l >= 0)) return res.status(400).json({ error: 'Invalid litres' }); next.litres = l; }
+        if (e.rate !== undefined) next.rate = num(e.rate);
+      } else if (e.method !== undefined) next.method = e.method === 'cash' ? 'cash' : 'online';
+      await query('UPDATE ledger SET amount=$2, note=$3, fuel=$4, litres=$5, rate=$6, method=$7, edited_at=now() WHERE id=$1', [row.id, next.amount, next.note, next.fuel, next.litres, next.rate, next.method]);
+      await query('INSERT INTO ledger_edits (ledger_id, role, before, after) VALUES ($1,$2,$3::jsonb,$4::jsonb)', [row.id, user.role, JSON.stringify({ amount: row.amount, fuel: row.fuel, litres: row.litres, note: row.note, method: row.method }), JSON.stringify(next)]);
+      return res.json({ ok: true, balance: await balanceOf(row.customer_id) });
+    }
+
     if (req.method === 'PATCH') {                            // undo (creator, 90 s) or void (manager B)
       const { id, reason, undo } = req.body || {};
       const row = (await query(`SELECT id, customer_id, by_role, voided, (created_at > now() - interval '90 seconds') AS fresh FROM ledger WHERE id=$1`, [Number(id)])).rows[0];

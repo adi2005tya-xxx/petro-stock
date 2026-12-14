@@ -22,7 +22,7 @@ function firstIncomplete(d) {
   return 6;
 }
 
-export default function Close({ role }) {
+export default function Close({ role, goTab }) {
   const [info, setInfo] = useState(null);
   const [data, setData] = useState(null);          // the shift being worked on or viewed
   const [err, setErr] = useState('');
@@ -41,7 +41,7 @@ export default function Close({ role }) {
   const open = (id) => api('shifts?id=' + id).then(setData).catch((e) => setErr(e.message));
 
   if (data) return data.shift.status === 'draft'
-    ? <Wizard key={data.shift.id} data={data} setData={setData} role={role} onExit={() => { setData(null); load(); }} />
+    ? <Wizard key={data.shift.id} data={data} setData={setData} role={role} goTab={goTab} onExit={() => { setData(null); load(); }} />
     : <Closed data={data} setData={setData} role={role} onExit={() => { setData(null); load(); }} />;
 
   if (!info) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
@@ -78,7 +78,7 @@ export default function Close({ role }) {
 }
 
 /* ------------------------------------------------------------------ */
-function Wizard({ data, setData, role, onExit }) {
+function Wizard({ data, setData, role, onExit, goTab }) {
   const id = data.shift.id;
   const [step, setStep] = useState(() => (data.shift.summary ? 6 : firstIncomplete(data)));
   const [err, setErr] = useState('');
@@ -120,10 +120,10 @@ function Wizard({ data, setData, role, onExit }) {
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
           <div className="stepper">{STEPS.map((t, i) => <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span></button>)}</div></div>, barSlot)}
       {err && <div className="warnbox bad">{err}</div>}
-      {step === 0 && <PriceStep data={data} act={act} />}
+      {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
       {step === 1 && <DipStep data={data} act={act} />}
       {step === 2 && <MeterStep data={data} act={act} onReady={setMeterReady} />}
-      {step === 3 && <CrewStep data={data} act={act} workers={workers} addWorker={addWorker} />}
+      {step === 3 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
       {step === 4 && <DebtStep data={data} act={act} role={role} reload={reload} />}
       {step === 5 && <ExtrasStep data={data} act={act} workers={workers} />}
       {step === 6 && (<>

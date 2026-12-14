@@ -81,7 +81,8 @@ export default function AddDebt({ role, onSaved }) {
     };
     try {
       const r = await api('ledger', { method: 'POST', body: entry });
-      lsSet('last-fuel', fuel); onSaved?.();
+      lsSet('last-fuel', fuel);
+      if (onSaved) { onSaved(r.entry); setBusy(false); return; }          // inside the shift close: just refresh the list (no success screen, no undo)
       navigator.vibrate?.(80);
       setSaved({ id: r.entry.id, name: cust.name, kind, amount, balance: r.balance });
       setUndoLeft(60); clearInterval(timer.current);

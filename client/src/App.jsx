@@ -47,7 +47,7 @@ export default function App() {
       </header>
       <main>
         {tab === 'add' && <AddDebt role={role} />}
-        {tab === 'close' && role !== 'sales' && <Close role={role} />}
+        {tab === 'close' && role !== 'sales' && <Close role={role} goTab={setTab} />}
         {tab === 'cust' && role !== 'sales' && <Customers role={role} />}
         {tab === 'work' && role !== 'sales' && <Workers role={role} />}
       </main>

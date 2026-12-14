@@ -5,7 +5,7 @@ import { Icon } from '../components.jsx';
 // Full-screen camera that reads the litre counter (and the nozzle tag) from the pump display.
 // Single mode: reads once, calls onResult and stops.
 // Multi mode: keeps scanning meter after meter. onResult({reading,label}) may return {message, done}; done closes the scanner.
-export default function Scanner({ title, validate, onResult, onClose, multi = false }) {
+export default function Scanner({ title, validate, onResult, onClose, multi = false, inline = false }) {
   const video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(false), tries = useRef(0), done = useRef(false), last = useRef('');
   const [status, setStatus] = useState('Starting camera…');
   const [live, setLive] = useState('');
@@ -66,6 +66,18 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
     if (tries.current < 12) later(1200); else setStatus('Tap “Read now” when the display is clear, or type the reading.');
   }
 
+  const controls = (
+    <div className="row"><button onClick={() => { done.current = true; stop(); onClose(); }}>{multi ? 'Stop' : 'Close'}</button>
+      <button className="primary" onClick={() => readFrame(true)}><Icon name="camera" size={18} /> Read now</button></div>
+  );
+  if (inline) return (
+    <div className="scaninline">
+      <div className="viewfinder"><video ref={video} playsInline muted /><div className="live">{live || '…'}</div></div>
+      <canvas ref={canvas} style={{ display: 'none' }} />
+      <p className="scanstatus">{status}</p>
+      {controls}
+    </div>
+  );
   return createPortal(
     <div className="modal" style={{ alignItems: 'start' }}>
       <div className="modalcard" style={{ maxWidth: 460, marginTop: 8 }}>
@@ -74,8 +86,7 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
         <canvas ref={canvas} style={{ display: 'none' }} />
         <p className="muted" style={{ margin: 0, minHeight: 40 }}>{status}</p>
         {log.map((l, i) => <div key={i} className="calcline" style={{ width: '100%', textAlign: 'left' }}>{l}</div>)}
-        <div className="row"><button onClick={() => { done.current = true; stop(); onClose(); }}>{multi ? 'Done' : 'Close'}</button>
-          <button className="primary" onClick={() => readFrame(true)}><Icon name="camera" size={18} /> Read now</button></div>
+        {controls}
       </div>
     </div>, document.body);
 }
