@@ -229,3 +229,13 @@ h4{margin:6px 0 0;font-size:15px;color:var(--muted)}
 .blk{border-left:5px solid var(--line);padding:6px 0 6px 12px;margin-top:6px;border-radius:2px}.blk.Petrol{border-left-color:var(--petrol)}.blk.Diesel{border-left-color:var(--diesel)}
 .custrow{padding:8px 0;border-bottom:1px solid var(--line)}.custrow .split{display:flex;justify-content:space-between;gap:8px;font-size:14px;flex-wrap:wrap}
 .card .row input{min-width:0}.row>button.addbtn{flex:none}
+
+.linkbtn{border:0;background:none;padding:0;color:var(--brand);font-weight:700;text-decoration:underline}
+
+.scancard{gap:10px}
+.scanchip{padding:6px 12px;border-radius:999px;font-size:14px;font-weight:700;border:2px solid var(--line);color:var(--muted)}
+.scanchip.Petrol{border-color:var(--petrol)}.scanchip.Diesel{border-color:var(--diesel)}
+.scanchip.ok{background:var(--brand-50);color:var(--ok)}
+
+.stockbox{display:flex;align-items:baseline;justify-content:space-between;background:var(--brand-50);border-radius:14px;padding:12px 14px}
+.stockbox small{color:var(--muted);font-weight:700;font-size:14px}.stockbox b{font-size:28px;letter-spacing:-.02em}.stockbox b span{font-size:15px;color:var(--muted);font-weight:600}

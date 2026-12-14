@@ -3,13 +3,17 @@ import { createPortal } from 'react-dom';
 import { Icon } from '../components.jsx';
 
 // Full-screen camera that reads the litre counter (and the nozzle tag) from the pump display.
-export default function Scanner({ title, validate, onResult, onClose }) {
-  const video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(false), tries = useRef(0), done = useRef(false);
+// Single mode: reads once, calls onResult and stops.
+// Multi mode: keeps scanning meter after meter. onResult({reading,label}) may return {message, done}; done closes the scanner.
+export default function Scanner({ title, validate, onResult, onClose, multi = false }) {
+  const video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(false), tries = useRef(0), done = useRef(false), last = useRef('');
   const [status, setStatus] = useState('Starting camera…');
   const [live, setLive] = useState('');
+  const [log, setLog] = useState([]);
+  const cb = useRef({}); cb.current = { onResult, onClose };            // always call the latest handlers (the scan loop outlives renders)
 
   const stop = () => { clearTimeout(timer.current); stream.current?.getTracks().forEach((t) => t.stop()); stream.current = null; };
-  useEffect(() => { start(); return stop; }, []);
+  useEffect(() => { start(); return () => { done.current = true; stop(); }; }, []);
 
   async function start() {
     if (!navigator.mediaDevices?.getUserMedia) return setStatus('Camera not available here. Open the site with https:// in Chrome or Safari.');
@@ -17,7 +21,7 @@ export default function Scanner({ title, validate, onResult, onClose }) {
       try { stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
       catch (e) { if (e.name === 'NotAllowedError') throw e; stream.current = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
       video.current.srcObject = stream.current; await video.current.play();
-      setStatus('Point at the pump display. Reading automatically…');
+      setStatus(multi ? 'Point at the first meter. Each reading is saved automatically.' : 'Point at the pump display. Reading automatically…');
       timer.current = setTimeout(() => readFrame(false), 700);
     } catch (e) { setStatus(e.name === 'NotAllowedError' ? 'Camera permission denied. Allow the camera for this site and try again.' : 'Camera error: ' + (e.message || e.name)); }
   }
@@ -34,8 +38,11 @@ export default function Scanner({ title, validate, onResult, onClose }) {
     return c.toDataURL('image/jpeg', 0.75).split(',')[1];
   }
 
+  const later = (ms) => { if (!done.current) timer.current = setTimeout(() => readFrame(false), ms); };
+
   async function readFrame(manual) {
-    if (busy.current || done.current || !video.current?.videoWidth) { if (!done.current && !busy.current) timer.current = setTimeout(() => readFrame(false), 800); return; }
+    if (done.current) return;
+    if (busy.current || !video.current?.videoWidth) return later(800);
     busy.current = true; tries.current++;
     try {
       setStatus('Reading…');
@@ -44,11 +51,19 @@ export default function Scanner({ title, validate, onResult, onClose }) {
       if (!res.ok) throw new Error(j.error || 'Reader unavailable (' + res.status + ')');
       setLive(j.reading || '');
       const problem = j.reading && validate ? validate(j.reading) : null;
-      if (j.reading && !problem) { done.current = true; navigator.vibrate?.(150); stop(); onResult({ reading: j.reading, label: j.label || null }); return; }
+      if (j.reading && !problem) {
+        if (!multi) { done.current = true; navigator.vibrate?.(150); stop(); cb.current.onResult({ reading: j.reading, label: j.label || null }); return; }
+        if (j.reading === last.current) { setStatus('That meter is already saved. Move to the next meter.'); busy.current = false; return later(1500); }
+        last.current = j.reading; navigator.vibrate?.(150);
+        const out = (await cb.current.onResult({ reading: j.reading, label: j.label || null })) || {};
+        if (out.message) setLog((l) => [...l, out.message]);
+        if (out.done) { done.current = true; stop(); cb.current.onClose(); return; }
+        tries.current = 0; setStatus(out.message || 'Saved. Move to the next meter.'); busy.current = false; return later(2200);
+      }
       setStatus(problem ? `Read ${j.reading}: ${problem}` : 'Cannot see the number clearly. Move closer, hold steady, reduce glare…');
     } catch (e) { setStatus('Reader error: ' + (e.message || e) + '. You can type the reading instead.'); busy.current = false; return; }
     busy.current = false;
-    if (tries.current < 12) timer.current = setTimeout(() => readFrame(false), 1200); else setStatus('Tap “Read now” when the display is clear, or type the reading.');
+    if (tries.current < 12) later(1200); else setStatus('Tap “Read now” when the display is clear, or type the reading.');
   }
 
   return createPortal(
@@ -58,7 +73,8 @@ export default function Scanner({ title, validate, onResult, onClose }) {
         <div className="viewfinder" style={{ width: '100%' }}><video ref={video} playsInline muted /><div className="live">{live || '…'}</div></div>
         <canvas ref={canvas} style={{ display: 'none' }} />
         <p className="muted" style={{ margin: 0, minHeight: 40 }}>{status}</p>
-        <div className="row"><button onClick={() => { done.current = true; stop(); onClose(); }}>Close</button>
+        {log.map((l, i) => <div key={i} className="calcline" style={{ width: '100%', textAlign: 'left' }}>{l}</div>)}
+        <div className="row"><button onClick={() => { done.current = true; stop(); onClose(); }}>{multi ? 'Done' : 'Close'}</button>
           <button className="primary" onClick={() => readFrame(true)}><Icon name="camera" size={18} /> Read now</button></div>
       </div>
     </div>, document.body);

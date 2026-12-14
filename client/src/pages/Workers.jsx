@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import ChartEditor from '../close/ChartEditor.jsx';
 
 const ROLE = { salesperson: 'Salesperson', manager: 'Manager', other: 'Other' };
 
@@ -32,6 +33,7 @@ export default function Workers() {
           </div>))}
         <small className="muted">Monthly attendance comes next.</small>
       </div>
+      <ChartEditor />
     </>
   );
 }

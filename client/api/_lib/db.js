@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS dip_charts (
   litres NUMERIC(12,2) NOT NULL,
   PRIMARY KEY (tank, dip)
 );
+ALTER TABLE dip_charts ADD COLUMN IF NOT EXISTS diff NUMERIC(10,3);
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 `;
