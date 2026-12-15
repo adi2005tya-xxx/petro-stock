@@ -1,0 +1,82 @@
+import { useEffect, useState } from 'react';
+import { api } from '../api.js';
+import { SignOut } from '../components.jsx';
+
+const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number), d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+const monthName = (m) => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+const dayLabel = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit' });
+
+function Nav({ month, setMonth, today }) {
+  const cur = today ? today.slice(0, 7) : null;
+  return (
+    <div className="attnav">
+      <button className="mini" aria-label="Previous month" onClick={() => setMonth(addMonth(month, -1))}>‹</button>
+      <b>{monthName(month)}</b>
+      <button className="mini" aria-label="Next month" disabled={cur && month >= cur} onClick={() => setMonth(addMonth(month, 1))}>›</button>
+    </div>
+  );
+}
+
+// A salesperson's own month: a calendar with one dot per shift they worked (left dot = Day shift, right dot = Night shift).
+function MyCalendar({ d, month, setMonth }) {
+  const first = new Date(month + '-01T00:00:00'), lead = (first.getDay() + 6) % 7;         // week starts on Monday
+  const cells = [...Array(lead).fill(null), ...d.days];
+  return (
+    <div className="card">
+      <Nav month={month} setMonth={setMonth} today={d.today} />
+      <div className="attsum"><b>{d.total}</b> shift{d.total === 1 ? '' : 's'} present<small className="muted"> · {d.day} Day · {d.night} Night</small></div>
+      {!d.name && <p className="muted" style={{ margin: 0 }}>Sign in with your own name and password to see your attendance.</p>}
+      <div className="cal" role="grid" aria-label={`Attendance ${monthName(month)}`}>
+        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => <div key={w} className="calh">{w}</div>)}
+        {cells.map((c, i) => c === null ? <div key={'e' + i} className="calc empty" /> : (
+          <div key={c.date} className={'calc' + (c.date === d.today ? ' today' : '') + (c.date > d.today ? ' future' : '')} data-date={c.date} data-present={(c[1] ? 1 : 0) + (c[2] ? 1 : 0)}>
+            <span className="cald">{Number(c.date.slice(8))}</span>
+            <span className="dots"><i className={'dot day' + (c[1] ? ' on' : '')} title="Day shift" /><i className={'dot night' + (c[2] ? ' on' : '')} title="Night shift" /></span>
+          </div>))}
+      </div>
+      <div className="callegend"><span><i className="dot day on" /> Day shift</span><span><i className="dot night on" /> Night shift</span><span><i className="dot" /> not present</span></div>
+    </div>
+  );
+}
+
+// Manager and owner: who was on each day, shift by shift, and the month's total for everybody.
+function Team({ d, month, setMonth }) {
+  const days = d.days.filter((x) => x.date <= d.today && (x[1].length || x[2].length));       // days with nobody on a closed shift are left out
+  const names = (a) => (a.length ? a.map((n) => <span key={n} className="nchip">{n}</span>) : <span className="muted">—</span>);
+  const sum = d.totals.reduce((a, t) => a + t.total, 0);
+  return (
+    <>
+      <div className="card">
+        <Nav month={month} setMonth={setMonth} today={d.today} />
+        <div className="attsum"><b>{d.shifts}</b> shift{d.shifts === 1 ? '' : 's'} worked<small className="muted"> · {sum} attendances</small></div>
+        <h3>Total attendance</h3>
+        {!d.totals.length && <p className="muted" style={{ margin: 0 }}>No closed shifts in this month yet.</p>}
+        {d.totals.length > 0 && (
+          <table className="atttbl totals"><thead><tr><th>Name</th><th>Day</th><th>Night</th><th>Total</th></tr></thead>
+            <tbody>{d.totals.map((t) => <tr key={t.name}><td>{t.name}</td><td>{t.day}</td><td>{t.night}</td><td><b>{t.total}</b></td></tr>)}
+              <tr className="tot"><td>All</td><td>{d.totals.reduce((a, t) => a + t.day, 0)}</td><td>{d.totals.reduce((a, t) => a + t.night, 0)}</td><td><b>{sum}</b></td></tr></tbody></table>)}
+      </div>
+      <div className="card">
+        <h3>Day by day</h3>
+        {!days.length && <p className="muted" style={{ margin: 0 }}>No closed shifts in this month yet.</p>}
+        <table className="atttbl days"><thead><tr><th>Date</th><th><i className="dot day on" /> Day</th><th><i className="dot night on" /> Night</th></tr></thead>
+          <tbody>{[...days].reverse().map((x) => <tr key={x.date} data-date={x.date}><td className="dt">{dayLabel(x.date)}</td><td>{names(x[1])}</td><td>{names(x[2])}</td></tr>)}</tbody></table>
+      </div>
+    </>
+  );
+}
+
+export default function Attendance({ role }) {
+  const [month, setMonth] = useState(null);
+  const [d, setD] = useState(null); const [err, setErr] = useState('');
+  useEffect(() => { setErr(''); api('workers?attendance=1' + (month ? '&month=' + month : '')).then((x) => { setD(x); if (!month) setMonth(x.month); }).catch((e) => setErr(e.message)); }, [month]);
+  if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
+  const mo = month || d.month;
+  return (
+    <>
+      {err && <p className="err">{err}</p>}
+      {d.mine ? <MyCalendar d={d} month={mo} setMonth={setMonth} /> : <Team d={d} month={mo} setMonth={setMonth} />}
+      {role === 'sales' && <SignOut role={role} />}
+    </>
+  );
+}

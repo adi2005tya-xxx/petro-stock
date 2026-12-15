@@ -9,4 +9,13 @@ const seg = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
 const isAdmin = seg === 'admin';
 export const PUMP_CODE = !isAdmin && /^[a-z0-9._-]+$/.test(seg) ? seg : '';
 if (PUMP_CODE) { try { localStorage.setItem('pump-code', PUMP_CODE); } catch { /* ignore */ } }
-createRoot(document.getElementById('root')).render(isAdmin ? <AdminApp /> : <App />);
+// if one screen ever fails, show a message with a way back instead of a blank page
+class Guard extends React.Component {
+  constructor(p) { super(p); this.state = { err: null }; }
+  static getDerivedStateFromError(err) { return { err }; }
+  render() {
+    if (!this.state.err) return this.props.children;
+    return <main><div className="card" style={{ textAlign: 'center' }}><h3>Something went wrong on this screen</h3><p className="muted">{String(this.state.err.message || this.state.err).slice(0, 160)}</p><button className="primary big" onClick={() => location.reload()}>Reload</button></div></main>;
+  }
+}
+createRoot(document.getElementById('root')).render(<Guard>{isAdmin ? <AdminApp /> : <App />}</Guard>);

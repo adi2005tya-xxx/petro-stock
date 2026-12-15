@@ -58,7 +58,7 @@ export default function OwnerHome({ role, goTally }) {
   const [d, setD] = useState(null); const [err, setErr] = useState('');
   useEffect(() => { api('shifts?dashboard=1').then(setD).catch((e) => setErr(e.message)); }, []);
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
-  const L = d.latest;
+  const L = d.latest && d.latest.totals && d.latest.fuelTotals ? d.latest : null;            // (an incomplete record must not blank the screen)
   return (
     <div className="dash">
       <div className="card dtally">
@@ -73,10 +73,10 @@ export default function OwnerHome({ role, goTally }) {
           <div className="step"><h3>Latest shift</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
           <div className="tiles">
             <div className="tile"><small>Total sales</small><b>{short(L.totals.sales)}</b></div>
-            <div className="tile petrol"><small>Petrol</small><b>{short(L.fuelTotals.Petrol.amount)}</b><small>{fmtL(L.fuelTotals.Petrol.litres)} L</small></div>
-            <div className="tile diesel"><small>Diesel</small><b>{short(L.fuelTotals.Diesel.amount)}</b><small>{fmtL(L.fuelTotals.Diesel.litres)} L</small></div>
+            <div className="tile petrol"><small>Petrol</small><b>{short((L.fuelTotals.Petrol || {}).amount)}</b><small>{fmtL(L.fuelTotals.Petrol.litres)} L</small></div>
+            <div className="tile diesel"><small>Diesel</small><b>{short((L.fuelTotals.Diesel || {}).amount)}</b><small>{fmtL(L.fuelTotals.Diesel.litres)} L</small></div>
             <div className="tile"><small>Credit given</small><b>{short(L.totals.debt)}</b></div>
-            <div className="tile"><small>Cash needed</small><b>{short(L.workers.reduce((a, w) => a + w.collection, 0))}</b></div>
+            <div className="tile"><small>Cash needed</small><b>{short((L.workers || []).reduce((a, w) => a + w.collection, 0))}</b></div>
             <div className="tile"><small>Payments received</small><b>{short((L.payments?.cash || 0) + (L.payments?.online || 0))}</b></div>
           </div>
         </div>) : <div className="card empty dkpi"><b>⛽</b>No closed shift yet. Numbers appear here once a manager closes one.</div>}
@@ -85,7 +85,7 @@ export default function OwnerHome({ role, goTally }) {
 
       {L && (
         <div className="card dstock"><div className="step"><h3>Fuel stock</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
-          <div className="tanks">{L.stock.map((t) => <TankGauge key={t.tank} t={t} />)}</div>
+          <div className="tanks">{(L.stock || []).map((t) => <TankGauge key={t.tank} t={t} />)}</div>
         </div>)}
 
       <div className="card ddebt">

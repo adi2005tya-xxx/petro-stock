@@ -84,7 +84,7 @@ export function WorkerBlock({ name, needed, collections, locked, busy, onAdd, on
   const net = needed == null ? null : Math.round((sum - needed) * 100) / 100;
   const netText = net == null ? '' : Math.abs(net) < 0.005 ? 'Matches' : net < 0 ? `Short ${fmtR(-net)}` : `Excess ${fmtR(net)}`;
   return (
-    <div className="tw">
+    <div className={'tw' + (open ? ' open' : '')}>
       <div className="tw-name">{name}</div>
       {needed != null && <div className="tw-line"><span>Needed</span><b>{fmtR(needed)}</b></div>}
       {collections.map((c, i) => (
@@ -108,7 +108,7 @@ export function AnotherPerson({ busy, onAdd }) {
   const reset = () => { setOpen(false); setReady(false); setWho(''); };
   if (!open) return <button type="button" className="addcoll" onClick={() => setOpen(true)}>＋ Collection from someone else</button>;
   return (
-    <div className="tw">
+    <div className="tw open">
       {!ready ? (
         <>
           <input className="cnote" aria-label="Name" placeholder="Name of the person" value={who} onChange={(e) => setWho(e.target.value)} autoFocus onKeyDown={(e) => { if (e.key === 'Enter' && who.trim().length > 1) setReady(true); }} />

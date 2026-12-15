@@ -64,3 +64,6 @@ Flow: the manager closes a shift, it appears under **Tally**, the owner enters t
 - The owner's **History** tab lists every closed shift with its machines: Open, Close, Diff, Rate, Total (Open = the present reading, Close = the previous one, like the report).
 - Step 1 of closing: **No change** and **Price changed** both stay active; changing ends with **Confirm prices**.
 - Cash the owner takes from creditors is not in the manager's step-5 list; it simply counts in the shift when it is closed.
+
+## Attendance
+Attendance comes from the closed shifts: a person is present in a shift when they were on a meter or sold something in it (no extra entry). **Salespeople** (signing in with their own name) see a monthly calendar, one dot per shift (left = Day, right = Night). **Managers and the owner** see, per month, the names on each date shift by shift, and a cumulative table (name, Day, Night, total). The link between a login and a person in the Workers list is the name, so they must be spelled the same.
