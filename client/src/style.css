@@ -886,3 +886,16 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .tw-list>.tw.total,.tw-list>.tw.open,.tw-list>.addcoll,.tw-list>p{grid-column:1/-1}
 .excess{color:var(--ok)}
 .nextcrew.attention{border:2px solid var(--amber);background:var(--amber-50)}.nextwhen{margin:0;font-weight:800;font-size:16px}
+
+/* Tally page: remaining shifts on top, completed ones faded below; one shift open at a time */
+.tallytop{gap:8px}
+.donehead{margin-top:6px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.shiftchips.faded{opacity:.55}.shiftchips.faded:hover,.shiftchips.faded:focus-within{opacity:.9}
+.crewrow{display:flex;gap:8px;flex-wrap:wrap}
+.crewchip{display:inline-flex;align-items:center;gap:8px;padding:6px 12px 6px 6px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-weight:600;font-size:14px}
+.crewchip .fcode{font-style:normal}
+.reportcard .pdfpane{position:static}
+.tallysplit{display:flex;flex-direction:column;gap:14px}
+.tallymain{position:static}
+.reportcard .pdfpane iframe{height:min(88vh,1100px)}
+@media (min-width:960px){.tallysplit{display:flex;flex-direction:column;align-items:stretch;grid-template-columns:none}.tallymain{position:static}}
