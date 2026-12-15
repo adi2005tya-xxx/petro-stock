@@ -26,10 +26,12 @@ export function PriceStep({ data, act, onDone }) {
         <div key={f} className={'ratecard ' + f}><Fuel f={f} />
           {edit ? <input type="number" inputMode="decimal" step="0.01" value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}
       {shift.price_changed && !edit && <span className="badge warn">Price changed this shift</span>}
-      {!edit ? (<div className="row">
-        {!shift.prices_confirmed && <button className="primary big" onClick={async () => { if (await act({ action: 'prices', rates: shift.rates })) onDone?.(); }}>✓ No change</button>}
-        <button className="big" onClick={() => setEdit(true)}>{shift.prices_confirmed ? 'Edit prices' : 'Price changed'}</button></div>)
-        : (<div className="row"><button onClick={() => setEdit(false)}>Cancel</button><button className="primary big" disabled={!(num(r.Petrol) > 0 && num(r.Diesel) > 0)} onClick={save}>Save new prices</button></div>)}
+      {!edit ? (
+        <div className="row">
+          <button className={'big' + (!shift.prices_confirmed || !shift.price_changed ? ' primary' : '')} onClick={async () => { if (await act({ action: 'prices', keep: true })) onDone?.(); }}>✓ No change</button>
+          <button className={'big' + (shift.price_changed ? ' primary' : '')} onClick={() => setEdit(true)}>Price changed</button>
+        </div>)
+        : (<div className="row"><button onClick={() => setEdit(false)}>Cancel</button><button className="primary big" disabled={!(num(r.Petrol) > 0 && num(r.Diesel) > 0)} onClick={save}>Confirm prices</button></div>)}
     </div>
   );
 }
@@ -163,7 +165,7 @@ export function DebtStep({ data, act, role, reload }) {
   const [msg, setMsg] = useState('');
   const addRef = useRef();
   useEffect(() => { if (add) setTimeout(() => addRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }, [add]);
-  const entries = data.entries, open = entries.filter((e) => !e.confirmed);
+  const entries = data.entries.filter((e) => !(e.kind === 'payment' && e.by_role === 'owner')), open = entries.filter((e) => !e.confirmed);      // the owner's cash intake does not show to the manager
   const conf = entries.filter((e) => e.confirmed && e.kind === 'debt');
   const tot = (f) => conf.filter((e) => e.fuel === f).reduce((s, e) => s + e.amount, 0);
   async function voidIt(e) { const reason = window.prompt(`Void this ${e.kind} of ${fmtR(e.amount)} for ${e.name}? Reason:`); if (!reason) return;

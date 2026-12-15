@@ -61,9 +61,11 @@ function workersOf(s) {
   return [...m.values()].map((w) => ({ worker_id: null, name: w.name, collection: r2(w.sales - w.credit) }));
 }
 export const DENOMS = [500, 200, 100, 50, 20, 10];
+// the shift after (date, no): shift 1 -> shift 2 of the same day, shift 2 -> shift 1 of the next day
+export const shiftAfter = (date, no) => (no === 1 ? { date, no: 2 } : { date: addDay(date), no: 1 });
 // Every cash collection (instalment) the owner has taken from the people of one shift, oldest first
 export async function collectionsFor(date, no) {
-  return (await query('SELECT id, worker_name, seq, notes, other::float8 AS other, total::float8 AS total, note, by_name, created_at FROM collections WHERE shift_date=$1 AND shift_no=$2 ORDER BY worker_name, seq', [date, no])).rows;
+  return (await query('SELECT id, worker_name, seq, notes, other::float8 AS other, total::float8 AS total, note, by_name, created_at, COALESCE(collected_at, created_at) AS collected_at FROM collections WHERE shift_date=$1 AND shift_no=$2 ORDER BY worker_name, seq', [date, no])).rows;
 }
 // The shift that is running now (the one not closed yet) and who is on it: the crew chosen when the last shift was closed, else its meters' salespeople.
 export async function currentShift() {
@@ -181,7 +183,7 @@ export function lockProblems(data) {
     if (d.litres == null) p.push(`${t.label}: enter the dip`);
     if (d.opening_litres == null) p.push(`${t.label}: opening stock is missing`);
   }
-  const open = entries.filter((e) => !e.confirmed).length;
+  const open = entries.filter((e) => !e.confirmed && !(e.kind === 'payment' && e.by_role === 'owner')).length;      // the owner's payments are not the manager's to confirm
   if (open) p.push(`${open} debt/payment entr${open === 1 ? 'y is' : 'ies are'} not confirmed yet`);
   return p;
 }

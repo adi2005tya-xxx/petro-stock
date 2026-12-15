@@ -1,7 +1,7 @@
 import { query, init, errMsg } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 import { NOZZLES, TANKS, FUELS } from '../shared/pump.js';
-import { loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, collectionsFor, currentShift, DENOMS } from './_lib/shift.js';
+import { loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, collectionsFor, currentShift, shiftAfter, DENOMS } from './_lib/shift.js';
 
 const fail = (res, msg, code = 400, extra = {}) => res.status(code).json({ error: msg, ...extra });
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -31,6 +31,31 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       if (req.query.dashboard) return res.json(await dashboard());
+      if (req.query.history) {                  // every closed shift with its machines (opening, closing, difference, rate, total), newest first
+        const lim = Math.min(Math.max(Number(req.query.limit) || 60, 1), 200), off = Math.max(Number(req.query.offset) || 0, 0);
+        const rows = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, tallied_at, summary->'meters' AS meters, summary->'fuelTotals' AS fuel_totals, summary->'totals' AS totals
+          FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT $1 OFFSET $2`, [lim, off])).rows;
+        const total = (await query(`SELECT count(*)::int AS n FROM shifts WHERE status='locked'`)).rows[0].n;
+        return res.json({ shifts: rows, total });
+      }
+      if (req.query.pending) {                  // every shift whose cash is still being collected: closed ones waiting for the count, the running one, and the next ones (3-4 can be going on together)
+        const cs = await currentShift();
+        const people = (await query('SELECT name FROM workers WHERE active ORDER BY name')).rows.map((r) => r.name);
+        const out = [];
+        for (const w of (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, summary FROM shifts WHERE status='locked' AND tallied_at IS NULL ORDER BY shift_date, shift_no LIMIT 6`)).rows) {
+          const t = await loadTally(w.id, w.summary);
+          out.push({ key: `${w.date}#${w.no}`, date: w.date, no: w.no, status: 'closed', id: w.id, workers: t.rows.map((r) => ({ name: r.name, needed: r.needed, collections: r.collections || [] })) });
+        }
+        let cur = { date: cs.date, no: cs.no };
+        for (let i = 0; i < 3; i++) {
+          const colls = await collectionsFor(cur.date, cur.no);
+          const names = [...new Set([...cs.names, ...colls.map((c) => c.worker_name)])];
+          out.push({ key: `${cur.date}#${cur.no}`, date: cur.date, no: cur.no, status: i === 0 ? 'running' : 'upcoming', id: null, workers: names.map((n) => ({ name: n, needed: null, collections: colls.filter((c) => c.worker_name === n) })) });
+          cur = shiftAfter(cur.date, cur.no);
+        }
+        for (const s of out) { s.collected = Math.round(s.workers.reduce((a, w) => a + w.collections.reduce((x, c) => x + c.total, 0), 0) * 100) / 100; s.needed = s.status === 'closed' ? Math.round(s.workers.reduce((a, w) => a + w.needed, 0) * 100) / 100 : null; }
+        return res.json({ shifts: out, people, denoms: DENOMS });
+      }
       if (req.query.current) {                  // the shift that is running now, who is on it, and the cash collected so far
         const cs = await currentShift();
         const people = (await query('SELECT name FROM workers WHERE active ORDER BY name')).rows.map((r) => r.name);
@@ -58,11 +83,13 @@ export default async function handler(req, res) {
       const other = Number(b.other || 0); if (!(other >= 0 && other < 1e8)) return fail(res, 'Invalid amount');
       total = Math.round((total + other) * 100) / 100;
       if (!(total > 0)) return fail(res, 'Enter the notes counted or an amount');
+      let when = null;                                                  // when the cash was really taken (a late entry, e.g. after a holiday, can say so)
+      if (b.collected_at) { const t = new Date(b.collected_at); if (Number.isNaN(t.getTime()) || t.getTime() > Date.now() + 3600e3 || t.getTime() < Date.now() - 90 * 86400e3) return fail(res, 'Check the date the cash was collected'); when = t.toISOString(); }
       const sh0 = (await query('SELECT tallied_at FROM shifts WHERE shift_date=$1 AND shift_no=$2', [date, no])).rows[0];
       if (sh0 && sh0.tallied_at) return fail(res, 'This shift is already tallied. Reopen it to add cash.', 409);
       const seq = (await query('SELECT COALESCE(MAX(seq),0)+1 AS n FROM collections WHERE shift_date=$1 AND shift_no=$2 AND worker_name=$3', [date, no, who])).rows[0].n;
-      await query('INSERT INTO collections (shift_date, shift_no, worker_name, seq, notes, other, total, note, by_name) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9)',
-        [date, no, who, seq, JSON.stringify(notes), Math.round(other * 100) / 100, total, String(b.note || '').slice(0, 200) || null, user.name || 'Owner']);
+      await query('INSERT INTO collections (shift_date, shift_no, worker_name, seq, notes, other, total, note, by_name, collected_at) VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9,COALESCE($10::timestamptz, now()))',
+        [date, no, who, seq, JSON.stringify(notes), Math.round(other * 100) / 100, total, String(b.note || '').slice(0, 200) || null, user.name || 'Owner', when]);
       return res.status(201).json({ ok: true, collections: await collectionsFor(date, no) });
     }
     if (action === 'tally_collect_del') {                              // the owner removes a collection entered by mistake (until the shift is tallied)
@@ -150,10 +177,10 @@ export default async function handler(req, res) {
 
     switch (action) {
       case 'prices': {
-        const rates = {};
-        for (const f of FUELS) { const v = numOrNull(b.rates && b.rates[f]); if (!(v > 0 && v < 1000)) return fail(res, `Enter a valid ${f} price`); rates[f] = Math.round(v * 100) / 100; }
+        const rates = {}, priorRates = (await nextInfo()).rates, src = b.keep ? priorRates : b.rates;      // "No change" goes back to the prices of the last shift
+        for (const f of FUELS) { const v = numOrNull(src && src[f]); if (!(v > 0 && v < 1000)) return fail(res, `Enter a valid ${f} price`); rates[f] = Math.round(v * 100) / 100; }
         const prev = (await query('SELECT rates FROM shifts WHERE id=$1', [id])).rows[0].rates;
-        const prior = (await nextInfo()).rates;
+        const prior = priorRates;
         const changed = FUELS.some((f) => Number(prior[f]) !== rates[f]);
         await query('UPDATE shifts SET rates=$2::jsonb, price_changed=$3, prices_confirmed=true WHERE id=$1', [id, JSON.stringify(rates), changed]);
         await audit(id, 'prices', changed ? `changed from ${JSON.stringify(prev)}` : 'no change', rates);
@@ -211,9 +238,12 @@ export default async function handler(req, res) {
       }
       case 'unconfirm': await query('UPDATE ledger SET shift_id=NULL, confirmed_at=NULL, confirmed_by=NULL WHERE id=$1 AND shift_id=$2', [Number(b.entry_id), id]); break;
       case 'lock': {
-        const data = await loadShift(id);
+        let data = await loadShift(id);
         const problems = lockProblems(data);
         if (problems.length) return fail(res, problems[0] + (problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''), 400, { problems });
+        // cash the owner took from creditors is not the manager's to confirm: it simply counts in this shift
+        await query(`UPDATE ledger SET shift_id=$1, confirmed_at=now(), confirmed_by='owner' WHERE kind='payment' AND by_role='owner' AND confirmed_at IS NULL AND NOT voided`, [id]);
+        data = await loadShift(id);
         const summary = buildSummary(data);
         await query(`UPDATE shifts SET status='locked', summary=$2::jsonb, locked_by=$3, locked_at=now() WHERE id=$1`, [id, JSON.stringify(summary), user.role]);
         await audit(id, 'lock', sh.was_locked ? 're-locked after edit' : null, summary);

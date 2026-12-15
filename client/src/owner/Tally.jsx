@@ -12,29 +12,39 @@ const diffText = (d) => (Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? `Short ${fmtR
 const diffClass = (d) => (Math.abs(d) < 0.005 ? 'ok' : d < 0 ? 'short' : 'excess');
 const dayText = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 
-// The shift that is running now: cash can be collected from the people on it as often as the owner likes (notes counted each time).
-function CollectNow() {
-  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
-  const load = () => api('shifts?current=1').then((x) => { setD(x); setErr(''); }).catch((e) => setErr(e.message));
+// Cash collection for every shift that is not finished: 3 or 4 can be going on together (a holiday, a late count...). Pick the shift the cash belongs to.
+function PendingShifts({ onOpen }) {
+  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [sel, setSel] = useState(null);
+  const load = () => api('shifts?pending=1').then((x) => { setD(x); setErr(''); setSel((k) => k || (x.shifts.find((s) => s.status === 'closed') || x.shifts.find((s) => s.status === 'running') || x.shifts[0]).key); }).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
-  const sh = d.shift, names = [...new Set([...sh.names, ...d.collections.map((c) => c.worker_name)])];
+  const cur = d.shifts.find((s) => s.key === sel) || d.shifts[0];
+  const label = { closed: 'closed · needs count', running: 'running', upcoming: 'next' };
   async function add(name, v) {
     setBusy(true); setErr('');
-    try { await api('shifts', { method: 'POST', body: { action: 'tally_collect_add', date: sh.date, no: sh.no, worker_name: name, ...v } }); await load(); setBusy(false); return true; }
+    try { await api('shifts', { method: 'POST', body: { action: 'tally_collect_add', date: cur.date, no: cur.no, worker_name: name, ...v } }); await load(); setBusy(false); return true; }
     catch (e) { setErr(e.message); setBusy(false); return false; }
   }
   async function del(c) { try { await api('shifts', { method: 'POST', body: { action: 'tally_collect_del', collection_id: c.id } }); await load(); } catch (e) { setErr(e.message); } }
+  const names = cur.workers;
   return (
     <div className="card">
-      <div className="step"><div><h3 style={{ margin: 0 }}>Collecting cash now</h3><small className="muted">{dayText(sh.date)} · Shift {sh.no} · running</small></div><span className="badge warn">Open</span></div>
-      <small className="muted">Add each time you take cash from someone. The needed amount appears when the manager closes the shift, and you add the final instalment then.</small>
+      <div className="step"><h3 style={{ margin: 0 }}>Collecting cash</h3><span className="badge warn">{d.shifts.filter((s) => s.status === 'closed').length} waiting · {d.shifts.length - d.shifts.filter((s) => s.status === 'closed').length} open</span></div>
+      <small className="muted">Choose the shift the cash belongs to. Cash from an earlier shift that was missed (a holiday, a late count) goes against that shift, with the day it was really collected.</small>
+      <div className="shiftchips" role="tablist">
+        {d.shifts.map((s) => (
+          <button key={s.key} role="tab" aria-selected={s.key === cur.key} className={'schip ' + s.status + (s.key === cur.key ? ' on' : '')} onClick={() => setSel(s.key)}>
+            <b>{dayText(s.date)} · S{s.no}</b><small>{label[s.status]}</small>
+            <small>{s.needed != null ? `${fmtR(s.collected)} of ${fmtR(s.needed)}` : s.collected ? fmtR(s.collected) + ' so far' : 'nothing yet'}</small></button>))}
+      </div>
       {err && <p className="err">{err}</p>}
+      <div className="selhead"><b>{dayText(cur.date)} · Shift {cur.no}</b><span className="muted">{cur.status === 'closed' ? 'Closed by the manager — the needed amount is known' : cur.status === 'running' ? 'Running now — needed appears when it is closed' : 'Not started yet'}</span></div>
       <div className="tw-list">
-        {names.map((n) => <WorkerBlock key={n} name={n} needed={null} busy={busy} collections={d.collections.filter((c) => c.worker_name === n)} onAdd={add} onDel={del} />)}
+        {names.map((w) => <WorkerBlock key={w.name} name={w.name} needed={w.needed} busy={busy} collections={w.collections} onAdd={add} onDel={del} />)}
         {!names.length && <p className="muted" style={{ margin: 0 }}>Nobody is set for this shift yet. The manager picks the next crew when closing the previous shift — or add a person below.</p>}
         <AnotherPerson busy={busy} onAdd={add} />
       </div>
+      {cur.status === 'closed' && <button className="primary big" onClick={() => onOpen(cur.id)}>Open the full tally, PDF and confirm ▸</button>}
     </div>
   );
 }
@@ -51,7 +61,7 @@ export default function Tally({ initialId, onChanged }) {
   if (!list) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   return (
     <>
-      <CollectNow />
+      <PendingShifts onOpen={setOpen} />
       <div className="card">
         <div className="step"><h3>Waiting for your count</h3><span className={'badge ' + (list.to_tally.length ? 'warn' : 'ok')}>{list.to_tally.length || 'All done'}</span></div>
         {!list.to_tally.length && <div className="empty"><b>✅</b>Every closed shift has been tallied.</div>}

@@ -793,3 +793,26 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .cnote{height:38px;padding:0 10px;font-size:14px;width:100%}
 .ctotal{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;padding-top:6px;border-top:1px solid var(--line)}.ctotal b{font-size:20px}
 .cform .row{flex-wrap:wrap}.cform .row .primary{flex:1 1 150px}.cform .row .mini{flex:1 1 100%}
+
+/* history of the outlet: every shift's machines in one scroll (fits a phone) */
+.histgrid{display:grid;gap:10px;grid-template-columns:1fr}
+.card.hist{padding:10px 8px;gap:6px}
+.hist-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:0 4px;font-size:14px}.hist-head span{font-weight:800}
+.histtbl{width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums}
+.histtbl th{font-size:9.5px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);text-align:right;padding:3px 2px;border-bottom:1px solid var(--line);font-weight:700}
+.histtbl th:first-child{text-align:left}
+.histtbl td{padding:5px 2px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+.histtbl td.hn{text-align:left;white-space:normal;word-break:break-word;font-weight:600;line-height:1.15;max-width:56px}
+.histtbl td.hd,.histtbl td.ht{font-weight:800}
+.histtbl .fdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:3px;vertical-align:middle}
+.histtbl .fdot.Petrol{background:var(--petrol)}.histtbl .fdot.Diesel{background:var(--diesel)}
+.histtbl tr.hsum td{font-weight:800;border-bottom:0;background:var(--surface-2)}
+@media (min-width:640px){.histgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.histtbl{font-size:13px}.histtbl th{font-size:11px}.histtbl td.hn{max-width:none}}
+@media (min-width:1100px){.histgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.shiftchips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px}
+.schip{all:unset;box-sizing:border-box;cursor:pointer;flex:none;min-width:150px;display:flex;flex-direction:column;gap:1px;padding:9px 12px;border:2px solid var(--line);border-radius:12px;background:var(--surface)}
+.schip b{font-size:14px}.schip small{font-size:12px;color:var(--muted)}
+.schip.closed{border-color:var(--amber)}.schip.running{border-color:var(--brand)}.schip.upcoming{border-style:dashed}
+.schip.on{background:var(--brand-50);box-shadow:0 0 0 2px var(--brand-100)}
+.selhead{display:flex;flex-direction:column;gap:2px;padding-top:4px}
+.cwhen{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.cwhen input{height:36px;padding:0 8px;font-size:14px;flex:1;min-width:0}

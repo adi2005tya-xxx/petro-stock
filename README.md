@@ -58,3 +58,9 @@ Flow: the manager closes a shift, it appears under **Tally**, the owner enters t
 - When the manager closes the shift, **Needed** appears next to what was collected; the owner adds the final instalment, sees the net, and confirms. Everything is kept and shown, and removable by the owner until the tally is confirmed.
 - Just before closing a shift, the manager chooses **who works the next shift** (the same people are pre-selected). Those names are ready for collections, and start on the meters when the next shift is opened.
 - The PDF has a **Cash collected (notes)** section: per person, one column per instalment, a row per note value, and totals. Once the tally is confirmed, **Cash tally** replaces **Collection**.
+
+## Several shifts at once, history, and manager screens
+- Cash collection is tied to a **shift** (date + shift number), not to "today". The owner's **Collecting cash** card shows every shift that is not finished (closed ones waiting for the count, the running one, and the next ones, 3-4 together) as chips; pick the shift the cash belongs to. A late entry (a holiday, a delayed count) is saved against the right shift with the day it was really collected.
+- The owner's **History** tab lists every closed shift with its machines: Open, Close, Diff, Rate, Total (Open = the present reading, Close = the previous one, like the report).
+- Step 1 of closing: **No change** and **Price changed** both stay active; changing ends with **Confirm prices**.
+- Cash the owner takes from creditors is not in the manager's step-5 list; it simply counts in the shift when it is closed.

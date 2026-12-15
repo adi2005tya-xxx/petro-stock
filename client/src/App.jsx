@@ -6,6 +6,7 @@ import Close from './pages/Close.jsx';
 import Workers from './pages/Workers.jsx';
 import OwnerHome from './owner/Home.jsx';
 import Tally from './owner/Tally.jsx';
+import History from './owner/History.jsx';
 import { Icon, BrandMark } from './components.jsx';
 import { getAuth } from './api.js';
 import { useShift } from './rates.js';
@@ -51,7 +52,7 @@ export default function App() {
   if (!auth) return <Login onLogin={setAuth} />;
   const role = auth.role;
   const owner = role === 'owner';
-  const tabs = owner ? [['home', 'Home', 'pump'], ['tally', 'Tally', 'clipboard'], ['cust', 'Customers', 'users']] : [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user']] : [])];
+  const tabs = owner ? [['home', 'Home', 'pump'], ['tally', 'Tally', 'clipboard'], ['hist', 'History', 'history'], ['cust', 'Customers', 'users']] : [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user']] : [])];
   return (
     <div className={owner ? 'ownerview' : undefined}>
       <header className={'appbar' + (owner ? ' ownerbar' : '') + (closing ? ' closing' : ' branded')}>
@@ -65,6 +66,7 @@ export default function App() {
       <main>
         {owner && tab === 'home' && <OwnerHome role={role} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
         {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} />}
+        {owner && tab === 'hist' && <History />}
         {owner && tab === 'cust' && <Customers role={role} />}
         {!owner && tab === 'add' && <AddDebt role={role} />}
         {!owner && tab === 'close' && role !== 'sales' && <Close role={role} goTab={setTab} />}

@@ -12,6 +12,8 @@ import { fmtDate, fmtR } from '../close/fmt.js';
 import { useSettings, pumpName } from '../settings.js';
 import { leftLogo } from '../../shared/brand.js';
 
+// cash the owner took from creditors: kept out of the manager's list
+const ownerPay = (e) => e.kind === 'payment' && e.by_role === 'owner';
 const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Salesperson', 'Credit', 'Other sales', 'Report'];
 
 // The first step that still needs work (so "Continue" opens where you left off)
@@ -20,7 +22,7 @@ function firstIncomplete(d) {
   if (d.dips.some((x) => x.litres == null || x.opening_litres == null)) return 1;
   if (d.meters.some((m) => m.opening == null || m.closing == null)) return 2;
   if (d.meters.some((m) => !m.worker_id)) return 3;
-  if (d.entries.some((e) => !e.confirmed)) return 4;
+  if (d.entries.some((e) => !e.confirmed && !ownerPay(e))) return 4;
   return 6;
 }
 
@@ -129,7 +131,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     data.dips.every((x) => x.litres != null && x.opening_litres != null),
     meterReady,
     data.meters.every((m) => m.worker_id),
-    data.entries.every((e) => e.confirmed),
+    data.entries.every((e) => e.confirmed || ownerPay(e)),
     true, true][step];
   const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Choose salesperson', 'Confirm entries', '', ''][step];
 
