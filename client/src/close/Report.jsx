@@ -1,6 +1,8 @@
 import { fmtL, fmtR } from './fmt.js';
+import MachinesTable from './MachinesTable.jsx';
+import { FUEL_CODE } from '../config.js';
 
-const Fuel = ({ f }) => <span className={'fuel ' + f}>{f}</span>;
+const Fuel = ({ f }) => <span className={'fuel ' + f}>{FUEL_CODE[f] || f}</span>;
 const FUELS = ['Petrol', 'Diesel'];
 
 // The shift report, calculated by the server from the saved readings.
@@ -22,14 +24,7 @@ export default function ShiftReport({ s, tally }) {
       </div>
 
       <div className="card">
-        <div className="scrollx"><table className="tbl t11"><thead><tr><th>Name</th><th>Open</th><th>Close</th><th>Diff (L)</th><th>Rate</th><th>Total</th></tr></thead>
-          {FUELS.map((f) => (
-            <tbody key={f} className={'grp ' + f}>
-              <tr className="gh"><td colSpan="6"><Fuel f={f} /></td></tr>
-              {meters(f).map((m) => <tr key={m.nozzle_id}><td>{m.label}</td><td>{fmtL(m.closing)}</td><td>{fmtL(m.opening)}</td><td><b>{fmtL(m.litres)}</b></td><td>{fmtL(m.rate)}</td><td><b>{fmtR(m.amount)}</b></td></tr>)}
-              <tr className="net"><td colSpan="3">Net sale</td><td><b>{fmtL(s.fuelTotals[f].litres)}</b></td><td /><td><b>{fmtR(s.fuelTotals[f].amount)}</b></td></tr>
-            </tbody>))}
-        </table></div>
+        <MachinesTable meters={s.meters} fuelTotals={s.fuelTotals} big />
       </div>
 
       {s.extras.items.length > 0 && (

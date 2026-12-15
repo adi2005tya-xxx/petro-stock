@@ -816,3 +816,42 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .schip.on{background:var(--brand-50);box-shadow:0 0 0 2px var(--brand-100)}
 .selhead{display:flex;flex-direction:column;gap:2px;padding-top:4px}
 .cwhen{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}.cwhen input{height:36px;padding:0 8px;font-size:14px;flex:1;min-width:0}
+
+/* shift names (Day / Night) next to the date, faded tallied shifts, hover tables */
+.shifttag{display:inline-flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.shiftname{font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:#fff1d6;color:#9a5b00}
+.shiftname.s2{background:#e3e8ff;color:#283593}
+.schip .shifttag{flex-direction:column;align-items:flex-start;gap:2px}
+.schip.tallied{opacity:.55;border-style:solid}.schip.tallied.on{opacity:.9}
+.rowbtn.faded{opacity:.6}.rowbtn.faded:hover{opacity:1}
+.crow{grid-template-columns:70px 110px 1fr}
+.crow input{height:38px;text-align:right;padding:0 10px;font-size:16px}
+.cstep{display:none}
+.tw-line.coll{align-items:start}
+.cval{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.cval small{flex:1 1 140px}
+.hov{position:relative;display:inline-block;cursor:help;outline:0}
+.hv{border-bottom:1px dotted var(--muted)}
+.pop{position:absolute;z-index:40;left:0;top:calc(100% + 6px);min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);padding:8px;cursor:default}
+.notestbl{border-collapse:collapse;font-size:13px;width:100%}
+.notestbl th{font-size:11px;text-transform:uppercase;color:var(--muted);text-align:right;padding:3px 8px;border-bottom:1px solid var(--line)}
+.notestbl th:first-child,.notestbl td:first-child{text-align:left}
+.notestbl td{padding:3px 8px;text-align:right;white-space:nowrap}
+.notestbl tr.nt-total td{font-weight:800;border-top:1px solid var(--line)}
+.notestbl tr.nt-time td{font-size:11px;color:var(--muted)}
+.tw-line.sub>span:first-child{font-size:12.5px}
+.tw-line{grid-template-columns:112px minmax(0,1fr)}
+
+/* machines: MS rows in orange shades, HSD rows in blue shades (History and the shift report) */
+.histtbl tbody.mt.Petrol td{background:var(--petrol-50)}
+.histtbl tbody.mt.Diesel td{background:var(--diesel-50)}
+.histtbl tbody.mt tr.hsum td{background:transparent;border-top:1px solid rgba(0,0,0,.08);font-weight:800}
+.histtbl tbody.mt.Petrol tr.hsum td{background:color-mix(in srgb,var(--petrol) 14%,white)}
+.histtbl tbody.mt.Diesel tr.hsum td{background:color-mix(in srgb,var(--diesel) 14%,white)}
+.fcode{display:inline-block;padding:2px 7px;border-radius:6px;color:#fff;font-weight:800;font-size:11px;letter-spacing:.02em}
+.fcode.Petrol{background:var(--petrol)}.fcode.Diesel{background:var(--diesel)}
+.histtbl td.hn{max-width:none;white-space:nowrap}
+.histtbl.big{font-size:12.5px}.histtbl.big th{font-size:10.5px}
+.histgrid{grid-template-columns:repeat(auto-fill,minmax(min(100%,430px),1fr))}
+@media (max-width:420px){.histtbl,.histtbl.big{font-size:10px}.histtbl th{font-size:9px}.histtbl td,.histtbl th{padding-left:1px;padding-right:1px}.fcode{padding:1px 4px;font-size:10px}}
+@media (min-width:640px){.histgrid{grid-template-columns:repeat(auto-fill,minmax(430px,1fr))}}
+@media (min-width:1100px){.histgrid{grid-template-columns:repeat(auto-fill,minmax(430px,1fr))}}

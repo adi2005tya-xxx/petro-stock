@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { clearAuth } from './api.js';
-import { ROLE_LABEL } from './config.js';
+import { ROLE_LABEL, SHIFT_NAMES } from './config.js';
+
+// "15 Dec 2026  Shift 2 · Night": the date and the shift, with the shift's name picked out
+export function ShiftTag({ date, no, short }) {
+  const name = SHIFT_NAMES[no] || '';
+  const d = new Date(date + 'T00:00:00').toLocaleDateString('en-IN', short ? { weekday: 'short', day: '2-digit', month: 'short' } : { day: '2-digit', month: 'short', year: 'numeric' });
+  return <span className="shifttag"><b>{d}</b> <span className={'shiftname s' + no}>Shift {no}{name ? ' · ' + name : ''}</span></span>;
+}
 
 // The firm / oil-company mark in the top bar: the uploaded logo, else the pump type's name as a badge.
 export function BrandMark({ logo, text, side }) {

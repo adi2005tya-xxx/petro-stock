@@ -42,6 +42,11 @@ export default async function handler(req, res) {
         const cs = await currentShift();
         const people = (await query('SELECT name FROM workers WHERE active ORDER BY name')).rows.map((r) => r.name);
         const out = [];
+        // the last few shifts that are already tallied stay on the row, faded, so they can still be looked at
+        for (const w of (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, summary FROM (SELECT * FROM shifts WHERE status='locked' AND tallied_at IS NOT NULL ORDER BY shift_date DESC, shift_no DESC LIMIT 3) x ORDER BY shift_date, shift_no`)).rows) {
+          const t = await loadTally(w.id, w.summary);
+          out.push({ key: `${w.date}#${w.no}`, date: w.date, no: w.no, status: 'tallied', id: w.id, workers: t.rows.map((r) => ({ name: r.name, needed: r.needed, collections: r.collections || [] })) });
+        }
         for (const w of (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, summary FROM shifts WHERE status='locked' AND tallied_at IS NULL ORDER BY shift_date, shift_no LIMIT 6`)).rows) {
           const t = await loadTally(w.id, w.summary);
           out.push({ key: `${w.date}#${w.no}`, date: w.date, no: w.no, status: 'closed', id: w.id, workers: t.rows.map((r) => ({ name: r.name, needed: r.needed, collections: r.collections || [] })) });
@@ -53,7 +58,7 @@ export default async function handler(req, res) {
           out.push({ key: `${cur.date}#${cur.no}`, date: cur.date, no: cur.no, status: i === 0 ? 'running' : 'upcoming', id: null, workers: names.map((n) => ({ name: n, needed: null, collections: colls.filter((c) => c.worker_name === n) })) });
           cur = shiftAfter(cur.date, cur.no);
         }
-        for (const s of out) { s.collected = Math.round(s.workers.reduce((a, w) => a + w.collections.reduce((x, c) => x + c.total, 0), 0) * 100) / 100; s.needed = s.status === 'closed' ? Math.round(s.workers.reduce((a, w) => a + w.needed, 0) * 100) / 100 : null; }
+        for (const s of out) { s.collected = Math.round(s.workers.reduce((a, w) => a + w.collections.reduce((x, c) => x + c.total, 0), 0) * 100) / 100; s.needed = s.status === 'closed' || s.status === 'tallied' ? Math.round(s.workers.reduce((a, w) => a + w.needed, 0) * 100) / 100 : null; }
         return res.json({ shifts: out, people, denoms: DENOMS });
       }
       if (req.query.current) {                  // the shift that is running now, who is on it, and the cash collected so far

@@ -7,6 +7,7 @@ import { downloadShiftPdf } from '../close/pdf.js';
 import { useSettings, pumpName } from '../settings.js';
 import { leftLogo } from '../../shared/brand.js';
 import { WorkerBlock, AnotherPerson } from './Collect.jsx';
+import { ShiftTag } from '../components.jsx';
 
 const diffText = (d) => (Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? `Short ${fmtR(-d)}` : `Excess ${fmtR(d)}`);
 const diffClass = (d) => (Math.abs(d) < 0.005 ? 'ok' : d < 0 ? 'short' : 'excess');
@@ -19,7 +20,8 @@ function PendingShifts({ onOpen }) {
   useEffect(() => { load(); }, []);
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   const cur = d.shifts.find((s) => s.key === sel) || d.shifts[0];
-  const label = { closed: 'closed · needs count', running: 'running', upcoming: 'next' };
+  const label = { tallied: 'tallied', closed: 'closed · needs count', running: 'running', upcoming: 'next' };
+  const isDone = cur.status === 'tallied';
   async function add(name, v) {
     setBusy(true); setErr('');
     try { await api('shifts', { method: 'POST', body: { action: 'tally_collect_add', date: cur.date, no: cur.no, worker_name: name, ...v } }); await load(); setBusy(false); return true; }
@@ -29,22 +31,23 @@ function PendingShifts({ onOpen }) {
   const names = cur.workers;
   return (
     <div className="card">
-      <div className="step"><h3 style={{ margin: 0 }}>Collecting cash</h3><span className="badge warn">{d.shifts.filter((s) => s.status === 'closed').length} waiting · {d.shifts.length - d.shifts.filter((s) => s.status === 'closed').length} open</span></div>
+      <div className="step"><h3 style={{ margin: 0 }}>Collecting cash</h3><span className="badge warn">{d.shifts.filter((s) => s.status === 'closed').length} waiting · {d.shifts.filter((s) => s.status === 'running' || s.status === 'upcoming').length} open</span></div>
       <small className="muted">Choose the shift the cash belongs to. Cash from an earlier shift that was missed (a holiday, a late count) goes against that shift, with the day it was really collected.</small>
       <div className="shiftchips" role="tablist">
         {d.shifts.map((s) => (
           <button key={s.key} role="tab" aria-selected={s.key === cur.key} className={'schip ' + s.status + (s.key === cur.key ? ' on' : '')} onClick={() => setSel(s.key)}>
-            <b>{dayText(s.date)} · S{s.no}</b><small>{label[s.status]}</small>
+            <ShiftTag date={s.date} no={s.no} short /><small>{label[s.status]}</small>
             <small>{s.needed != null ? `${fmtR(s.collected)} of ${fmtR(s.needed)}` : s.collected ? fmtR(s.collected) + ' so far' : 'nothing yet'}</small></button>))}
       </div>
       {err && <p className="err">{err}</p>}
-      <div className="selhead"><b>{dayText(cur.date)} · Shift {cur.no}</b><span className="muted">{cur.status === 'closed' ? 'Closed by the manager — the needed amount is known' : cur.status === 'running' ? 'Running now — needed appears when it is closed' : 'Not started yet'}</span></div>
+      <div className="selhead"><ShiftTag date={cur.date} no={cur.no} /><span className="muted">{cur.status === 'tallied' ? 'Already tallied' : cur.status === 'closed' ? 'Closed by the manager — the needed amount is known' : cur.status === 'running' ? 'Running now — needed appears when it is closed' : 'Not started yet'}</span></div>
       <div className="tw-list">
-        {names.map((w) => <WorkerBlock key={w.name} name={w.name} needed={w.needed} busy={busy} collections={w.collections} onAdd={add} onDel={del} />)}
+        {names.map((w) => <WorkerBlock key={w.name} name={w.name} needed={w.needed} busy={busy} locked={isDone} collections={w.collections} onAdd={add} onDel={del} />)}
         {!names.length && <p className="muted" style={{ margin: 0 }}>Nobody is set for this shift yet. The manager picks the next crew when closing the previous shift — or add a person below.</p>}
-        <AnotherPerson busy={busy} onAdd={add} />
+        {!isDone && <AnotherPerson busy={busy} onAdd={add} />}
       </div>
       {cur.status === 'closed' && <button className="primary big" onClick={() => onOpen(cur.id)}>Open the full tally, PDF and confirm ▸</button>}
+      {isDone && <button className="big" onClick={() => onOpen(cur.id)}>Open the final tally and PDF ▸</button>}
     </div>
   );
 }
@@ -66,13 +69,13 @@ export default function Tally({ initialId, onChanged }) {
         <div className="step"><h3>Waiting for your count</h3><span className={'badge ' + (list.to_tally.length ? 'warn' : 'ok')}>{list.to_tally.length || 'All done'}</span></div>
         {!list.to_tally.length && <div className="empty"><b>✅</b>Every closed shift has been tallied.</div>}
         {list.to_tally.map((p) => (
-          <button key={p.id} className="rowbtn" onClick={() => setOpen(p.id)}><span>{fmtDate(p.shift_date)}<small>Shift {p.shift_no} · closed by the manager</small></span><b>{p.totals ? fmtR(p.totals.sales) : ''}</b></button>))}
+          <button key={p.id} className="rowbtn" onClick={() => setOpen(p.id)}><span><ShiftTag date={p.shift_date} no={p.shift_no} /><small>closed by the manager · waiting for your count</small></span><b>{p.totals ? fmtR(p.totals.sales) : ''}</b></button>))}
       </div>
       <div className="card">
         <h3>Tallied shifts</h3>
         {!list.tallied.length && <div className="empty"><b>📒</b>Counted shifts will be listed here.</div>}
         {list.tallied.map((p) => { const d = p.handed - p.needed; return (
-          <button key={p.id} className="rowbtn" onClick={() => setOpen(p.id)}><span>{fmtDate(p.shift_date)}<small>Shift {p.shift_no} · needed {fmtR(p.needed)}</small></span><b className={'diff ' + diffClass(d)}>{diffText(d)}</b></button>); })}
+          <button key={p.id} className="rowbtn faded" onClick={() => setOpen(p.id)}><span><ShiftTag date={p.shift_date} no={p.shift_no} /><small>tallied · needed {fmtR(p.needed)}</small></span><b className={'diff ' + diffClass(d)}>{diffText(d)}</b></button>); })}
       </div>
     </>
   );
@@ -141,7 +144,7 @@ function TallyShift({ id, onDone }) {
     <div className="tallysplit">
       <div className="tallymain">
         <div className="card tallyhead">
-          <div className="step"><div><h3 style={{ margin: 0 }}>{fmtDate(d.shift.shift_date)}</h3><small className="muted">Shift {d.shift.shift_no} · sales {fmtR(d.summary.totals.sales)} · credit {fmtR(d.summary.totals.debt)}</small></div>
+          <div className="step"><div><h3 style={{ margin: 0 }}><ShiftTag date={d.shift.shift_date} no={d.shift.shift_no} /></h3><small className="muted">sales {fmtR(d.summary.totals.sales)} · credit {fmtR(d.summary.totals.debt)}</small></div>
             {done ? <span className="badge ok">Tallied</span> : <span className="badge warn">Counting</span>}</div>
         </div>
         {err && <div className="warnbox bad">{err}</div>}

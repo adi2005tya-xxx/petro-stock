@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { fmtL, fmtR } from '../close/fmt.js';
+import { fmtR } from '../close/fmt.js';
+import MachinesTable from '../close/MachinesTable.jsx';
 
 const dayText = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: '2-digit' });
 
@@ -22,17 +23,7 @@ export default function History() {
         {rows.map((s) => (
           <article key={s.id} className="card hist">
             <div className="hist-head"><b>{dayText(s.date)} · Shift {s.no}</b><span>{s.totals ? fmtR(s.totals.sales) : ''}</span></div>
-            <table className="histtbl">
-              <thead><tr><th>Machine</th><th>Open</th><th>Close</th><th>Diff</th><th>Rate</th><th>Total</th></tr></thead>
-              <tbody>
-                {(s.meters || []).map((m) => (
-                  <tr key={m.nozzle_id}>
-                    <td className="hn"><i className={'fdot ' + m.fuel} />{m.label}</td>
-                    <td>{fmtL(m.closing)}</td><td>{fmtL(m.opening)}</td><td className="hd">{fmtL(m.litres)}</td><td>{fmtL(m.rate)}</td><td className="ht">{fmtR(m.amount)}</td>
-                  </tr>))}
-                {s.fuel_totals && <tr className="hsum"><td colSpan={3}>Net sale</td><td className="hd">{fmtL(Object.values(s.fuel_totals).reduce((a, f) => a + (f.litres || 0), 0))}</td><td /><td className="ht">{fmtR(Object.values(s.fuel_totals).reduce((a, f) => a + (f.amount || 0), 0))}</td></tr>}
-              </tbody>
-            </table>
+            <MachinesTable meters={s.meters || []} fuelTotals={s.fuel_totals} />
           </article>))}
       </div>
       {rows.length < total && <button className="big" disabled={busy} onClick={() => load(rows.length)}>{busy ? 'Loading…' : `Show older shifts (${total - rows.length} more)`}</button>}
