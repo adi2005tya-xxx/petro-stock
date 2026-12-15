@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
-import { NOZZLES, TANKS } from '../config.js';
+import { NOZZLES, TANKS, SHIFT_NAMES } from '../config.js';
 import { PriceStep, DipStep, MeterStep, CrewStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
 import ShiftReport from '../close/Report.jsx';
 import Statements from '../close/Statements.jsx';
@@ -81,6 +81,11 @@ export default function Close({ role, goTab }) {
   );
 }
 
+const nextLabel = (date, no) => {
+  const d = new Date(date + 'T00:00:00'); if (no === 2) d.setDate(d.getDate() + 1);
+  const nn = no === 1 ? 2 : 1;
+  return `${d.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })} · Shift ${nn}${SHIFT_NAMES[nn] ? ' · ' + SHIFT_NAMES[nn] : ''}`;
+};
 // Just before closing: who works the next shift? They appear for the owner to collect cash from, and start on the meters next time.
 function NextCrew({ data, act, workers }) {
   const cur = data.shift.next_crew || {};
@@ -89,9 +94,10 @@ function NextCrew({ data, act, workers }) {
   useEffect(() => { if (!data.shift.next_crew && Object.keys(defaults).length) act({ action: 'next_crew', crew: defaults }); }, []);       // eslint-disable-line react-hooks/exhaustive-deps
   const people = workers.filter((w) => w.active && w.role !== 'other');
   return (
-    <div className="card nextcrew">
-      <h3>Who works the next shift?</h3>
-      <small className="muted">Their names will be ready for the owner to collect cash from. Leave it as it is if the same people continue.</small>
+    <div className="card nextcrew attention">
+      <div className="step"><h3>Who is on duty next shift?</h3><span className="badge warn">Before closing</span></div>
+      <p className="nextwhen">{nextLabel(data.shift.shift_date, data.shift.shift_no)}</p>
+      <small className="muted">Agle shift mein kaun duty par hai? Choose for each machine. Their names then appear for the owner to collect cash, and they start on the meters. Leave it as it is if the same people continue.</small>
       {data.meters.map((m) => { const n = NOZZLES.find((x) => x.id === m.nozzle_id) || {}; return (
         <label key={m.nozzle_id} className="lbl">{n.label}
           <select value={eff(m)} onChange={(e) => act({ action: 'next_crew', crew: { ...defaults, [m.nozzle_id]: e.target.value } })}>
@@ -133,6 +139,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     data.meters.every((m) => m.worker_id),
     data.entries.every((e) => e.confirmed || ownerPay(e)),
     true, true][step];
+  const nc = data.shift.next_crew || {}, crewSet = data.meters.every((m) => nc[m.nozzle_id]);       // the next shift's people are set (they default to the current ones)
   const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Choose salesperson', 'Confirm entries', '', ''][step];
 
   okRef.current = ok;
@@ -161,8 +168,8 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       {step === 4 && <DebtStep data={data} act={act} role={role} reload={reload} />}
       {step === 5 && <ExtrasStep data={data} act={act} workers={workers} />}
       {step === 6 && (<>
-        <ShiftReport s={data.summary} />
         <NextCrew data={data} act={act} workers={workers} />
+        <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
       </>)}
       {step < 6 && (
@@ -170,7 +177,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <button className="primary" disabled={!ok} onClick={() => setStep(nxt(step))}>{ok ? 'Next →' : hint}</button>
         </div>)}
-      {step === 6 && <div className="wizbar"><button onClick={() => setStep(prv(6))}>← Back</button><button className="primary" disabled={locking} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
+      {step === 6 && <div className="wizbar"><button onClick={() => setStep(prv(6))}>← Back</button><button className="primary" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
     </>
   );
 }

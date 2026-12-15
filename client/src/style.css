@@ -885,3 +885,4 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .tw-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;align-items:start}
 .tw-list>.tw.total,.tw-list>.tw.open,.tw-list>.addcoll,.tw-list>p{grid-column:1/-1}
 .excess{color:var(--ok)}
+.nextcrew.attention{border:2px solid var(--amber);background:var(--amber-50)}.nextwhen{margin:0;font-weight:800;font-size:16px}
