@@ -13,15 +13,7 @@ const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month:
 const sumOf = (w) => Math.round(w.collections.reduce((a, c) => a + c.total, 0) * 100) / 100;
 const STATE = { closed: 'closed · needs count', running: 'running', upcoming: 'next', tallied: 'done' };
 
-// One button per shift. Remaining ones are bright; finished ones are faded.
-function ShiftBtn({ s, on, onClick }) {
-  return (
-    <button role="tab" aria-selected={on} className={'schip ' + s.status + (on ? ' on' : '')} onClick={onClick} data-key={s.key}>
-      <ShiftTag date={s.date} no={s.no} short /><small>{STATE[s.status]}</small>
-      <small>{s.needed != null ? `${fmtR(s.collected)} of ${fmtR(s.needed)}` : s.collected ? fmtR(s.collected) + ' so far' : 'nothing yet'}</small>
-    </button>
-  );
-}
+const CHEV = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 // The report as the real PDF, so the owner sees exactly the paper that will be kept (laptop). It follows the cash as it is typed.
 function PdfPane({ d, tally }) {
@@ -59,94 +51,106 @@ function Crew({ crew }) {
   return <div className="crewrow">{list.map((c) => <span key={c.nozzle_id} className="crewchip"><i className={'fcode ' + c.fuel}>{FUEL_CODE[c.fuel] || c.fuel}</i>{c.name}</span>)}</div>;
 }
 
-export default function Tally({ initialId, onChanged }) {
-  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [full, setFull] = useState(null);
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pdfBusy, setPdfBusy] = useState(false);
+// What is inside an opened shift: who is on which machine, the collections, then the shift report (with the time it was generated).
+function ShiftBody({ s, reload }) {
+  const [full, setFull] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pdfBusy, setPdfBusy] = useState(false);
   const cfg = useSettings();
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 960px)').matches);
   useEffect(() => { const m = window.matchMedia('(min-width: 960px)'), f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
-  const loadP = () => api('shifts?pending=1').then((x) => { setP(x); setErr(''); return x; }).catch((e) => { setErr(e.message); return null; });
-  useEffect(() => { loadP().then((x) => { if (!x) return; const all = x.shifts; const pick = (initialId && all.find((s) => s.id === initialId)) || x.pending.find((s) => s.status === 'closed') || x.pending.find((s) => s.status === 'running') || all[0]; setSel(pick && pick.key); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  const cur = p && p.shifts.find((s) => s.key === sel);
-  const curId = cur && cur.id;
-  useEffect(() => { setFull(null); if (curId) api('shifts?id=' + curId).then(setFull).catch((e) => setErr(e.message)); }, [curId]);
-  if (!p) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
-  if (!cur) return <div className="card empty"><b>📒</b>No shifts yet.</div>;
-
-  async function refresh() { await loadP(); onChanged?.(); if (curId) { try { setFull(await api('shifts?id=' + curId)); } catch (e) { setErr(e.message); } } }
+  const loadFull = () => (s.id ? api('shifts?id=' + s.id).then(setFull).catch((e) => setErr(e.message)) : Promise.resolve());
+  useEffect(() => { setFull(null); loadFull(); }, [s.id]);       // eslint-disable-line react-hooks/exhaustive-deps
+  const refresh = async () => { await reload(); await loadFull(); };
   async function post(body) { setErr(''); setBusy(true); try { const r = await api('shifts', { method: 'POST', body }); setBusy(false); return r; } catch (e) { setErr(e.message); setBusy(false); return null; } }
-  const add = async (name, v) => { const r = await post({ action: 'tally_collect_add', date: cur.date, no: cur.no, worker_name: name, ...v }); if (r) { await refresh(); return true; } return false; };
+  const add = async (name, v) => { const r = await post({ action: 'tally_collect_add', date: s.date, no: s.no, worker_name: name, ...v }); if (r) { await refresh(); return true; } return false; };
   const del = async (c) => { if (await post({ action: 'tally_collect_del', collection_id: c.id })) await refresh(); };
-  const act = async (action) => { const r = await post({ action, id: curId }); if (r) { await refresh(); return true; } return false; };
+  const act = async (action) => { const r = await post({ action, id: s.id }); if (r) { await refresh(); return true; } return false; };
 
-  const done = cur.status === 'tallied', closed = cur.status === 'closed';
-  const totalNeed = cur.workers.reduce((a, w) => a + (w.needed || 0), 0);
-  const have = cur.workers.filter((w) => w.collections.length);
+  const done = s.status === 'tallied', closed = s.status === 'closed';
+  const totalNeed = s.workers.reduce((a, w) => a + (w.needed || 0), 0);
+  const have = s.workers.filter((w) => w.collections.length);
   const totalGot = have.reduce((a, w) => a + sumOf(w), 0);
-  const allIn = cur.workers.length > 0 && have.length === cur.workers.length;
-  const tallyForPdf = { tallied_by: cur.tallied_by, tallied_at: cur.tallied_at, rows: cur.workers.map((w) => ({ name: w.name, needed: w.needed, handed: w.collections.length ? sumOf(w) : null, collections: w.collections })).filter((r) => r.handed != null) };
+  const allIn = s.workers.length > 0 && have.length === s.workers.length;
+  const tallyForPdf = { tallied_by: s.tallied_by, tallied_at: s.tallied_at, rows: s.workers.map((w) => ({ name: w.name, needed: w.needed, handed: w.collections.length ? sumOf(w) : null, collections: w.collections })).filter((r) => r.handed != null) };
   async function pdf() {
     setPdfBusy(true); setErr('');
     try { await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: full.tally }); }
     catch (e) { setErr('Could not make the PDF: ' + e.message); }
     setPdfBusy(false);
   }
-
   return (
-    <>
-      <div className="card tallytop">
-        <div className="step"><h3 style={{ margin: 0 }}>Tally</h3><span className="badge warn">{p.pending.filter((s) => s.status === 'closed').length} to count</span></div>
-        <div className="shiftchips" role="tablist" aria-label="Shifts still to tally">{p.pending.map((s) => <ShiftBtn key={s.key} s={s} on={s.key === sel} onClick={() => setSel(s.key)} />)}</div>
-        {p.done.length > 0 && (<>
-          <small className="muted donehead">Completed</small>
-          <div className="shiftchips faded" role="tablist" aria-label="Completed shifts">{p.done.map((s) => <ShiftBtn key={s.key} s={s} on={s.key === sel} onClick={() => setSel(s.key)} />)}</div>
-        </>)}
-      </div>
-
+    <div className="shiftbody">
       {err && <div className="warnbox bad">{err}</div>}
-
       <div className="tallysplit">
         <div className="tallymain">
-          <div className="card">
-            <div className="step"><ShiftTag date={cur.date} no={cur.no} /><span className={'badge ' + (done ? 'ok' : 'warn')}>{STATE[cur.status]}</span></div>
-            <Crew crew={cur.crew} />
-          </div>
+          <div className="subcard"><h4>On duty</h4><Crew crew={s.crew} /></div>
 
-          <div className="card">
-            <h3>Collections</h3>
-            {!closed && !done && <small className="muted">{cur.status === 'running' ? 'The shift is running. The needed amount appears when the manager closes it.' : 'Not started yet. Cash taken early is kept against this shift.'}</small>}
+          <div className="subcard">
+            <h4>Collections</h4>
+            {!closed && !done && <small className="muted">{s.status === 'running' ? 'The shift is running. The needed amount appears when the manager closes it.' : 'Not started yet. Cash taken early is kept against this shift.'}</small>}
             <div className="tw-list">
-              {cur.workers.map((w) => <WorkerBlock key={w.name} name={w.name} needed={w.needed} busy={busy} locked={done} collections={w.collections} onAdd={add} onDel={del} />)}
-              {!cur.workers.length && <p className="muted" style={{ margin: 0 }}>Nobody to collect from yet. Add a person below.</p>}
+              {s.workers.map((w) => <WorkerBlock key={w.name} name={w.name} needed={w.needed} busy={busy} locked={done} collections={w.collections} onAdd={add} onDel={del} />)}
+              {!s.workers.length && <p className="muted" style={{ margin: 0 }}>Nobody to collect from yet. Add a person below.</p>}
               {!done && <AnotherPerson busy={busy} onAdd={add} />}
-              {(closed || done) && cur.workers.length > 0 && (
+              {(closed || done) && s.workers.length > 0 && (
                 <div className="tw total">
                   <div className="tw-name">Total</div>
                   <div className="tw-line"><span>Needed</span><b>{fmtR(totalNeed)}</b></div>
                   <div className="tw-line"><span>Collected</span><b>{have.length ? fmtR(totalGot) : '—'}</b></div>
-                  <div className="tw-line net"><span>Net</span><b className={allIn ? signClass(totalGot - totalNeed) : ''}>{allIn ? fmtSigned(totalGot - totalNeed) : `${cur.workers.length - have.length} left`}</b></div>
+                  <div className="tw-line net"><span>Net</span><b className={allIn ? signClass(totalGot - totalNeed) : ''}>{allIn ? fmtSigned(totalGot - totalNeed) : `${s.workers.length - have.length} left`}</b></div>
                 </div>)}
             </div>
             {closed && <button className="primary big" disabled={busy || !allIn} onClick={async () => { if (await act('tally_confirm')) window.scrollTo({ top: 0 }); }}>{busy ? 'Saving…' : allIn ? 'Confirm tally ✓' : 'Collect from everyone first'}</button>}
             {done && (<>
-              <small className="muted">Tallied by {cur.tallied_by || 'owner'} on {when(cur.tallied_at)}. Any shortage stays with the worker for this shift only.</small>
+              <small className="muted">Tallied by {s.tallied_by || 'owner'} on {when(s.tallied_at)}. Any shortage stays with the worker for this shift only.</small>
               <button disabled={busy} onClick={() => window.confirm('Reopen this tally to change the cash collected?') && act('tally_reopen')}>Reopen to change</button>
             </>)}
           </div>
         </div>
 
         <div className="tallyreport">
-          <div className="card reportcard">
-            <div className="step"><h3 style={{ margin: 0 }}>Shift report</h3>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : done ? '⬇ Final PDF' : '⬇ PDF'}</button>}</div>
+          <div className="subcard reportcard">
+            <div className="step"><h4 style={{ margin: 0 }}>Shift report</h4>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : done ? '⬇ Final PDF' : '⬇ PDF'}</button>}</div>
             {(closed || done) ? (
               <>
-                <small className="muted">Generated {cur.locked_at ? when(cur.locked_at) : ''}{cur.locked_by ? ' · closed by the manager' : ''}{done ? ' · with the cash tally' : ''}</small>
+                <small className="muted">Generated {s.locked_at ? when(s.locked_at) : ''}{s.locked_by ? ' · closed by the manager' : ''}{done ? ' · with the cash tally' : ''}</small>
                 {!full ? <p className="muted">Loading…</p> : wide ? <PdfPane d={full} tally={tallyForPdf} /> : <ShiftReport s={full.summary} tally={full.tally} />}
               </>
             ) : <p className="muted" style={{ margin: 0 }}>The report is generated when the manager closes this shift.</p>}
           </div>
         </div>
       </div>
-    </>
+    </div>
+  );
+}
+
+// One card per shift: the header is the button; opening it shows everything inside the same card. Remaining shifts on top, completed ones faded below.
+function ShiftCard({ s, open, onToggle, reload }) {
+  return (
+    <section className={'shiftcard ' + s.status + (open ? ' open' : '')} data-key={s.key}>
+      <button className="shifthead" aria-expanded={open} onClick={onToggle}>
+        <span className="sh-main"><ShiftTag date={s.date} no={s.no} /><small className="sh-state">{STATE[s.status]}</small></span>
+        <span className="sh-amt">{s.needed != null ? `${fmtR(s.collected)} of ${fmtR(s.needed)}` : s.collected ? fmtR(s.collected) + ' so far' : 'nothing yet'}</span>
+        <span className="sh-chev">{CHEV}</span>
+      </button>
+      {open && <ShiftBody s={s} reload={reload} />}
+    </section>
+  );
+}
+
+export default function Tally({ initialId, onChanged }) {
+  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState('');
+  const loadP = () => api('shifts?pending=1').then((x) => { setP(x); setErr(''); return x; }).catch((e) => { setErr(e.message); return null; });
+  useEffect(() => { loadP().then((x) => { if (!x) return; const pick = (initialId && x.shifts.find((s) => s.id === initialId)) || x.pending.find((s) => s.status === 'closed'); setSel(pick ? pick.key : null); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!p) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
+  const reload = async () => { const x = await loadP(); onChanged?.(); return x; };
+  const toggle = (k) => setSel((c) => (c === k ? null : k));
+  return (
+    <div className="shiftlist">
+      <div className="step tallytitle"><h3 style={{ margin: 0 }}>Tally</h3><span className="badge warn">{p.pending.filter((s) => s.status === 'closed').length} to count</span></div>
+      {err && <div className="warnbox bad">{err}</div>}
+      {p.pending.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} />)}
+      {p.done.length > 0 && <small className="muted donehead">Completed</small>}
+      <div className="donelist">{p.done.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} />)}</div>
+    </div>
   );
 }
