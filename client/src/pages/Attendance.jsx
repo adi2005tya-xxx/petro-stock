@@ -42,7 +42,8 @@ function MyCalendar({ d, month, setMonth }) {
 // Manager and owner: who was on each day, shift by shift, and the month's total for everybody.
 function Team({ d, month, setMonth }) {
   const days = d.days.filter((x) => x.date <= d.today && (x[1].length || x[2].length));       // days with nobody on a closed shift are left out
-  const names = (a) => (a.length ? a.map((n) => <span key={n} className="nchip">{n}</span>) : <span className="muted">—</span>);
+  const first = new Date(month + '-01T00:00:00'), lead = (first.getDay() + 6) % 7;
+  const cells = [...Array(lead).fill(null), ...d.days];
   const sum = d.totals.reduce((a, t) => a + t.total, 0);
   return (
     <>
@@ -59,8 +60,16 @@ function Team({ d, month, setMonth }) {
       <div className="card">
         <h3>Day by day</h3>
         {!days.length && <p className="muted" style={{ margin: 0 }}>No closed shifts in this month yet.</p>}
-        <table className="atttbl days"><thead><tr><th>Date</th><th><i className="dot day on" /> Day</th><th><i className="dot night on" /> Night</th></tr></thead>
-          <tbody>{[...days].reverse().map((x) => <tr key={x.date} data-date={x.date}><td className="dt">{dayLabel(x.date)}</td><td>{names(x[1])}</td><td>{names(x[2])}</td></tr>)}</tbody></table>
+        <div className="cal teamcal" role="grid" aria-label={`Attendance ${monthName(month)}`}>
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => <div key={w} className="calh">{w}</div>)}
+          {cells.map((c, i) => c === null ? <div key={'e' + i} className="calc empty" /> : (
+            <div key={c.date} className={'calc tc' + (c.date === d.today ? ' today' : '') + (c.date > d.today ? ' future' : '')} data-date={c.date}>
+              <span className="cald">{Number(c.date.slice(8))}</span>
+              <span className="tcrow day">{(c[1] || []).length ? c[1].map((n) => <span key={n} className="tn">{n}</span>) : <i className="muted">·</i>}</span>
+              <span className="tcrow night">{(c[2] || []).length ? c[2].map((n) => <span key={n} className="tn">{n}</span>) : <i className="muted">·</i>}</span>
+            </div>))}
+        </div>
+        <div className="callegend"><span><i className="dot day on" /> Day shift</span><span><i className="dot night on" /> Night shift</span></div>
       </div>
     </>
   );

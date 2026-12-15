@@ -70,3 +70,13 @@ Attendance comes from the closed shifts: a person is present in a shift when the
 
 ## Owner: Tally page
 Opening Tally shows a card for every shift still to tally (collapsed); tap one to open it: on duty, collections, then the shift report as tables. **✎ Edit report** lets the owner correct a closed report: the tally is reopened if needed, a reason is asked (kept in the history), the shift opens in the editor and is closed again from there (only the most recent shift can be edited). **Complete tally — all N ready shifts** at the end confirms every shift that has collections from everyone.
+
+## Rojmel (`/rojmel`): daily cash book and ledger
+
+A separate product that only shares this repo and Vercel project with the pump app. It has its own accounts (`rojmel_accounts`), tables (`rojmel_*`), sign-in and tokens, and uses no pump data.
+
+- **Rojmel tab**: one day at a time. Opening cash, Jama (received) and Naame (paid), closing cash. Cash and Bank/UPI are kept apart. The next day opens with the previous day's closing.
+- **Ledger tab**: parties (customers, suppliers) with a statement and running balance. Entry types: Received, Paid, Credit given (party owes you), Credit taken (you owe the party). Credit entries never touch cash.
+- **Report tab**: period summary, by head, day by day, who owes what, CSV export for Excel.
+- Entries are never deleted: cancelling keeps them visible and out of the totals, and they can be restored.
+- API: `/api/health?rojmel=1&view=...` (code in `api/_lib/rojmel.js`; it rides on the health function because of the Vercel function limit).

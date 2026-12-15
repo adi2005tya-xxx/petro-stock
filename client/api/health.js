@@ -2,6 +2,8 @@ import { query, init, errMsg, dbConfig } from './_lib/db.js';
 
 // Open /api/health in a browser to check the database connection. Shows host/port only, never the password.
 export default async function handler(req, res) {
+  // /api/health?rojmel=1 serves the separate Rojmel cash book (same function file only because of the Vercel function limit)
+  if (req.query && req.query.rojmel !== undefined) return (await import('./_lib/rojmel.js')).default(req, res);
   const cfg = dbConfig();
   const target = cfg ? `${cfg.host}:${cfg.port}` : null;
   const user = cfg ? cfg.user : null;

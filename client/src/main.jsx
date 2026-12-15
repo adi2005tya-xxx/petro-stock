@@ -2,12 +2,14 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import AdminApp from './admin/AdminApp.jsx';
+import RojmelApp from './rojmel/RojmelApp.jsx';
 import './style.css';
 
-// /admin = platform admin portal; /<pump-code> = that petrol pump's own link; / = the app
+// /admin = platform admin portal; /rojmel = the rojmel page; /<pump-code> = that petrol pump's own link; / = the app
 const seg = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
 const isAdmin = seg === 'admin';
-export const PUMP_CODE = !isAdmin && /^[a-z0-9._-]+$/.test(seg) ? seg : '';
+const isRojmel = seg === 'rojmel';
+export const PUMP_CODE = !isAdmin && !isRojmel && /^[a-z0-9._-]+$/.test(seg) ? seg : '';
 if (PUMP_CODE) { try { localStorage.setItem('pump-code', PUMP_CODE); } catch { /* ignore */ } }
 // if one screen ever fails, show a message with a way back instead of a blank page
 class Guard extends React.Component {
@@ -18,4 +20,4 @@ class Guard extends React.Component {
     return <main><div className="card" style={{ textAlign: 'center' }}><h3>Something went wrong on this screen</h3><p className="muted">{String(this.state.err.message || this.state.err).slice(0, 160)}</p><button className="primary big" onClick={() => location.reload()}>Reload</button></div></main>;
   }
 }
-createRoot(document.getElementById('root')).render(<Guard>{isAdmin ? <AdminApp /> : <App />}</Guard>);
+createRoot(document.getElementById('root')).render(<Guard>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</Guard>);
