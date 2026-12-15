@@ -1,4 +1,4 @@
-import { fmtL, fmtR } from './fmt.js';
+import { fmtL, fmtR, fmtSigned, signClass } from './fmt.js';
 import MachinesTable from './MachinesTable.jsx';
 import { FUEL_CODE } from '../config.js';
 
@@ -50,7 +50,7 @@ export default function ShiftReport({ s, tally }) {
               <div key={i} className="wblock"><b>{w.name}</b>
                 <div className="kv sub"><span>Needed</span><span>{fmtR(w.needed)}</span></div>
                 <div className="kv sub"><span>Cash counted</span><span>{fmtR(w.handed)}</span></div>
-                <div className="kv total"><span>Difference</span><b className={Math.abs(d) < 0.005 ? 'ok' : d < 0 ? 'short' : 'excess'}>{Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? 'Short ' + fmtR(-d) : 'Excess ' + fmtR(d)}</b></div></div>); })}
+                <div className="kv total"><span>Difference</span><b className={signClass(d)}>{fmtSigned(d)}</b></div></div>); })}
             <small className="muted">Counted by {tally.tallied_by || 'owner'} on {new Date(tally.tallied_at).toLocaleString('en-IN')}</small>
           </div>
         ) : (

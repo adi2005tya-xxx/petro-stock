@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
-import { fmtDate, fmtR } from '../close/fmt.js';
+import { fmtDate, fmtR, fmtSigned, signClass } from '../close/fmt.js';
 import ShiftReport from '../close/Report.jsx';
 import { downloadShiftPdf } from '../close/pdf.js';
 import { useSettings, pumpName } from '../settings.js';
@@ -9,8 +9,8 @@ import { leftLogo } from '../../shared/brand.js';
 import { WorkerBlock, AnotherPerson } from './Collect.jsx';
 import { ShiftTag } from '../components.jsx';
 
-const diffText = (d) => (Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? `Short ${fmtR(-d)}` : `Excess ${fmtR(d)}`);
-const diffClass = (d) => (Math.abs(d) < 0.005 ? 'ok' : d < 0 ? 'short' : 'excess');
+const diffText = fmtSigned;
+const diffClass = signClass;
 const dayText = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 
 // Cash collection for every shift that is not finished: 3 or 4 can be going on together (a holiday, a late count...). Pick the shift the cash belongs to.

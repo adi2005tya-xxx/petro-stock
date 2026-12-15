@@ -1,5 +1,6 @@
 import { PUMP_NAME } from '../config.js';
 import { mergeReport } from '../../shared/report.js';
+import { SHIFT_NAMES } from '../config.js';
 
 const rs = (n) => (n === null || n === undefined ? '-' : 'Rs. ' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 const lt = (n) => (n === null || n === undefined ? '-' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 3 }));
@@ -33,6 +34,9 @@ function autofit(doc, { head, body, avail, max = 8.5, min = 4.75, pad = 3 }) {
 const fitFont = (doc, text, width, size, min = 8) => { for (let f = size; f > min; f -= 0.5) { doc.setFontSize(f); if (doc.getTextWidth(text) <= width) return f; } return min; };
 
 const MM = 72 / 25.4;
+const RED = [180, 35, 24], GRN = [11, 107, 52];
+// a difference as - (red) or + (green); 0 when it matches
+const sg = (d) => ({ text: Math.abs(d) < 0.005 ? '0' : (d < 0 ? '- ' : '+ ') + Number(Math.abs(d)).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), color: d < -0.004 ? RED : GRN });
 // A logo / image given as a data URL, or a file on this site (fetched). '' when it cannot be had (svg is not supported inside a PDF).
 async function dataUrlOf(src) {
   try {
@@ -87,13 +91,7 @@ export async function makeShiftPdf(s, meta = {}) {
   const title = R.title.replace(/\{pump\}/gi, meta.pumpName || PUMP_NAME);
   doc.setFont('helvetica', 'bold'); doc.setFontSize(fitFont(doc, title, CW, 16 * SCALE)); doc.text(title, ML, y);
   y += 20;
-  if (R.date_line) {
-    const dateLine = `${dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} - ${dt.toLocaleDateString('en-IN', { weekday: 'long' })} - Shift ${s.shift.no}`;
-    doc.setFontSize(fitFont(doc, dateLine, CW, 12 * SCALE)); doc.text(dateLine, ML, y);
-  } else y -= 4;
-  doc.setFont('helvetica', 'normal');
-  if (R.closed_by && (meta.lockedBy || meta.lockedAt)) { y += 13; doc.setFontSize(9); doc.setTextColor(110); doc.text(`Closed by ${meta.lockedBy || ''} ${meta.lockedAt ? 'on ' + new Date(meta.lockedAt).toLocaleString('en-IN') : ''}`, ML, y); doc.setTextColor(0); }
-  y += 8;
+  const headTop = y;                                           // the date and shift lines start here (drawn below, once the sections are known)
   const head = { fillColor: rgb, textColor: 255, fontSize: 9 };
   const section = (t, x = ML) => { y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > limit - 60) { y = newPage(); } doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(t, x, y); y += 5; };
   const tableMargin = (left, right) => ({ left, right, top: TOP, bottom: BOT + FOOT });
@@ -115,9 +113,10 @@ export async function makeShiftPdf(s, meta = {}) {
     autoTable(doc, { ...opts, ...bopts });
     if (dash) doc.setLineDashPattern([], 0);
   };
-  const table = (o, sec) => {
+  const table = (o, sec, wrap) => {
     const fit = autofit(doc, { head: o.head, body: o.body, avail: CW, max: maxFont });
-    draw({ startY: y, margin: tableMargin(ML, MR), willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = d.cell.colSpan > 1 ? 'center' : (fit.columnStyles[d.column.index] || {}).halign || 'left'; }, ...o }, sec);
+    const tw = wrap ? { tableWidth: Math.min(CW, Object.values(fit.columnStyles).reduce((a, c) => a + (c.minCellWidth || 0), 0) * 1.12 + 14) } : {};      // a compact table instead of one stretched over the page
+    draw({ startY: y, margin: tableMargin(ML, MR), ...tw, willDrawPage: paintBg, styles: { fontSize: fit.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: fit.fontSize }, columnStyles: fit.columnStyles, didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = d.cell.colSpan > 1 ? 'center' : (fit.columnStyles[d.column.index] || {}).halign || 'left'; }, ...o }, sec);
     y = doc.lastAutoTable.finalY;
   };
   const meters = [...s.meters].sort((a, b) => (a.fuel === b.fuel ? a.nozzle_id - b.nozzle_id : a.fuel === 'Petrol' ? -1 : 1));
@@ -152,17 +151,27 @@ export async function makeShiftPdf(s, meta = {}) {
       return { head: headOf(sec), body };
     },
     notes: (sec) => {                                                // each collection note by note: one column per instalment (I, II, III...) under the person
-      const T = meta.tally, ws = ((T && T.rows) || []).filter((w) => w.collections && w.collections.length); if (!ws.length) return null;
+      const T = meta.tally, all = ((T && T.rows) || []).filter((w) => w.collections && w.collections.length); if (!all.length) return null;
       const label = (id, d) => (sec.cols.find((c) => c.id === id) || {}).label || d, showSum = (sec.cols.find((c) => c.id === 'sum') || { show: true }).show !== false;
       const roman = (n) => ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'][n - 1] || String(n), num = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }), z = (n) => (n ? num(n) : '-');
-      const grp = (w) => w.collections.length + (showSum && w.collections.length > 1 ? 1 : 0), more = (w) => showSum && w.collections.length > 1;
-      const head = [[label('denom', 'Note'), ...ws.map((w) => ({ content: w.name, colSpan: grp(w), styles: { halign: 'center' } }))], ['', ...ws.flatMap((w) => [...w.collections.map((c) => roman(c.seq)), ...(more(w) ? [label('sum', 'Total')] : [])])]];
-      const line = (lab, f, bold) => [{ content: lab, styles: bold ? B : {} }, ...ws.flatMap((w) => [...w.collections.map((c) => ({ content: f(c), styles: bold ? B : {} })), ...(more(w) ? [{ content: f({ all: w.collections }), styles: B }] : [])])];
-      const val = (d) => (c) => (c.all ? z(c.all.reduce((a, x) => a + ((x.notes || {})[d] || 0), 0)) : z((c.notes || {})[d]));
-      const body = [500, 200, 100, 50, 20, 10].map((d) => line(String(d), val(d), false));
-      if (ws.some((w) => w.collections.some((c) => c.other > 0))) body.push(line('Other', (c) => (c.all ? z(c.all.reduce((a, x) => a + (x.other || 0), 0)) : z(c.other)), false));
-      body.push(line('Total (Rs.)', (c) => num(c.all ? c.all.reduce((a, x) => a + x.total, 0) : c.total), true));
-      return { head, body };
+      const make = (ws) => {
+        const grp = (w) => w.collections.length + (showSum && w.collections.length > 1 ? 1 : 0), more = (w) => showSum && w.collections.length > 1;
+        const head = [[label('denom', 'Note'), ...ws.map((w) => ({ content: w.name, colSpan: grp(w), styles: { halign: 'center' } }))], ['', ...ws.flatMap((w) => [...w.collections.map((c) => roman(c.seq)), ...(more(w) ? [label('sum', 'Total')] : [])])]];
+        const line = (lab, f, bold) => [{ content: lab, styles: bold ? B : {} }, ...ws.flatMap((w) => [...w.collections.map((c) => ({ content: f(c), styles: bold ? B : {} })), ...(more(w) ? [{ content: f({ all: w.collections }), styles: B }] : [])])];
+        const val = (d) => (c) => (c.all ? z(c.all.reduce((a, x) => a + ((x.notes || {})[d] || 0), 0)) : z((c.notes || {})[d]));
+        const body = [500, 200, 100, 50, 20, 10].map((d) => line(String(d), val(d), false));
+        if (ws.some((w) => w.collections.some((c) => c.other > 0))) body.push(line('Other', (c) => (c.all ? z(c.all.reduce((a, x) => a + (x.other || 0), 0)) : z(c.other)), false));
+        body.push(line('Total (Rs.)', (c) => num(c.all ? c.all.reduce((a, x) => a + x.total, 0) : c.total), true));
+        return { head, body };
+      };
+      // when everybody does not fit in one readable table, the people are split over rows (and the report runs on to a second page if it must)
+      const chunks = []; let cur = [];
+      for (const w of all) {
+        if (cur.length && autofit(doc, { ...make([...cur, w]), avail: CW, max: maxFont }).fontSize < 6.5) { chunks.push(cur); cur = [w]; } else cur.push(w);
+      }
+      chunks.push(cur);
+      const parts = chunks.map(make);
+      return { ...parts[0], parts: parts.length > 1 ? parts : undefined };
     },
     givers: (sec) => {
       const g = (s.debt && s.debt.byGiver) || []; if (!g.length) return null;
@@ -174,11 +183,11 @@ export async function makeShiftPdf(s, meta = {}) {
 
   build.tally = (sec) => {
     const T = meta.tally; if (!T || !T.rows || !T.rows.length) return null;
-    const cols = visible(sec), RED = [180, 35, 24], GRN = [11, 107, 52];
+    const cols = visible(sec);
     const body = T.rows.map((w) => { const d = Math.round((w.handed - w.needed) * 100) / 100;
-      return rowOf(sec, { worker: w.name, needed: rs(w.needed), counted: rs(w.handed), diff: { content: Math.abs(d) < 0.005 ? 'Matches' : d < 0 ? 'Short ' + rs(-d) : 'Excess ' + rs(d), styles: { ...B, textColor: Math.abs(d) < 0.005 ? GRN : d < 0 ? RED : [180, 83, 9] } } }); });
+      const g = sg(d); return rowOf(sec, { worker: w.name, needed: rs(w.needed), counted: rs(w.handed), diff: { content: g.text, styles: { ...B, textColor: g.color } } }); });
     const tn = T.rows.reduce((a, w) => a + w.needed, 0), th = T.rows.reduce((a, w) => a + w.handed, 0), td = Math.round((th - tn) * 100) / 100;
-    body.push(rowOf(sec, { worker: { content: 'Total', styles: B }, needed: { content: rs(tn), styles: B }, counted: { content: rs(th), styles: B }, diff: { content: Math.abs(td) < 0.005 ? 'Matches' : td < 0 ? 'Short ' + rs(-td) : 'Excess ' + rs(td), styles: { ...B, textColor: Math.abs(td) < 0.005 ? GRN : td < 0 ? RED : [180, 83, 9] } } }));
+    const gt = sg(td); body.push(rowOf(sec, { worker: { content: 'Total', styles: B }, needed: { content: rs(tn), styles: B }, counted: { content: rs(th), styles: B }, diff: { content: gt.text, styles: { ...B, textColor: gt.color } } }));
     if (T.tallied_at) body.push([{ content: `Cash counted by ${T.tallied_by || 'owner'} on ${new Date(T.tallied_at).toLocaleString('en-IN')}`, colSpan: cols.length, styles: { fontStyle: 'italic', textColor: [110, 110, 110] } }]);
     return { head: headOf(sec), body };
   };
@@ -198,6 +207,38 @@ export async function makeShiftPdf(s, meta = {}) {
       didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = d.cell.colSpan > 1 ? 'center' : (fit.columnStyles[d.column.index] || {}).halign || 'left'; } }, sec);
     return doc.lastAutoTable.finalY;
   };
+  // how wide a table needs to be (so small tables stay small and can share a row)
+  const need = (t, avail) => { const f = autofit(doc, { head: t.head, body: t.body, avail, max: maxFont }); return { f, w: Object.values(f.columnStyles).reduce((x, c) => x + (c.minCellWidth || 0), 0) }; };
+  const wrapW = (t, avail) => Math.min(avail, need(t, avail).w * 1.12 + 14);
+  // a compact table at `left` with the title above it (used beside other blocks)
+  const placed = (title, t, sec, left, width, top) => {
+    const { f } = need(t, width);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11 * SCALE); doc.text(title, left, top - 5);
+    draw({ startY: top, margin: tableMargin(left, W - left - width), tableWidth: width, willDrawPage: paintBg, styles: { fontSize: f.fontSize, cellPadding: 3, overflow: 'linebreak' }, headStyles: { ...head, fontSize: f.fontSize }, columnStyles: f.columnStyles, head: t.head, body: t.body,
+      didParseCell: (d) => { if (d.section === 'head') d.cell.styles.halign = d.cell.colSpan > 1 ? 'center' : (f.columnStyles[d.column.index] || {}).halign || 'left'; } }, sec);
+    return doc.lastAutoTable.finalY;
+  };
+
+  // Date and shift (the shift's name below the date) on the left; the dip & stock table on the right when it fits there, otherwise it follows below.
+  {
+    const lines = [];
+    if (R.date_line) {
+      lines.push([`${dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })} - ${dt.toLocaleDateString('en-IN', { weekday: 'long' })}`, 12 * SCALE, true, false]);
+      lines.push([`Shift ${s.shift.no}${SHIFT_NAMES[s.shift.no] ? ' - ' + SHIFT_NAMES[s.shift.no] : ''}`, 11 * SCALE, true, false]);
+    }
+    if (R.closed_by && (meta.lockedBy || meta.lockedAt)) lines.push([`Closed by ${meta.lockedBy || ''} ${meta.lockedAt ? 'on ' + new Date(meta.lockedAt).toLocaleString('en-IN') : ''}`, 9, false, true]);
+    let maxW = 0, ly = headTop;
+    lines.forEach(([t, size, bold, grey], i) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(grey ? 110 : 0); maxW = Math.max(maxW, doc.getTextWidth(t)); if (i) ly += size + 3; doc.text(t, ML, ly); });
+    doc.setTextColor(0); doc.setFont('helvetica', 'normal');
+    const leftBottom = lines.length ? ly + 6 : headTop - 12;
+    let done = false;
+    if (lines.length && shown[0] && shown[0].sec.id === 'stock') {
+      const room = CW - maxW - 28, sw = wrapW(shown[0].t, CW);
+      if (sw <= room) { const e = placed(shown[0].sec.title, shown[0].t, shown[0].sec, W - MR - sw, sw, headTop + 10); doc.lastAutoTable.finalY = Math.max(e, leftBottom); shown.shift(); done = true; }
+    }
+    if (!done) { doc.lastAutoTable = null; y = leftBottom; }
+  }
+
   for (let i = 0; i < shown.length; i++) {
     const a = shown[i], b = shown[i + 1];
     // Credit and Collection side by side when they sit next to each other (stacked when the lists are long or would be too small)
@@ -210,7 +251,21 @@ export async function makeShiftPdf(s, meta = {}) {
         doc.lastAutoTable.finalY = Math.max(e1, e2); i++; continue;
       }
     }
-    section(a.sec.title); table(a.t, a.sec);
+    if (a.t.parts) {                                                  // a split notes table: one part under the other
+      section(a.sec.title);
+      a.t.parts.forEach((pt, k) => { if (k) { y = doc.lastAutoTable.finalY + 12; } table(pt, a.sec, true); });
+      continue;
+    }
+    // Cash collected (notes) and Credit given by share a row when both are small enough; otherwise the second one moves to the next row
+    if (b && !b.t.parts && ((a.sec.id === 'notes' && b.sec.id === 'givers') || (a.sec.id === 'givers' && b.sec.id === 'notes'))) {
+      const wa = wrapW(a.t, CW), wb = wrapW(b.t, CW);
+      if (wa + wb + 18 <= CW && a.t.body.length <= 22 && b.t.body.length <= 22) {
+        y = (doc.lastAutoTable ? doc.lastAutoTable.finalY : y) + 14; if (y > limit - 150) { y = newPage(); }
+        const top = y + 5, e1 = placed(a.sec.title, a.t, a.sec, ML, wa, top), e2 = placed(b.sec.title, b.t, b.sec, ML + wa + 18, wb, top);
+        doc.lastAutoTable.finalY = Math.max(e1, e2); i++; continue;
+      }
+    }
+    section(a.sec.title); table(a.t, a.sec, a.sec.id === 'notes' || a.sec.id === 'givers');
   }
 
   if (R.page_numbers || meta.footer) {

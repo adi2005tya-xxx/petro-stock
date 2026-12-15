@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { fmtDate, fmtR, fmtL } from '../close/fmt.js';
+import { fmtDate, fmtR, fmtL, fmtSigned, signClass } from '../close/fmt.js';
 import { SignOut } from '../components.jsx';
 import { TANKS } from '../config.js';
 
@@ -98,7 +98,7 @@ export default function OwnerHome({ role, goTally }) {
       <div className="card dshort">
         <div className="step"><h3>Worker cash, last 30 days</h3></div>
         {!d.shortages.length && <p className="muted" style={{ margin: 0 }}>Appears once you have tallied a shift.</p>}
-        {d.shortages.map((w) => <div key={w.name} className="kv"><span>{w.name}<small className="muted"> · {w.shifts} shift{w.shifts === 1 ? '' : 's'}</small></span><b className={Math.abs(w.diff) < 0.005 ? 'ok' : w.diff < 0 ? 'short' : 'excess'}>{Math.abs(w.diff) < 0.005 ? 'Matches' : w.diff < 0 ? 'Short ' + fmtR(-w.diff) : 'Excess ' + fmtR(w.diff)}</b></div>)}
+        {d.shortages.map((w) => <div key={w.name} className="kv"><span>{w.name}<small className="muted"> · {w.shifts} shift{w.shifts === 1 ? '' : 's'}</small></span><b className={signClass(w.diff)}>{fmtSigned(w.diff)}</b></div>)}
       </div>
       <div className="dsign"><SignOut role={role} /></div>
     </div>

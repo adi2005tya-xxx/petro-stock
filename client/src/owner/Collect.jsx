@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { fmtR } from '../close/fmt.js';
+import { fmtR, fmtSigned, signClass } from '../close/fmt.js';
 
 export const DENOMS = [500, 200, 100, 50, 20, 10];
 const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
@@ -82,7 +82,6 @@ export function WorkerBlock({ name, needed, collections, locked, busy, onAdd, on
   const [open, setOpen] = useState(false);
   const sum = sumTotal(collections);
   const net = needed == null ? null : Math.round((sum - needed) * 100) / 100;
-  const netText = net == null ? '' : Math.abs(net) < 0.005 ? 'Matches' : net < 0 ? `Short ${fmtR(-net)}` : `Excess ${fmtR(net)}`;
   return (
     <div className={'tw' + (open ? ' open' : '')}>
       <div className="tw-name">{name}</div>
@@ -94,7 +93,7 @@ export function WorkerBlock({ name, needed, collections, locked, busy, onAdd, on
             {!locked && <button className="ac-x" type="button" aria-label={`Remove collection ${i + 1} of ${name}`} onClick={() => window.confirm(`Remove collection ${i + 1} (${fmtR(c.total)}) of ${name}?`) && onDel(c)}>✕</button>}</span>
         </div>))}
       {collections.length > 1 && <div className="tw-line sub"><span>Total collected</span><Hover collections={collections}><b className="hv">{fmtR(sum)}</b></Hover></div>}
-      {needed != null && <div className="tw-line net"><span>Net</span><b className={net == null || !collections.length ? '' : Math.abs(net) < 0.005 ? 'ok' : net < 0 ? 'short' : 'excess'}>{collections.length ? netText : '—'}</b></div>}
+      {needed != null && <div className="tw-line net"><span>Net</span><b className={net == null || !collections.length ? '' : signClass(net)}>{collections.length ? fmtSigned(net) : '—'}</b></div>}
       {!locked && (open
         ? <CollectForm busy={busy} remaining={needed != null ? needed - sum : 0} onCancel={() => setOpen(false)} onSave={async (v) => { if (await onAdd(name, v)) setOpen(false); }} />
         : <button type="button" className="addcoll" onClick={() => setOpen(true)}>＋ Add collection {collections.length + 1}</button>)}

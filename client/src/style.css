@@ -884,3 +884,4 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 /* people side by side (NK  AK) when there is room, one under the other on a phone */
 .tw-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;align-items:start}
 .tw-list>.tw.total,.tw-list>.tw.open,.tw-list>.addcoll,.tw-list>p{grid-column:1/-1}
+.excess{color:var(--ok)}
