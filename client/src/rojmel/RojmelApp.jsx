@@ -45,8 +45,8 @@ function Settings({ me, reload }) {
       <div className="rj-actions"><button className="rj-btn pri" onClick={save}>Save</button></div>
       {msg && <p className={msg === 'Saved' ? 'rj-ok' : 'rj-err'}>{msg}</p>}
       <hr />
-      <p className="rj-muted">Signed in as <b>{me.name}</b></p>
-      <button className="rj-btn danger" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button>
+      {getAuth() && <><p className="rj-muted">Signed in as <b>{me.name}</b></p>
+      <button className="rj-btn danger" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button></>}
     </div>
   );
 }
@@ -55,18 +55,21 @@ const TABS = [['book', 'Rojmel', '📒'], ['ledger', 'Ledger', '👥'], ['report
 
 export default function RojmelApp() {
   const [auth, setA] = useState(getAuth());
+  const [need, setNeed] = useState(null);                 // does this deployment ask for a sign-in? (switched off for now)
   const [tab, setTab] = useState('book');
   const [me, setMe] = useState(null); const [heads, setHeads] = useState([]); const [parties, setParties] = useState([]); const [today, setToday] = useState(null);
   const reloadParties = useCallback(() => rj('parties').then((x) => setParties(x.parties)).catch(() => {}), []);
   const reloadMe = useCallback(() => rj('me').then((x) => { setMe(x.me); setHeads(x.heads); }), []);
   useEffect(() => { document.title = 'Rojmel'; }, []);
-  useEffect(() => { if (!auth) return; rj('status').then((x) => setToday(x.today)).catch(() => {}); reloadMe().catch(() => {}); reloadParties(); }, [auth, reloadMe, reloadParties]);
-  if (!auth) return <Auth onIn={() => setA(getAuth())} />;
+  useEffect(() => { rj('status').then((x) => { setToday(x.today); setNeed(!!x.login_required); }).catch(() => setNeed(false)); }, []);
+  useEffect(() => { if (need === null || (need && !auth)) return; reloadMe().catch(() => {}); reloadParties(); }, [need, auth, reloadMe, reloadParties]);
+  if (need === null) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className="rj-muted">Loading…</p></div></div>;
+  if (need && !auth) return <Auth onIn={() => setA(getAuth())} />;
   if (!me || !today) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className="rj-muted">Loading your book…</p></div></div>;
   const ctx = { today, heads, parties, reloadParties };
   return (
     <div className="rj">
-      <header className="rj-bar"><b>{me.business || 'Rojmel'}</b><small>{me.name}</small></header>
+      <header className="rj-bar"><b>{me.business || 'Rojmel'}</b><small>{getAuth() ? me.name : ''}</small></header>
       <main className="rj-main">
         {tab === 'book' && <Book ctx={ctx} />}
         {tab === 'ledger' && <Ledger ctx={ctx} />}

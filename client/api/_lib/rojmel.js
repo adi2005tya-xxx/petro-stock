@@ -53,6 +53,14 @@ const init = () => (ready ||= query(SCHEMA).catch((e) => { ready = null; throw e
 
 // kinds: in = money received (Jama), out = money paid (Naame), given = goods/credit given (party owes us), taken = credit taken (we owe party)
 // a party's balance is positive when they owe us:  given and out-to-party raise it, in-from-party and taken lower it
+// Sign-in is switched off for now: everybody opens the one shared book. Set ROJMEL_LOGIN=1 in Vercel to turn it back on.
+const LOGIN_REQUIRED = () => process.env.ROJMEL_LOGIN === '1';
+async function sharedBook() {
+  const r = await query("SELECT id FROM rojmel_accounts WHERE username='_book'");
+  if (r.rows.length) return r.rows[0].id;
+  const n = await query("INSERT INTO rojmel_accounts (username, name, business, pass, books_from) VALUES ('_book','My book','Rojmel','-',$1) ON CONFLICT DO NOTHING RETURNING id", [today()]);
+  return n.rows.length ? n.rows[0].id : (await query("SELECT id FROM rojmel_accounts WHERE username='_book'")).rows[0].id;
+}
 const KINDS = ['in', 'out', 'given', 'taken'], MODES = ['cash', 'bank'];
 export const HEADS = ['Sales', 'Purchase', 'Expenses', 'Salary', 'Rent', 'Electricity', 'Transport', 'Bank deposit', 'Bank withdrawal', 'Personal', 'Loan', 'Other'];
 
@@ -117,7 +125,8 @@ export default async function rojmel(req, res) {
     const act = req.method === 'GET' ? String(q.view || '') : String(b.action || '');
 
     // ---- open: is anybody registered, register, sign in
-    if (req.method === 'GET' && act === 'status') return res.json({ heads: HEADS, today: today() });
+    if (req.method === 'GET' && act === 'status') return res.json({ heads: HEADS, today: today(), login_required: LOGIN_REQUIRED() });
+    if ((act === 'register' || act === 'login') && !LOGIN_REQUIRED()) return bad(res, 'Sign-in is switched off');
     if (act === 'register') {
       const username = cleanUser(b.username), name = clean(b.name, 60), pw = String(b.password || '');
       if (!username || username.length < 3) return bad(res, 'Username needs at least 3 letters or digits');
@@ -136,7 +145,7 @@ export default async function rojmel(req, res) {
     }
 
     // ---- everything below needs the book owner's token
-    const acc = readTok(req);
+    const acc = LOGIN_REQUIRED() ? readTok(req) : await sharedBook();
     if (!acc) return bad(res, 'Please sign in', 401);
     const me = (await query('SELECT id, name, business, opening_cash::float8 AS opening_cash, opening_bank::float8 AS opening_bank, to_char(books_from,\'YYYY-MM-DD\') AS books_from FROM rojmel_accounts WHERE id=$1', [acc])).rows[0];
     if (!me) return bad(res, 'Please sign in', 401);
