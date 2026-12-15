@@ -918,3 +918,4 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .donelist .shiftcard:not(.open){opacity:.55}.donelist .shiftcard:not(.open):hover{opacity:.95}
 .donelist .shiftcard{border-style:solid}
 @media (min-width:960px){.shifthead{padding:14px 18px}.shiftbody{padding:14px 18px 18px}}
+.completeall{display:flex;flex-direction:column;gap:6px;padding:4px 0}

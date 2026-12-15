@@ -4,7 +4,7 @@ import { TANKS } from '../shared/pump.js';
 
 // Dip chart per tank: rows of (dip, litres). The app looks a dip up and fills the gaps between rows.
 export default async function handler(req, res) {
-  const user = authed(req, res, ['stock', 'ledger']); if (!user) return;
+  const user = authed(req, res, ['stock', 'ledger', 'owner']); if (!user) return;
   try {
     await init();
     if (req.method === 'GET') {

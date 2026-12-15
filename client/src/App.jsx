@@ -66,7 +66,8 @@ export default function App() {
       </header>
       <main>
         {owner && tab === 'home' && <OwnerHome role={role} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
-        {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} />}
+        {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} />}
+        {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}
         {owner && tab === 'hist' && <History />}
         {tab === 'att' && <Attendance role={role} />}
         {owner && tab === 'cust' && <Customers role={role} />}

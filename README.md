@@ -67,3 +67,6 @@ Flow: the manager closes a shift, it appears under **Tally**, the owner enters t
 
 ## Attendance
 Attendance comes from the closed shifts: a person is present in a shift when they were on a meter or sold something in it (no extra entry). **Salespeople** (signing in with their own name) see a monthly calendar, one dot per shift (left = Day, right = Night). **Managers and the owner** see, per month, the names on each date shift by shift, and a cumulative table (name, Day, Night, total). The link between a login and a person in the Workers list is the name, so they must be spelled the same.
+
+## Owner: Tally page
+Opening Tally shows a card for every shift still to tally (collapsed); tap one to open it: on duty, collections, then the shift report as tables. **✎ Edit report** lets the owner correct a closed report: the tally is reopened if needed, a reason is asked (kept in the history), the shift opens in the editor and is closed again from there (only the most recent shift can be edited). **Complete tally — all N ready shifts** at the end confirms every shift that has collections from everyone.

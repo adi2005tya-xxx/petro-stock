@@ -15,35 +15,6 @@ const STATE = { closed: 'closed · needs count', running: 'running', upcoming: '
 
 const CHEV = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
-// The report as the real PDF, so the owner sees exactly the paper that will be kept (laptop). It follows the cash as it is typed.
-function PdfPane({ d, tally }) {
-  const cfg = useSettings();
-  const [url, setUrl] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
-  const last = useRef('');
-  const key = JSON.stringify(tally.rows) + tally.tallied_at;
-  useEffect(() => {
-    let dead = false;
-    const t = setTimeout(async () => {
-      setBusy(true); setErr('');
-      try {
-        const { makeShiftPdf } = await import('../close/pdf.js');
-        const doc = await makeShiftPdf(d.summary, { lockedBy: d.shift.locked_by, lockedAt: d.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally });
-        if (dead) return;
-        const u = doc.output('bloburl'); if (last.current) URL.revokeObjectURL(last.current); last.current = u; setUrl(u);
-      } catch (e) { if (!dead) setErr(e.message); }
-      if (!dead) setBusy(false);
-    }, 450);
-    return () => { dead = true; clearTimeout(t); };
-  }, [key]);                                                    // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <div className="pdfpane">
-      <div className="pdfbar"><b>Shift report (PDF)</b><span className="muted">{busy ? 'updating…' : tally.tallied_at ? 'final' : 'draft — becomes the cash tally once you confirm'}</span>{url && <a className="mini" href={url} target="_blank" rel="noreferrer">Open ↗</a>}</div>
-      {err && <p className="err">{err}</p>}
-      {url ? <iframe title="Shift report PDF" src={url + '#toolbar=0&navpanes=0&view=FitH'} /> : <div className="pdfblank">Making the report…</div>}
-    </div>
-  );
-}
-
 // Who is on which machine in this shift
 function Crew({ crew }) {
   const list = (crew || []).filter((c) => c.name);
@@ -52,11 +23,9 @@ function Crew({ crew }) {
 }
 
 // What is inside an opened shift: who is on which machine, the collections, then the shift report (with the time it was generated).
-function ShiftBody({ s, reload }) {
+function ShiftBody({ s, reload, onEdit }) {
   const [full, setFull] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pdfBusy, setPdfBusy] = useState(false);
   const cfg = useSettings();
-  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 960px)').matches);
-  useEffect(() => { const m = window.matchMedia('(min-width: 960px)'), f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   const loadFull = () => (s.id ? api('shifts?id=' + s.id).then(setFull).catch((e) => setErr(e.message)) : Promise.resolve());
   useEffect(() => { setFull(null); loadFull(); }, [s.id]);       // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = async () => { await reload(); await loadFull(); };
@@ -70,7 +39,12 @@ function ShiftBody({ s, reload }) {
   const have = s.workers.filter((w) => w.collections.length);
   const totalGot = have.reduce((a, w) => a + sumOf(w), 0);
   const allIn = s.workers.length > 0 && have.length === s.workers.length;
-  const tallyForPdf = { tallied_by: s.tallied_by, tallied_at: s.tallied_at, rows: s.workers.map((w) => ({ name: w.name, needed: w.needed, handed: w.collections.length ? sumOf(w) : null, collections: w.collections })).filter((r) => r.handed != null) };
+  // The owner can correct the report: the tally is reopened if it was done, the shift is unlocked (with a reason, kept in the history) and opens in the editor
+  async function editReport() {
+    const reason = window.prompt('Why are you changing this report? (kept in the history)'); if (!reason) return;
+    if (done && !(await post({ action: 'tally_reopen', id: s.id }))) return;
+    if (await post({ action: 'unlock', id: s.id, reason })) onEdit();
+  }
   async function pdf() {
     setPdfBusy(true); setErr('');
     try { await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: full.tally }); }
@@ -109,13 +83,17 @@ function ShiftBody({ s, reload }) {
 
         <div className="tallyreport">
           <div className="subcard reportcard">
-            <div className="step"><h4 style={{ margin: 0 }}>Shift report</h4>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : done ? '⬇ Final PDF' : '⬇ PDF'}</button>}</div>
+            <div className="step"><h4 style={{ margin: 0 }}>Shift report</h4>
+              <span className="row" style={{ flex: 'none' }}>{(closed || done) && <button className="mini" disabled={busy} onClick={editReport}>✎ Edit report</button>}{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : done ? '⬇ Final PDF' : '⬇ PDF'}</button>}</span></div>
             {(closed || done) ? (
               <>
                 <small className="muted">Generated {s.locked_at ? when(s.locked_at) : ''}{s.locked_by ? ' · closed by the manager' : ''}{done ? ' · with the cash tally' : ''}</small>
-                {!full ? <p className="muted">Loading…</p> : wide ? <PdfPane d={full} tally={tallyForPdf} /> : <ShiftReport s={full.summary} tally={full.tally} />}
+                {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={full.tally} />}
               </>
-            ) : <p className="muted" style={{ margin: 0 }}>The report is generated when the manager closes this shift.</p>}
+            ) : (<>
+              <p className="muted" style={{ margin: 0 }}>The report is generated when the manager closes this shift.</p>
+              {s.draft && <button onClick={onEdit}>✎ Open the report being edited</button>}
+            </>)}
           </div>
         </div>
       </div>
@@ -124,7 +102,7 @@ function ShiftBody({ s, reload }) {
 }
 
 // One card per shift: the header is the button; opening it shows everything inside the same card. Remaining shifts on top, completed ones faded below.
-function ShiftCard({ s, open, onToggle, reload }) {
+function ShiftCard({ s, open, onToggle, reload, onEdit }) {
   return (
     <section className={'shiftcard ' + s.status + (open ? ' open' : '')} data-key={s.key}>
       <button className="shifthead" aria-expanded={open} onClick={onToggle}>
@@ -132,25 +110,41 @@ function ShiftCard({ s, open, onToggle, reload }) {
         <span className="sh-amt">{s.needed != null ? `${fmtR(s.collected)} of ${fmtR(s.needed)}` : s.collected ? fmtR(s.collected) + ' so far' : 'nothing yet'}</span>
         <span className="sh-chev">{CHEV}</span>
       </button>
-      {open && <ShiftBody s={s} reload={reload} />}
+      {open && <ShiftBody s={s} reload={reload} onEdit={onEdit} />}
     </section>
   );
 }
 
-export default function Tally({ initialId, onChanged }) {
-  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState('');
+export default function Tally({ initialId, onChanged, goEdit }) {
+  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState(''); const [doneMsg, setDoneMsg] = useState('');
   const loadP = () => api('shifts?pending=1').then((x) => { setP(x); setErr(''); return x; }).catch((e) => { setErr(e.message); return null; });
-  useEffect(() => { loadP().then((x) => { if (!x) return; const pick = (initialId && x.shifts.find((s) => s.id === initialId)) || x.pending.find((s) => s.status === 'closed'); setSel(pick ? pick.key : null); }); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadP().then((x) => { if (!x) return; const pick = initialId && x.shifts.find((s) => s.id === initialId); setSel(pick ? pick.key : null); }); }, []);      // nothing opens by itself: the shifts to tally are all in view   // eslint-disable-line react-hooks/exhaustive-deps
   if (!p) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   const reload = async () => { const x = await loadP(); onChanged?.(); return x; };
   const toggle = (k) => setSel((c) => (c === k ? null : k));
+  // at the end: complete every tally that has all its collections in
+  const closedShifts = p.pending.filter((x) => x.status === 'closed');
+  const ready = closedShifts.filter((x) => x.workers.length > 0 && x.workers.every((w) => w.collections.length > 0));
+  async function completeAll() {
+    if (!window.confirm(`Complete the tally of ${ready.length} shift${ready.length === 1 ? '' : 's'}?\n\n` + ready.map((x) => `${x.date} · Shift ${x.no}`).join('\n'))) return;
+    setErr('');
+    let n = 0;
+    for (const x of ready) { try { await api('shifts', { method: 'POST', body: { action: 'tally_confirm', id: x.id } }); n++; } catch (e) { setErr(`${x.date} · Shift ${x.no}: ${e.message}`); break; } }
+    setSel(null); await reload(); if (n) setDoneMsg(`${n} tall${n === 1 ? 'y' : 'ies'} completed.`);
+  }
   return (
     <div className="shiftlist">
       <div className="step tallytitle"><h3 style={{ margin: 0 }}>Tally</h3><span className="badge warn">{p.pending.filter((s) => s.status === 'closed').length} to count</span></div>
       {err && <div className="warnbox bad">{err}</div>}
-      {p.pending.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} />)}
+      {p.pending.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} onEdit={goEdit} />)}
+      {closedShifts.length > 0 && (
+        <div className="completeall">
+          <button className="primary big" disabled={!ready.length} onClick={completeAll}>{ready.length ? `Complete tally — all ${ready.length} ready shift${ready.length === 1 ? '' : 's'}` : 'Complete tally (collect from everyone first)'}</button>
+          {closedShifts.length > ready.length && <small className="muted">{closedShifts.length - ready.length} shift{closedShifts.length - ready.length === 1 ? ' still needs' : 's still need'} collections from everyone before it can be completed.</small>}
+        </div>)}
+      {doneMsg && <div className="warnbox">{doneMsg}</div>}
       {p.done.length > 0 && <small className="muted donehead">Completed</small>}
-      <div className="donelist">{p.done.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} />)}</div>
+      <div className="donelist">{p.done.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} onEdit={goEdit} />)}</div>
     </div>
   );
 }

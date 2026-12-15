@@ -26,15 +26,17 @@ function firstIncomplete(d) {
   return 6;
 }
 
-export default function Close({ role, goTab }) {
+// autoContinue + backTab: the owner opens a report for editing; the draft opens straight away and leaving returns to the Tally tab
+export default function Close({ role, goTab, autoContinue, backTab }) {
   const [info, setInfo] = useState(null);
   const [data, setData] = useState(null);          // the shift being worked on or viewed
   const [err, setErr] = useState('');
   const [startOpts, setStartOpts] = useState({});
   const [busy, setBusy] = useState(false);
-  const load = () => api('shifts').then((d) => { setInfo(d); setErr(''); window.dispatchEvent(new Event('shift-changed')); }).catch((e) => setErr(e.message));
+  const leave = () => { if (backTab) goTab(backTab); else { setData(null); load(); } };
+  const load = () => api('shifts').then((d) => { setInfo(d); setErr(''); window.dispatchEvent(new Event('shift-changed')); if (autoContinue) { if (d.draft) setData(d.draft); else if (backTab) goTab(backTab); } }).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
-  useBackStep(!!data, () => { setData(null); load(); });          // phone Back = back to the shift list
+  useBackStep(!!data, leave);          // phone Back = back to the shift list
 
   async function start() {
     setBusy(true); setErr('');
@@ -45,8 +47,8 @@ export default function Close({ role, goTab }) {
   const open = (id) => api('shifts?id=' + id).then(setData).catch((e) => setErr(e.message));
 
   if (data) return data.shift.status === 'draft'
-    ? <Wizard key={data.shift.id} data={data} setData={setData} role={role} goTab={goTab} onExit={() => { setData(null); load(); }} />
-    : <Closed data={data} setData={setData} role={role} onExit={() => { setData(null); load(); }} />;
+    ? <Wizard key={data.shift.id} data={data} setData={setData} role={role} goTab={goTab} onExit={leave} />
+    : <Closed data={data} setData={setData} role={role} onExit={leave} />;
 
   if (!info) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   const { draft, next, past } = info;

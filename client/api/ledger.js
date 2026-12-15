@@ -62,7 +62,7 @@ export default async function handler(req, res) {
           (l.shift_id IS NOT NULL AND s.status = 'locked') AS closed
         FROM ledger l LEFT JOIN shifts s ON s.id = l.shift_id WHERE l.id=$1`, [Number(b.id)])).rows[0];
       if (!row) return res.status(404).json({ error: 'Entry not found' });
-      if ((row.kind === 'payment') !== (user.role === 'owner')) return res.status(403).json({ error: row.kind === 'payment' ? 'Only the owner can change a payment' : 'The owner changes payments only' });
+      if (row.kind === 'payment' && user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change a payment' });
       if (row.voided) return res.status(409).json({ error: 'This entry was voided' });
       if (row.closed) return res.status(409).json({ error: 'This entry is in a closed shift. Unlock the shift first.' });
       const amount = num(e.amount);

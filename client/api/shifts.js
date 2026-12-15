@@ -72,7 +72,7 @@ export default async function handler(req, res) {
             if (rows.some((r) => r.name)) crew = rows.map((r) => ({ nozzle_id: r.nozzle_id, fuel: fuelOf[r.nozzle_id], name: r.name || null }));
           }
           const names = [...new Set([...crew.map((c) => c.name).filter(Boolean), ...colls.map((c) => c.worker_name)])];
-          out.push({ key: `${cur.date}#${cur.no}`, date: cur.date, no: cur.no, status: i === 0 ? 'running' : 'upcoming', id: null, crew, workers: names.map((n) => ({ name: n, needed: null, collections: colls.filter((c) => c.worker_name === n) })) });
+          out.push({ key: `${cur.date}#${cur.no}`, date: cur.date, no: cur.no, status: i === 0 ? 'running' : 'upcoming', id: null, draft: i === 0 && !!cs.draft_id, crew, workers: names.map((n) => ({ name: n, needed: null, collections: colls.filter((c) => c.worker_name === n) })) });
           cur = shiftAfter(cur.date, cur.no);
         }
         for (const s of [...out, ...done]) { s.collected = Math.round(s.workers.reduce((a, w) => a + w.collections.reduce((x, c) => x + c.total, 0), 0) * 100) / 100; s.needed = s.status === 'closed' || s.status === 'tallied' ? Math.round(s.workers.reduce((a, w) => a + w.needed, 0) * 100) / 100 : null; }
@@ -93,7 +93,8 @@ export default async function handler(req, res) {
 
     const b = req.body || {}, action = b.action, id = Number(b.id);
     const isTally = String(action || '').startsWith('tally_');
-    if (isTally !== (user.role === 'owner')) return fail(res, isTally ? 'Only the owner can count the cash' : 'The owner login can only count cash', 403);
+    if (isTally && user.role !== 'owner') return fail(res, 'Only the owner can count the cash', 403);
+    if (user.role === 'owner' && action === 'start') return fail(res, 'The manager starts new shifts. The owner can edit an existing report.', 403);      // the owner may correct a report (reopen it, edit, close it again)
     const audit = (shiftId, act, reason, snapshot) => query('INSERT INTO shift_audit (shift_id, role, action, reason, snapshot) VALUES ($1,$2,$3,$4,$5::jsonb)', [shiftId, user.role, act, reason || null, snapshot ? JSON.stringify(snapshot) : null]);
 
     if (action === 'tally_collect_add') {                              // the owner collects cash from someone (can happen several times in a shift)
