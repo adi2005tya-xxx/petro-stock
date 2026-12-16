@@ -55,13 +55,13 @@ export default async function handler(req, res) {
         // completed shifts (faded, below the pending ones)
         for (const w of (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, summary, locked_at, locked_by, tallied_at, tallied_by FROM (SELECT * FROM shifts WHERE status='locked' AND tallied_at IS NOT NULL ORDER BY shift_date DESC, shift_no DESC LIMIT 10) x ORDER BY shift_date DESC, shift_no DESC`)).rows) {
           const t = await loadTally(w.id, w.summary);
-          out.push({ key: `${w.date}#${w.no}`, date: w.date, no: w.no, status: 'tallied', id: w.id, ...closedInfo(w), workers: t.rows.map((r) => ({ name: r.name, needed: r.needed, collections: r.collections || [] })) });
+          out.push({ key: `${w.date}#${w.no}`, date: w.date, no: w.no, status: 'tallied', id: w.id, ...closedInfo(w), workers: t.rows.map((r) => ({ name: r.name, needed: r.needed, extra: !!r.extra, collections: r.collections || [] })) });
         }
         const done = out.slice();
         out.length = 0;
         for (const w of (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, summary, locked_at, locked_by, tallied_at, tallied_by FROM shifts WHERE status='locked' AND tallied_at IS NULL ORDER BY shift_date, shift_no LIMIT 8`)).rows) {
           const t = await loadTally(w.id, w.summary);
-          out.push({ key: `${w.date}#${w.no}`, date: w.date, no: w.no, status: 'closed', id: w.id, ...closedInfo(w), workers: t.rows.map((r) => ({ name: r.name, needed: r.needed, collections: r.collections || [] })) });
+          out.push({ key: `${w.date}#${w.no}`, date: w.date, no: w.no, status: 'closed', id: w.id, ...closedInfo(w), workers: t.rows.map((r) => ({ name: r.name, needed: r.needed, extra: !!r.extra, collections: r.collections || [] })) });
         }
         let cur = { date: cs.date, no: cs.no };
         for (let i = 0; i < 2; i++) {

@@ -78,13 +78,15 @@ export function CollectForm({ remaining, busy, onSave, onCancel }) {
 }
 
 // One person: Needed, Collection 1, Collection 2 … (amount and time; the notes show on hover), and the Net.
-export function WorkerBlock({ name, needed, collections, locked, busy, onAdd, onDel }) {
+export function WorkerBlock({ name, extra, needed: neededIn, collections, locked, busy, onAdd, onDel }) {
   const [open, setOpen] = useState(false);
+  const needed = extra ? null : neededIn;                         // someone who was not on duty has nothing to hand in
   const sum = sumTotal(collections);
   const net = needed == null ? null : Math.round((sum - needed) * 100) / 100;
   return (
     <div className={'tw' + (open ? ' open' : '')}>
       <div className="tw-name">{name}</div>
+      {extra && <small className="muted">Paid in · was not on duty this shift</small>}
       {needed != null && <div className="tw-line"><span>Needed</span><b>{fmtR(needed)}</b></div>}
       {collections.map((c, i) => (
         <div key={c.id} className="tw-line coll">

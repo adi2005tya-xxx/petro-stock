@@ -62,7 +62,7 @@ function ShiftBody({ s, reload, onEdit }) {
             <h4>Collections</h4>
             {!closed && !done && <small className="muted">{s.status === 'running' ? 'The shift is running. The needed amount appears when the manager closes it.' : 'Not started yet. Cash taken early is kept against this shift.'}</small>}
             <div className="tw-list">
-              {s.workers.map((w) => <WorkerBlock key={w.name} name={w.name} needed={w.needed} busy={busy} locked={done} collections={w.collections} onAdd={add} onDel={del} />)}
+              {s.workers.map((w) => <WorkerBlock key={w.name} name={w.name} extra={w.extra} needed={w.needed} busy={busy} locked={done} collections={w.collections} onAdd={add} onDel={del} />)}
               {!s.workers.length && <p className="muted" style={{ margin: 0 }}>Nobody to collect from yet. Add a person below.</p>}
               {!done && <AnotherPerson busy={busy} onAdd={add} />}
               {(closed || done) && s.workers.length > 0 && (
