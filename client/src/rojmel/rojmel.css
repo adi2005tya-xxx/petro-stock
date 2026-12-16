@@ -309,3 +309,12 @@ kbd{font:500 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--line)
 .rj-ln.op .ds{justify-content:flex-start}
 .rj-inline.compact .rj-inline-row{flex-wrap:wrap}.rj-inline.compact .rj-amtbox{flex:0 0 118px}.rj-inline.compact .rj-inline-party{flex:1 1 120px}
 .rj-headr .cih{display:flex;align-items:baseline;gap:6px;margin-right:4px}.rj-headr .cih small{display:inline;font-size:12px;letter-spacing:0;text-transform:none}.rj-headr .cih b{font-size:13px;font-weight:500;color:var(--mut)}
+/* one-line entry form inside a column: amount | C U B | description | note | Done */
+.rj-inline.compact .rj-inline-row{flex-wrap:nowrap;gap:6px;align-items:center}
+.rj-inline.compact .rj-amtbox.flat{flex:0 0 104px;height:36px;border-radius:6px;padding:0 4px}.rj-inline.compact .rj-amtbox.flat input.rj-amt{font-size:15px!important;font-weight:400!important;height:34px;padding:0 6px}
+.rj-inline.compact .rj-seg.sm{flex:0 0 auto}.rj-inline.compact .rj-seg button{padding:0 9px}
+.rj-inline.compact .rj-inline-party{flex:1 1 0;min-width:90px}.rj-inline.compact .rj-btn.pri{flex:0 0 auto}
+.rj-inline.compact .rj-btn.icon{flex:0 0 32px}.rj-btn.icon.on{background:var(--hover);border-color:var(--line)}
+.rj-picker.dd{position:relative}.rj-pdrop{position:absolute;top:calc(100% + 4px);left:0;right:0;min-width:220px;z-index:12;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
+.rj-inline.compact .rj-inline-more{padding-top:6px}
+.rj-colform{position:relative;z-index:3}

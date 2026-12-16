@@ -170,7 +170,6 @@ export default function Day({ ctx }) {
         {!g.short && !g.cl && g.nt === g.jt && <span className="rj-tally noprint">{t('tally_equal')}</span>}
         {(offline || unsynced > 0) && <span className={'rj-syncline noprint' + (offline ? ' off' : '')}>{offline ? t('offline') : ''} {unsynced > 0 && <b>{t('unsynced', { n: unsynced })}</b>} {unsynced > 0 && !offline && <> · <button className="rj-link" onClick={() => flush()}>{t('retry')}</button></>}</span>}
         <div className="rj-headr">
-          <div className="cih"><small>{t('in_hand')}</small><b className="num" data-testid="in-hand">{inr(fromPaise(g.inHand))}</b></div>
           {xwide && <button className="rj-btn noprint" data-testid="spread" onClick={toggleSpread}><Icon n="book" />{spreadOn ? t('one_page') : t('two_pages')}</button>}
           {status === 'locked' && role === 'owner' && <button className="rj-btn" data-testid="reopen-day" onClick={() => setReopen('')}>{t('reopen_day')}</button>}
           <button className="rj-btn ghost icon noprint" onClick={() => window.print()} aria-label="print" title="A4"><Icon n="print" /></button>
