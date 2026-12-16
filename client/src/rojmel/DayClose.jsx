@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { rj } from './rapi.js';
 import { t, getLang } from './i18n.js';
-import { inr, addDays, niceDate, dateTimeOf } from './fmt.js';
+import { inr, addDays, niceDate, dateTimeOf, group } from './fmt.js';
 import { toPaise, fromPaise, DENOMS, countDenoms } from '../../shared/rojmelEngine.js';
 import Icon from './Icon.jsx';
 
@@ -49,7 +49,7 @@ export default function DayClose({ ctx }) {
           <h3>{t('counted')}</h3>
           <div className="rj-seg"><button className={mode === 'total' ? 'on' : ''} onClick={() => setMode('total')}>{t('count_total')}</button><button className={mode === 'notes' ? 'on' : ''} onClick={() => setMode('notes')}>{t('count_notes')}</button></div>
           {mode === 'total'
-            ? <div className="rj-amtbox"><span>₹</span><input className="rj-amt" data-testid="counted" inputMode="decimal" placeholder="0" value={total} onChange={(e) => setTotal(e.target.value.replace(/[^0-9.]/g, ''))} aria-label={t('counted')} /></div>
+            ? <div className="rj-amtbox"><span>₹</span><input className="rj-amt" data-testid="counted" inputMode="decimal" placeholder="0" value={group(total)} onChange={(e) => setTotal(e.target.value.replace(/[^0-9.]/g, ''))} aria-label={t('counted')} /></div>
             : <div className="rj-denoms">{DENOMS.map((k, i) => <label key={k}><span>₹{k}</span><input ref={(el) => { refs.current[k] = el; }} inputMode="numeric" placeholder="0" value={den[k] ?? ''} data-testid={'den-' + k} onKeyDown={nextDen(i)} onChange={(e) => setDen({ ...den, [k]: e.target.value.replace(/\D/g, '') })} /><b>{inr(fromPaise(k * 100 * Number(den[k] || 0)), { decimals: false })}</b></label>)}
               <div className="rj-denom-total"><span>{t('counted')}</span><b>{inr(fromPaise(counted ?? 0))}</b></div></div>}
           {diff !== null && <div className={'rj-diff ' + (diff === 0 ? 'ok' : diff > 0 ? 'ex' : 'sh')} data-testid="diff">{diff === 0 ? t('tally_ok') : (diff > 0 ? t('excess') : t('short')) + ': ' + inr(fromPaise(Math.abs(diff)))}</div>}

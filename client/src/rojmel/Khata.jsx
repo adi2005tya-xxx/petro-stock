@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rj } from './rapi.js';
 import { t, typeLabel, getLang } from './i18n.js';
-import { inr, niceDate, newId, engineCtx } from './fmt.js';
+import { inr, niceDate, newId, engineCtx, group } from './fmt.js';
 import { qPut, flush, qAll } from './queue.js';
 import { postEntry, RojmelError } from '../../shared/rojmelEngine.js';
 import DeleteDialog from './Delete.jsx';
@@ -77,7 +77,7 @@ function Detail({ id, ctx, onBack }) {
       <form className="rj-record" onSubmit={save}>
         <b>{t('record_entry')}</b>
         <div className="rj-seg">{MODES.map(([ty, lab], i) => <button type="button" key={ty} data-testid={'rec-' + ty} className={mode === i ? 'on' : ''} onClick={() => setMode(i)}>{t(lab)}</button>)}</div>
-        <input required inputMode="decimal" data-testid="rec-amount" placeholder={t('amount') + ' ₹'} value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} />
+        <input required inputMode="decimal" data-testid="rec-amount" placeholder={t('amount') + ' ₹'} value={group(amt)} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} />
         {takesMode && <div className="rj-seg sm">{['cash', 'bank', 'upi', 'cheque'].map((m) => <button type="button" key={m} className={pay === m ? 'on' : ''} onClick={() => setPay(m)}>{t(m)}</button>)}</div>}
         <div className="rj-two"><input type="date" value={date} max="2100-01-01" onChange={(e) => setDate(e.target.value)} aria-label={t('date')} /><input placeholder={t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} /></div>
         {err && <p className="rj-err" role="alert">{err}</p>}{msg && <p className="rj-ok">{msg}</p>}

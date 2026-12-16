@@ -3,7 +3,7 @@ import Picker from './Picker.jsx';
 import Icon from './Icon.jsx';
 import { itemLabel } from './Recent.jsx';
 import { t, typeLabel, getLang } from './i18n.js';
-import { inr, newId, engineCtx, niceDate } from './fmt.js';
+import { inr, newId, engineCtx, niceDate, group } from './fmt.js';
 import { qPut, flush, qAll } from './queue.js';
 import { rj } from './rapi.js';
 import { TYPES, PARTY_KINDS, NOT_MONEY, MODES, postEntry, RojmelError, toPaise } from '../../shared/rojmelEngine.js';
@@ -91,7 +91,7 @@ export default function NewEntry({ ctx, preset = {}, inline = false, items = [],
     <div className={'rj-inline' + (compact ? ' compact' : '')} ref={root} data-testid="inline-add" onKeyDown={enter}>
       <div className="rj-inline-row">
         {!compact && <div className="rj-seg" role="group" aria-label="Aaya / Gaya"><button type="button" className={'in' + (moneyDir === 'in' ? ' on' : '')} data-testid="seg-aaya" onClick={() => { flip('in'); onSide?.('in'); }}>{t('aaya')}</button><button type="button" className={'out' + (moneyDir === 'out' ? ' on' : '')} data-testid="seg-gaya" onClick={() => { flip('out'); onSide?.('out'); }}>{t('gaya')}</button></div>}
-        <div className={'rj-amtbox' + (compact ? ' flat' : '')}>{!compact && <span>₹</span>}<input ref={amt} data-testid="amount" className="rj-amt" inputMode="decimal" placeholder={usual ? usual.replace(/\.00$/, '') : compact ? t('amount') : '0.00'} value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} /></div>
+        <div className={'rj-amtbox' + (compact ? ' flat' : '')}>{!compact && <span>₹</span>}<input ref={amt} data-testid="amount" className="rj-amt" inputMode="decimal" placeholder={usual ? usual.replace(/\.00$/, '') : compact ? t('amount') : '0.00'} value={group(amount)} onChange={(e) => setAmount(clean(e.target.value.replace(/,/g, '')))} aria-label={t('amount')} /></div>
         {showMode ? <div className="rj-seg sm" role="group" aria-label="C / U / B">{['cash', 'upi', 'bank', 'cheque'].filter((m) => MODES.includes(m) && (!compact || m !== 'cheque')).map((m) => <button type="button" key={m} title={t(m)} data-testid={'mode-' + m} className={'m' + (mode === m ? ' on' : '')} onClick={() => setMode(m)}>{ML[m]}</button>)}</div> : <span className="rj-seg sm rj-fixedmode" title={t('cash')}><button type="button" className="m on" tabIndex={-1}>{contra ? 'B' : 'C'}</button></span>}
         {kinds && <div className="rj-inline-party"><Picker accounts={accounts} kinds={kinds} newKind={NEWKIND[type]} value={party} onChange={setParty} reloadAccounts={reloadAccounts} showBalance={ctx.role !== 'staff'} placeholder={t('desc_ph')} dropdown={compact} /></div>}
         {compact && <button type="button" className={'rj-btn ghost icon' + (more ? ' on' : '')} data-testid="inline-more" title={t('note')} aria-label={t('note')} onClick={() => setMore(!more)}><Icon n="note" /></button>}
@@ -113,7 +113,7 @@ export default function NewEntry({ ctx, preset = {}, inline = false, items = [],
           <button type="button" className={'in' + (moneyDir === 'in' ? ' on' : '')} onClick={() => flip('in')}>{t('aaya')}<small>{t('in_')}</small></button>
           <button type="button" className={'out' + (moneyDir === 'out' ? ' on' : '')} onClick={() => flip('out')}>{t('gaya')}<small>{t('out_')}</small></button>
         </div>
-        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode={coarse() ? 'none' : 'decimal'} placeholder={usual ? usual.replace(/\.00$/, '') : '0'} value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} />
+        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode={coarse() ? 'none' : 'decimal'} placeholder={usual ? usual.replace(/\.00$/, '') : '0'} value={group(amount)} onChange={(e) => setAmount(clean(e.target.value.replace(/,/g, '')))} aria-label={t('amount')} />
           {usual && !amount && <button type="button" className="rj-chip" onClick={() => setAmount(usual.replace(/\.00$/, ''))}>{inr(usual, { decimals: false })}</button>}</div>
         {!inline && items.length > 0 && <div className="rj-recentchips" data-testid="sheet-chips">{items.slice(0, 8).map((i) => <button type="button" key={i.key} className="rj-chip" onClick={() => useItem(i)}>{itemLabel(i)}</button>)}</div>}
         {coarse() && <div className="rj-pad">{['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '<'].map((k) => <button type="button" key={k} onClick={() => press(k)}>{k === '<' ? '⌫' : k}</button>)}</div>}

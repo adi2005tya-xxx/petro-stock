@@ -25,3 +25,6 @@ export function pageHead(s, lang = 'en') {
 }
 // the page number of a day in the book: first page number + days since the book started
 export const pageNo = (date, start, first = 1) => { const a = new Date((start || date) + 'T00:00:00Z').getTime(), b = new Date(date + 'T00:00:00Z').getTime(); return Math.max(0, Math.round((b - a) / 86400e3)) + Number(first || 1); };
+
+// the amount box shows 2,000 while the value stays 2000: digits grouped the Indian way, decimals kept as typed
+export const group = (raw) => { const [i, d] = String(raw ?? '').split('.'); const g = i ? Number(i).toLocaleString('en-IN') : ''; return d === undefined ? g : (g || '0') + '.' + d; };
