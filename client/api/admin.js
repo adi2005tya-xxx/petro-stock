@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { query, init, errMsg } from './_lib/db.js';
+import { query, tx, init, errMsg } from './_lib/db.js';
 import { authed, sign } from './_lib/auth.js';
 import { mergeSettings } from '../shared/brand.js';
 import { hashPw, genPassword, cleanUsername, slug, KINDS, FUEL_CHOICES } from './_lib/users.js';
@@ -22,6 +22,23 @@ async function detail(pumpId) {
   const users = (await query('SELECT id, role, name, username, active, last_login FROM pump_users WHERE pump_id=$1 ORDER BY (role=\'owner\') DESC, (role=\'manager\') DESC, lower(name)', [pumpId])).rows;
   return { pump: { ...pump, settings: mergeSettings(pump.settings) }, tanks, machines: machines.map((m) => ({ ...m, meters: meters.filter((x) => x.machine_id === m.id) })), users };
 }
+
+// What deleting one shift would remove (used for the preview and again, inside the transaction, for the audit line)
+async function shiftFacts(q, date, no) {
+  const s = (await q('SELECT id, status, tallied_at FROM shifts WHERE shift_date=$1 AND shift_no=$2', [date, no])).rows[0];
+  if (!s) return null;
+  const n = async (sql, p) => (await q(sql, p)).rows[0].n;
+  return { id: s.id, date, no, status: s.status, tallied: !!s.tallied_at,
+    readings: await n('SELECT count(*)::int AS n FROM shift_meters WHERE shift_id=$1', [s.id]),
+    dips: await n('SELECT count(*)::int AS n FROM shift_dips WHERE shift_id=$1', [s.id]),
+    receipts: await n('SELECT count(*)::int AS n FROM shift_receipts WHERE shift_id=$1', [s.id]),
+    extras: await n('SELECT count(*)::int AS n FROM shift_extras WHERE shift_id=$1', [s.id]),
+    collections: await n('SELECT count(*)::int AS n FROM collections WHERE shift_date=$1 AND shift_no=$2', [date, no]),
+    collected: await n('SELECT COALESCE(SUM(total),0)::float8 AS n FROM collections WHERE shift_date=$1 AND shift_no=$2', [date, no]),
+    entries: await n('SELECT count(*)::int AS n FROM ledger WHERE shift_id=$1', [s.id]),
+    later: await n('SELECT count(*)::int AS n FROM shifts WHERE (shift_date, shift_no) > ($1::date, $2)', [date, no]) };
+}
+const shiftKey = (b) => { const date = String(b.date || ''), no = Number(b.no); return /^\d{4}-\d{2}-\d{2}$/.test(date) && [1, 2].includes(no) ? { date, no } : null; };
 
 async function uniqueCode(base) {
   let code = slug(base) || 'pump', n = 1;
@@ -68,6 +85,7 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'GET') {
+      if (req.query.shifts) return res.json({ shifts: (await query(`SELECT to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, status, tallied_at IS NOT NULL AS tallied FROM shifts ORDER BY shift_date DESC, shift_no DESC LIMIT 60`)).rows });
       if (req.query.pump) { const d = await detail(Number(req.query.pump)); return d ? res.json(d) : fail(res, 'Pump not found', 404); }
       const r = await query(`SELECT p.id, p.code, p.name, p.owner_name, p.phone, p.address, p.city, p.active, p.created_at, (SELECT count(*) FROM pump_machines m WHERE m.pump_id=p.id)::int AS machines, (SELECT count(*) FROM pump_meters m WHERE m.pump_id=p.id)::int AS meters,
         (SELECT count(*) FROM pump_users u WHERE u.pump_id=p.id AND u.active)::int AS people FROM pumps p ORDER BY p.created_at DESC, p.id DESC`);
@@ -76,6 +94,23 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return fail(res, 'Method not allowed', 405);
 
     switch (b.action) {
+      case 'shift_preview': {
+        const k = shiftKey(b); if (!k) return fail(res, 'Pick a date and shift');
+        const f = await tx((q) => shiftFacts(q, k.date, k.no)); return f ? res.json({ facts: f }) : fail(res, 'That shift does not exist', 404);
+      }
+      case 'delete_shift': {                                   // removes a whole shift (closed or not) with everything that hangs on it; the ledger entries it confirmed become unconfirmed again
+        const k = shiftKey(b); if (!k) return fail(res, 'Pick a date and shift');
+        if (String(b.confirm || '').trim() !== `${k.date} #${k.no}`) return fail(res, `Type ${k.date} #${k.no} to confirm`);
+        const out = await tx(async (q) => {
+          const f = await shiftFacts(q, k.date, k.no); if (!f) return null;
+          await q('UPDATE ledger SET shift_id=NULL, confirmed_at=NULL, confirmed_by=NULL WHERE shift_id=$1', [f.id]);
+          await q('DELETE FROM collections WHERE shift_date=$1 AND shift_no=$2', [k.date, k.no]);
+          await q('DELETE FROM shifts WHERE id=$1', [f.id]);                               // meters, dips, receipts, extras and the tally go with it
+          await q(`INSERT INTO shift_audit (shift_id, role, action, reason, snapshot) VALUES ($1,'admin','deleted_by_admin',$2,$3::jsonb)`, [f.id, txt(b.reason, 200) || null, JSON.stringify(f)]);
+          return f;
+        });
+        return out ? res.json({ ok: true, deleted: out }) : fail(res, 'That shift does not exist', 404);
+      }
       case 'create_pump': {
         const name = txt(b.name, 80); if (name.length < 2) return fail(res, 'Enter the pump name');
         const machines = Array.isArray(b.machines) ? b.machines : [];

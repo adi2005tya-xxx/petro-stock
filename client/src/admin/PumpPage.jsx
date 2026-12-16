@@ -4,8 +4,9 @@ import { Editable } from './Parts.jsx';
 import { Chip, Toggle, Field, Copy, initials } from './Pieces.jsx';
 import Look from './Look.jsx';
 import ReportSheet from './ReportSheet.jsx';
+import ShiftsTab from './ShiftsTab.jsx';
 
-export const TABS = [['machines', 'Machines'], ['people', 'People'], ['look', 'Look & settings'], ['report', 'PDF report'], ['details', 'Details']];
+export const TABS = [['machines', 'Machines'], ['people', 'People'], ['look', 'Look & settings'], ['report', 'PDF report'], ['shifts', 'Shifts'], ['details', 'Details']];
 
 export default function PumpPage({ id, tab, onTab, onCred, onChanged }) {
   const [d, setD] = useState(null);
@@ -31,6 +32,7 @@ export default function PumpPage({ id, tab, onTab, onCred, onChanged }) {
       {tab === 'people' && <People d={d} act={act} />}
       {tab === 'look' && <Look d={d} act={act} />}
       {tab === 'report' && <div className="ac-sheetwrap"><ReportSheet d={d} act={act} /></div>}
+      {tab === 'shifts' && <ShiftsTab />}
       {tab === 'details' && <Details d={d} act={act} />}
     </>
   );
