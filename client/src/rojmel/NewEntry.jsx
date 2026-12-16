@@ -20,7 +20,7 @@ async function shrink(file) {
   return out;
 }
 
-export default function NewEntry({ ctx, preset = {}, inline = false, items = [], onClose, onSaved, onExpand, onSide }) {
+export default function NewEntry({ ctx, preset = {}, inline = false, items = [], onClose, onSaved, onExpand, onSide, noFocus, compact }) {
   const { accounts, today, reloadAccounts, lines = [] } = ctx;
   const [type, setType] = useState(preset.type || 'generic');
   const [dir, setDir] = useState(preset.direction || (TYPES[preset.type || 'generic']?.dir === 'out' ? 'out' : 'in'));
@@ -28,7 +28,7 @@ export default function NewEntry({ ctx, preset = {}, inline = false, items = [],
   const [mode, setMode] = useState(preset.mode || lastMode()); const [bank, setBank] = useState(''); const [party, setParty] = useState(preset.party_id || '');
   const [note, setNote] = useState(''); const [more, setMore] = useState(!!preset.mode && preset.mode !== 'cash'); const [photo, setPhoto] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [dupAsk, setDupAsk] = useState(false);
   const amt = useRef(null); const def = TYPES[type]; const [nb, setNb] = useState({ name: '', opening: '', account_no: '', ifsc: '', branch: '', more: false }); const [nbErr, setNbErr] = useState('');
-  useEffect(() => { amt.current?.focus(); }, []);
+  useEffect(() => { if (!noFocus) amt.current?.focus(); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
   const banks = accounts.filter((a) => a.kind === 'bank' && a.active);
   const needBank = banks.length === 0;
   const moneyDir = def.dir === 'none' ? null : type === 'generic' ? dir : def.dir;
@@ -87,23 +87,19 @@ export default function NewEntry({ ctx, preset = {}, inline = false, items = [],
   const enter = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file' && e.target.type !== 'search') { e.preventDefault(); save(false); } if (e.key === 'Escape') { e.preventDefault(); onClose(); } if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); root.current?.querySelector('[data-testid="picker-search"]')?.focus(); } };
   const root = useRef(null);
 
+  const ML = { cash: 'C', upi: 'U', bank: 'B', cheque: 'CH' };
   if (inline) return (
-    <div className="rj-inline" ref={root} data-testid="inline-add" onKeyDown={enter}>
-      <div className="rj-inline-h">
-        <div className="rj-seg" role="group" aria-label="Aaya / Gaya"><button type="button" className={moneyDir === 'in' ? 'on' : ''} data-testid="seg-aaya" onClick={() => { flip('in'); onSide?.('in'); }}>{t('aaya')}</button><button type="button" className={moneyDir === 'out' ? 'on' : ''} data-testid="seg-gaya" onClick={() => { flip('out'); onSide?.('out'); }}>{t('gaya')}</button></div>
-        <span className="sp" />
-        {onExpand && <button type="button" className="rj-link" onClick={() => onExpand({ type, direction: dir, party_id: party, mode, date })}>{t('other_entry')}</button>}
-        <button type="button" className="rj-x" onClick={onClose} aria-label={t('cancel')}>×</button>
-      </div>
+    <div className={'rj-inline' + (compact ? ' compact' : '')} ref={root} data-testid="inline-add" onKeyDown={enter}>
       <div className="rj-inline-row">
-        {kinds && <div className="rj-inline-party"><Picker accounts={accounts} kinds={kinds} newKind={NEWKIND[type]} value={party} onChange={setParty} reloadAccounts={reloadAccounts} showBalance={ctx.role !== 'staff'} /></div>}
-        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode="decimal" placeholder={usual ? usual.replace(/\.00$/, '') : '0'} value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} /></div>
+        {!compact && <div className="rj-seg" role="group" aria-label="Aaya / Gaya"><button type="button" className={'in' + (moneyDir === 'in' ? ' on' : '')} data-testid="seg-aaya" onClick={() => { flip('in'); onSide?.('in'); }}>{t('aaya')}</button><button type="button" className={'out' + (moneyDir === 'out' ? ' on' : '')} data-testid="seg-gaya" onClick={() => { flip('out'); onSide?.('out'); }}>{t('gaya')}</button></div>}
+        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode="decimal" placeholder={usual ? usual.replace(/\.00$/, '') : '0.00'} value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} /></div>
+        {showMode ? <div className="rj-seg sm" role="group" aria-label="C / U / B">{['cash', 'upi', 'bank', 'cheque'].filter((m) => MODES.includes(m)).map((m) => <button type="button" key={m} title={t(m)} data-testid={'mode-' + m} className={'m' + (mode === m ? ' on' : '')} onClick={() => setMode(m)}>{ML[m]}</button>)}</div> : <span className="rj-seg sm rj-fixedmode" title={t('cash')}><button type="button" className="m on" tabIndex={-1}>{contra ? 'B' : 'C'}</button></span>}
+        {kinds && <div className="rj-inline-party"><Picker accounts={accounts} kinds={kinds} newKind={NEWKIND[type]} value={party} onChange={setParty} reloadAccounts={reloadAccounts} showBalance={ctx.role !== 'staff'} placeholder={t('desc_ph')} /></div>}
         <button type="button" className="rj-btn pri" data-testid="save-entry" disabled={busy} onClick={() => save(false)}>{busy ? '…' : t('done')}</button>
+        {onExpand && !compact && <button type="button" className="rj-link" onClick={() => onExpand({ type, direction: dir, party_id: party, mode, date })}>{t('other_entry')}</button>}
       </div>
-      {more ? <div className="rj-inline-more">
-        {showMode && <div className="rj-seg">{MODES.map((m) => <button type="button" key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m)}</button>)}</div>}
-        <input className="rj-note" data-testid="inline-note" maxLength={200} placeholder={t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t('note')} />
-      </div> : <div><button type="button" className="rj-link" data-testid="inline-more" onClick={() => setMore(true)}>+ {showMode ? t('mode_note') : t('note')}</button></div>}
+      {more ? <div className="rj-inline-more"><input className="rj-note" data-testid="inline-note" maxLength={200} placeholder={t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t('note')} /></div>
+        : <div className="rj-hintrow"><button type="button" className="rj-link" data-testid="inline-more" onClick={() => setMore(true)}>+ {t('note')}</button><span className="rj-muted">{compact ? 'Tab · Enter ' + t('save') : 'J ' + t('aaya') + ' · N ' + t('gaya') + ' · Tab · Enter ' + t('save')}</span>{compact && onExpand && <button type="button" className="rj-link" onClick={() => onExpand({ type, direction: dir, party_id: party, mode, date })}>{t('other_entry')}</button>}</div>}
       {needBank && (contra || (showMode && mode !== 'cash')) && <div className="rj-minibank" data-testid="mini-bank"><b>{t('add_bank')}</b><div className="rj-two"><input placeholder={t('bank_name')} value={nb.name} data-testid="mb-name" onChange={(e) => setNb({ ...nb, name: e.target.value })} /><input placeholder={t('bank_balance') + ' (' + t('optional') + ')'} inputMode="decimal" value={nb.opening} onChange={(e) => setNb({ ...nb, opening: e.target.value.replace(/[^0-9.]/g, '') })} /></div>{nbErr && <p className="rj-err">{nbErr}</p>}<button type="button" className="rj-btn pri" data-testid="mb-add" disabled={!nb.name.trim()} onClick={addBank}>{t('add_bank')}</button></div>}
       {dupAsk && <div className="rj-warn">{t('dup_warn')}<div className="rj-actions"><button type="button" className="rj-btn" onClick={() => setDupAsk(false)}>{t('cancel')}</button><button type="button" className="rj-btn pri" onClick={() => { setDupAsk(false); save(true); }}>{t('save_anyway')}</button></div></div>}
       {err && <p className="rj-err" role="alert">{err}</p>}

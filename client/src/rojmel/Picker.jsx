@@ -5,7 +5,7 @@ import { inr } from './fmt.js';
 import { similarNames } from '../../shared/rojmelNames.js';
 
 // Search-and-pick for a party or head: recent ones as chips, "+ New" right in the same field, a warning when a similar name already exists.
-export default function Picker({ accounts, kinds, newKind, value, onChange, reloadAccounts, showBalance }) {
+export default function Picker({ accounts, kinds, newKind, value, onChange, reloadAccounts, showBalance, placeholder }) {
   const [q, setQ] = useState(''); const [adding, setAdding] = useState(null); const [err, setErr] = useState(''); const [kind, setKind] = useState(newKind || 'customer');
   const list = useMemo(() => accounts.filter((a) => kinds.includes(a.kind) && a.active), [accounts, kinds]);
   const sel = list.find((a) => a.id === Number(value));
@@ -31,7 +31,7 @@ export default function Picker({ accounts, kinds, newKind, value, onChange, relo
   );
   return (
     <div className="rj-picker">
-      <input type="search" data-testid="picker-search" placeholder={t('search')} value={q} onChange={(e) => { setQ(e.target.value); setAdding(null); setErr(''); }} autoComplete="off" />
+      <input type="search" data-testid="picker-search" placeholder={placeholder || t('search')} value={q} onChange={(e) => { setQ(e.target.value); setAdding(null); setErr(''); }} autoComplete="off" />
       {!q && recent.length > 0 && <div className="rj-chips"><small>{t('recent')}</small>{recent.map((a) => <button type="button" key={a.id} className="rj-chip" onClick={() => pick(a)}>{a.name}</button>)}</div>}
       {found.map((a) => <button type="button" key={a.id} className="rj-opt" onClick={() => pick(a)}><span>{a.name}</span>{showBalance && a.balance !== undefined && <small>{inr(a.balance, { decimals: false })}</small>}</button>)}
       {q.trim().length > 0 && !exact && !adding && <button type="button" className="rj-opt new" onClick={() => create(false)}>+ {t('create_named', { name: q.trim() })}</button>}

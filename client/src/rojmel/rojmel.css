@@ -251,3 +251,60 @@ kbd{font:500 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--line)
 .rj-topnav button{border-radius:0}
 .rj-row .rj-row-right{width:104px;flex:0 0 104px;align-items:flex-end}
 .rj-row .rj-row-main{text-align:left}
+
+/* ===== the ruled sheet (design 5): a page per day, Jama | Naam, amount | type | description | Khata page ===== */
+.rj-pages{display:grid;grid-template-columns:1fr;gap:12px;min-width:0}.rj-pages.two{grid-template-columns:1fr 1fr}
+.rj-page{--c:86px 40px 34px minmax(0,1fr) 44px;background:#fffefb;border:1px solid #d6d2c4;border-radius:4px;min-width:0;display:flex;flex-direction:column}
+.rj-page.old{opacity:.85}.rj-page.old .rj-ln{cursor:default}
+.rj-phead{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:3px double #b9b3a1}
+.rj-phead .pg{font-size:22px;font-weight:600;color:var(--navy);min-width:44px;font-variant-numeric:tabular-nums}
+.rj-phead b{flex:1;text-align:center;font-size:20px;font-weight:600;letter-spacing:.01em}.rj-phead b span{font-weight:500}
+.rj-sheet2{display:grid;grid-template-columns:1fr 1fr;min-width:0;flex:1}
+.rj-sc{display:flex;flex-direction:column;min-width:0;border-top:3px solid var(--in)}.rj-sc.out{border-top-color:var(--out);border-left:2px solid #b9b3a1}
+.rj-ch,.rj-ln,.rj-tot{display:grid;grid-template-columns:var(--c);padding:0;gap:0;align-items:center}
+.rj-ch{height:32px;background:#f6f3ea;border-bottom:1px solid #b9b3a1;font-size:11px;font-weight:500;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+.rj-ch>*{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rj-ch>:nth-child(-n+3),.rj-ch .pgc{text-align:center}.rj-ch>:nth-child(3){padding:0 2px;font-size:10px}
+.rj-ln{min-height:38px;width:100%;border:0;border-bottom:1px solid #dde5ee;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.rj-ln>*{padding:0 8px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rj-ln>*+*,.rj-ch>*+*,.rj-tot>*+*{border-left:1px solid #ead7d3}
+.rj-ln:hover:not(.op):not(.blank){background:#faf8ef}
+.rj-ln .rs{text-align:right;font-size:15px;font-weight:500}.rj-ln .ps{font-size:12px;color:#8a94a0;padding:0 4px}
+.rj-ln .rs.in,.rj-ln .ps.in{color:var(--in)}.rj-ln .rs.out,.rj-ln .ps.out{color:var(--out)}.rj-ln .rs.cr{color:var(--amber)}
+.rj-ln .ty{text-align:center;font-size:11px;font-weight:600;color:var(--mut);padding:0}
+.rj-ln .ds{font-size:14px;display:flex;flex-direction:column;justify-content:center;line-height:1.25;padding-top:2px;padding-bottom:2px;white-space:normal}.rj-ln .ds small{font-size:11px}
+.rj-ln .pgc{text-align:center;color:var(--mut);font-size:12px;padding:0 2px}
+.rj-ncb{font-style:normal;font-size:10px;color:var(--mut);border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-left:6px}
+.rj-ln.void .rs,.rj-ln.void .ps,.rj-ln.void .ds{text-decoration:line-through;color:var(--mut)}
+.rj-ln.op{color:var(--mut);font-style:italic;cursor:default}.rj-ln.op .rs,.rj-ln.op .ps{color:var(--mut);font-weight:400}.rj-ln.op .ds{flex-direction:row;align-items:center;gap:4px}
+.rj-ln.ghost{background:repeating-linear-gradient(135deg,transparent 0 6px,rgba(0,0,0,.025) 6px 12px)}
+.rj-ln.blank{cursor:cell;min-height:36px}.rj-ln.blank:hover{background:#faf6e6}
+.rj-tot{position:sticky;bottom:0;margin-top:auto;border-top:2px solid #b9b3a1;background:#f6f3ea;min-height:44px}
+.rj-tot b{grid-column:1/3;text-align:right;padding:0 8px;font-size:18px;font-weight:600;border-bottom:4px double currentColor;line-height:1.2;margin:0 8px 0 0}
+.rj-tot span{grid-column:3/6;padding:0 12px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);border-left:0!important}
+.rj-sc.in .rj-tot b{color:var(--in)}.rj-sc.out .rj-tot b{color:var(--out)}
+.rj-addrow{border-bottom:1px solid #dde5ee;border-radius:0}
+.rj-colform{border-bottom:1px solid var(--navy);background:#fff}
+.rj-inline.compact{margin:0;border:0;border-radius:0;padding:8px}
+.rj-inline.compact .rj-inline-row{align-items:center}.rj-inline.compact .rj-amtbox{flex:0 0 130px}.rj-inline.compact .rj-inline-party{flex:1 1 140px;min-width:120px}
+.rj-hintrow{display:flex;justify-content:space-between;gap:8px;font-size:12px}
+.rj-fixedmode{pointer-events:none}.rj-seg button.in.on{background:var(--in)}.rj-seg button.out.on{background:var(--out)}
+.rj-tally{font-size:12px;color:var(--in);display:inline-flex;align-items:center;gap:6px}.rj-tally::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--in)}
+.rj-headr .cih{text-align:right;line-height:1.15;margin-right:6px}.rj-headr .cih small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}.rj-headr .cih b{font-size:22px;font-weight:600}
+.rj-daygrid.spread{grid-template-columns:1fr}
+.rj-pages.two .rj-page{--c:78px 34px 30px minmax(0,1fr) 38px}
+.rj-pages.two .rj-ln .ds{font-size:13px}
+.rj-datepick{gap:6px}
+@media(max-width:639px){
+  .rj-page{--c:76px 32px 28px minmax(0,1fr)}.rj-ch .pgc,.rj-ln .pgc{display:none}.rj-tot span{grid-column:3/5}
+  .rj-sheet2{grid-template-columns:1fr}.rj-sc.hidden{display:none}.rj-sc.out{border-left:0}
+  .rj-phead{padding:6px 10px;gap:8px}.rj-phead b{font-size:15px}.rj-phead .pg{font-size:16px;min-width:0}
+}
+@media print{
+  .rj-cmdbar,.rj-colform,.rj-addrow{display:none!important}
+  .rj-page{border:1.5px solid #000;border-radius:0;--c:80px 36px 28px minmax(0,1fr) 40px}.rj-pages.two{grid-template-columns:1fr}.rj-page.old{display:none}
+  .rj-sheet2{display:grid!important;grid-template-columns:1fr 1fr!important}.rj-sc.hidden{display:flex!important}.rj-sc{border-top:2px solid #000!important}.rj-sc.out{border-left:1.5px solid #000!important}
+  .rj-ch{background:#fff;border-bottom:1.5px solid #000;color:#000}.rj-tot{position:static;background:#fff;border-top:1.5px solid #000}.rj-ln.blank{min-height:22px}.rj-ln{min-height:22px;font-size:12px}
+}
+.rj-ln{text-align:left}.rj-ch>:nth-child(3){font-size:9px;letter-spacing:0}
+@media(max-width:639px){.rj-ch>:nth-child(3){font-size:8px}}
+.rj-ln.op .ds{justify-content:flex-start}
+.rj-inline.compact .rj-inline-row{flex-wrap:wrap}.rj-inline.compact .rj-amtbox{flex:0 0 118px}.rj-inline.compact .rj-inline-party{flex:1 1 120px}

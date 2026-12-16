@@ -9,7 +9,7 @@ const ROLE_KEYS = ['owner', 'manager', 'staff', 'ca'];
 const BUILTIN = ['sale', 'credit_sale', 'collect', 'credit_purchase', 'supplier_pay', 'expense', 'bank_deposit', 'bank_withdraw', 'drawings', 'capital_in', 'staff_advance'];
 
 function Business({ ctx }) {
-  const b = ctx.business; const [f, setF] = useState({ name: b.name, language: b.language, approval_limit: b.approval_limit && Number(b.approval_limit) ? String(Number(b.approval_limit)) : '', gst_enabled: b.gst_enabled, day_close_reminder_time: b.day_close_reminder_time || '' });
+  const b = ctx.business; const [f, setF] = useState({ name: b.name, language: b.language, approval_limit: b.approval_limit && Number(b.approval_limit) ? String(Number(b.approval_limit)) : '', gst_enabled: b.gst_enabled, day_close_reminder_time: b.day_close_reminder_time || '', start_page: String(ctx.startPage || 1) });
   const [msg, setMsg] = useState(''); const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
   const save = async () => { setMsg(''); try { await rj('settings', {}, { ...f }); setLang(f.language); setMsg(t('saved')); ctx.reloadMe(); } catch (e) { setMsg(e.message); } };
   return (
@@ -18,6 +18,7 @@ function Business({ ctx }) {
       <label>{t('language')}<select value={f.language} onChange={(e) => set('language', e.target.value)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
       <label>{t('approval_limit')}<input inputMode="decimal" value={f.approval_limit} onChange={(e) => set('approval_limit', e.target.value.replace(/[^0-9.]/g, ''))} data-testid="approval-limit" /></label>
       <p className="rj-hint">{t('approval_help')}</p>
+      <label>{t('start_page')}<input inputMode="numeric" value={f.start_page} onChange={(e) => set('start_page', e.target.value.replace(/\D/g, ''))} data-testid="start-page" /></label>
       <label className="rj-check"><input type="checkbox" checked={f.gst_enabled} onChange={(e) => set('gst_enabled', e.target.checked)} /> {t('gst')}</label>
       <label>{t('reminder')}<input type="time" value={f.day_close_reminder_time} onChange={(e) => set('day_close_reminder_time', e.target.value)} /></label>
       <div className="rj-actions"><button className="rj-btn pri" data-testid="save-business" onClick={save}>{t('save')}</button></div>{msg && <p className={msg === t('saved') ? 'rj-ok' : 'rj-err'}>{msg}</p>}

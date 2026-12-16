@@ -8,3 +8,4 @@ export function useMedia(query) {
 }
 export const useWide = () => useMedia('(min-width: 1024px)');
 export const usePhone = () => useMedia('(max-width: 639px)');
+export const useXWide = () => useMedia('(min-width: 1200px)');

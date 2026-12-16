@@ -1,6 +1,6 @@
 // All screen text. English is the reference; Hindi and Marathi fall back to it for any missing key.
 // NOTE: the Hindi and Marathi wording should be checked by a native speaker before real use.
-export const LANGS = { en: 'English', hi: 'हिन्दी', mr: 'मराठी' };
+export const LANGS = { en: 'English', hi: 'हिन्दी', mr: 'मराठी', gu: 'ગુજરાતી' };
 
 const en = {
   app: 'Rojmel', today: 'Today', loading: 'Loading…', save: 'Save', cancel: 'Cancel', close: 'Close', back: 'Back', next: 'Next', done: 'Done', add: 'Add', edit: 'Edit', yes: 'Yes', no: 'No', retry: 'Retry', discard: 'Discard', search: 'Search', optional: 'optional',
@@ -18,7 +18,7 @@ const en = {
   quick: 'Quick entries', other_entry: 'Other entry',
   // day close
   close_day: 'Din band karo', close_title: 'Close the day', expected: 'Cash the books expect', counted: 'Cash counted', difference: 'Difference', short: 'Short', excess: 'Excess', tally_ok: 'Tallies', reason: 'Reason', reason_needed: 'Write why the cash differs',
-  cash_present: 'Cash present (calculated)', cash_ok_close: 'Cash matches — close day', not_in_cash: 'not in cash', not_saved: 'Not saved', add_jama: 'Add jama', add_naam: 'Add naam', search_quick: 'Search party or head', switch_user: 'Switch user', mode_note: 'Mode / note', count_total: 'Enter total', count_notes: 'Count notes and coins', submit_count: 'Submit the count', lock_day: 'Lock the day', reopen_day: 'Reopen the day', reopen_reason: 'Why is the day being reopened?', counted_by: 'Counted by {name}', locked_by_on: 'Locked {when}',
+  cash_present: 'Cash present (calculated)', cash_ok_close: 'Cash matches — close day', page: 'Page', two_pages: 'Two pages', one_page: 'One page', start_page: 'First page number of this book', khata_pg: 'Khata pg', rupees: 'RUPEES', paise_h: 'P', cub: 'C/U/B', description: 'Description', tally_equal: 'Both sides equal if you close now', desc_ph: 'Description', in_hand: 'Cash in hand', pg_short: 'Pg', not_in_cash: 'not in cash', not_saved: 'Not saved', add_jama: 'Add jama', add_naam: 'Add naam', search_quick: 'Search party or head', switch_user: 'Switch user', mode_note: 'Mode / note', count_total: 'Enter total', count_notes: 'Count notes and coins', submit_count: 'Submit the count', lock_day: 'Lock the day', reopen_day: 'Reopen the day', reopen_reason: 'Why is the day being reopened?', counted_by: 'Counted by {name}', locked_by_on: 'Locked {when}',
   carry: 'Tomorrow opens with {amount}', pending_block: '{n} entries are waiting for approval', recount: 'The books changed after the count. Count again.', not_counted: 'Count the cash first', owner_locks: 'The owner locks the day after the count.',
   // settings
   settings: 'Settings', business: 'Business', business_name: 'Business name', language: 'Language', approval_limit: 'Approval limit (₹)', approval_help: 'Entries above this by staff or manager wait for approval. Leave empty for no limit.', gst: 'GST on', reminder: 'Day-close reminder time',
@@ -59,7 +59,7 @@ const hi = {
   t_drawings: 'मालिक ने लिया', t_capital_in: 'मालिक ने दिया', t_staff_advance: 'स्टाफ एडवांस', t_generic: 'एंट्री', t_cash_short: 'नकद कम', t_cash_excess: 'नकद ज्यादा', t_journal: 'समायोजन', t_reversal: 'उलटी एंट्री',
   quick: 'जल्दी एंट्री', other_entry: 'दूसरी एंट्री',
   close_day: 'दिन बंद करो', close_title: 'दिन बंद करें', expected: 'खाते के हिसाब से नकद', counted: 'गिना हुआ नकद', difference: 'फर्क', short: 'कम', excess: 'ज्यादा', tally_ok: 'हिसाब मिला', reason: 'कारण', reason_needed: 'नकद में फर्क का कारण लिखें',
-  cash_present: 'नकद मौजूद (हिसाब से)', cash_ok_close: 'नकद सही है — दिन बंद करो', not_in_cash: 'नकद में नहीं', not_saved: 'सेव नहीं हुआ', add_jama: 'जमा जोड़ें', add_naam: 'नाम जोड़ें', search_quick: 'पार्टी या खाता खोजें', switch_user: 'यूज़र बदलें', mode_note: 'तरीका / नोट', count_total: 'कुल रकम डालें', count_notes: 'नोट और सिक्के गिनें', submit_count: 'गिनती जमा करें', lock_day: 'दिन लॉक करें', reopen_day: 'दिन फिर खोलें', reopen_reason: 'दिन फिर क्यों खोल रहे हैं?', counted_by: '{name} ने गिना', locked_by_on: 'लॉक: {when}',
+  cash_present: 'नकद मौजूद (हिसाब से)', cash_ok_close: 'नकद सही है — दिन बंद करो', page: 'पन्ना', two_pages: 'दो पन्ने', one_page: 'एक पन्ना', start_page: 'इस वही का पहला पन्ना नंबर', khata_pg: 'खाता पन्ना', rupees: 'रुपये', paise_h: 'पै.', cub: 'न/य/ब', description: 'विवरण', tally_equal: 'अभी दिन बंद करें तो दोनों तरफ बराबर', desc_ph: 'विवरण', in_hand: 'हाथ में नकद', pg_short: 'पृ.', not_in_cash: 'नकद में नहीं', not_saved: 'सेव नहीं हुआ', add_jama: 'जमा जोड़ें', add_naam: 'नाम जोड़ें', search_quick: 'पार्टी या खाता खोजें', switch_user: 'यूज़र बदलें', mode_note: 'तरीका / नोट', count_total: 'कुल रकम डालें', count_notes: 'नोट और सिक्के गिनें', submit_count: 'गिनती जमा करें', lock_day: 'दिन लॉक करें', reopen_day: 'दिन फिर खोलें', reopen_reason: 'दिन फिर क्यों खोल रहे हैं?', counted_by: '{name} ने गिना', locked_by_on: 'लॉक: {when}',
   carry: 'कल की शुरुआत {amount} से', pending_block: '{n} एंट्री की मंजूरी बाकी है', recount: 'गिनती के बाद हिसाब बदला। फिर से गिनें।', not_counted: 'पहले नकद गिनें', owner_locks: 'गिनती के बाद मालिक दिन लॉक करता है।',
   settings: 'सेटिंग', business: 'कारोबार', business_name: 'दुकान का नाम', language: 'भाषा', approval_limit: 'मंजूरी सीमा (₹)', approval_help: 'स्टाफ या मैनेजर की इससे बड़ी एंट्री मंजूरी का इंतजार करेगी। खाली = कोई सीमा नहीं।', gst: 'जीएसटी चालू', reminder: 'दिन बंद करने का रिमाइंडर',
   people: 'लोग', add_person: 'व्यक्ति जोड़ें', name: 'नाम', phone: 'फोन', role: 'भूमिका', pin: 'पिन (4 से 6 अंक)', active: 'चालू', owner: 'मालिक', manager: 'मैनेजर', staff: 'स्टाफ', ca: 'सीए',
@@ -98,7 +98,7 @@ const mr = {
   t_drawings: 'मालकाने घेतले', t_capital_in: 'मालकाने दिले', t_staff_advance: 'स्टाफ अ‍ॅडव्हान्स', t_generic: 'नोंद', t_cash_short: 'रोख कमी', t_cash_excess: 'रोख जास्त', t_journal: 'समायोजन', t_reversal: 'उलट नोंद',
   quick: 'झटपट नोंदी', other_entry: 'इतर नोंद',
   close_day: 'दिवस बंद करा', close_title: 'दिवस बंद करा', expected: 'हिशोबानुसार रोख', counted: 'मोजलेली रोख', difference: 'फरक', short: 'कमी', excess: 'जास्त', tally_ok: 'हिशोब जुळला', reason: 'कारण', reason_needed: 'रोखेतील फरकाचे कारण लिहा',
-  cash_present: 'रोख शिल्लक (हिशोबानुसार)', cash_ok_close: 'रोख बरोबर — दिवस बंद करा', not_in_cash: 'रोखेत नाही', not_saved: 'सेव झाले नाही', add_jama: 'जमा जोडा', add_naam: 'नाम जोडा', search_quick: 'पार्टी किंवा खाते शोधा', switch_user: 'वापरकर्ता बदला', mode_note: 'पद्धत / नोट', count_total: 'एकूण रक्कम टाका', count_notes: 'नोटा आणि नाणी मोजा', submit_count: 'मोजणी सादर करा', lock_day: 'दिवस लॉक करा', reopen_day: 'दिवस पुन्हा उघडा', reopen_reason: 'दिवस पुन्हा का उघडताय?', counted_by: '{name} यांनी मोजले', locked_by_on: 'लॉक: {when}',
+  cash_present: 'रोख शिल्लक (हिशोबानुसार)', cash_ok_close: 'रोख बरोबर — दिवस बंद करा', page: 'पान', two_pages: 'दोन पाने', one_page: 'एक पान', start_page: 'या वहीचा पहिला पान क्रमांक', khata_pg: 'खाते पान', rupees: 'रुपये', paise_h: 'पै.', cub: 'र/य/ब', description: 'तपशील', tally_equal: 'आत्ता दिवस बंद केल्यास दोन्ही बाजू सारख्या', desc_ph: 'तपशील', in_hand: 'हातात रोख', pg_short: 'पृ.', not_in_cash: 'रोखेत नाही', not_saved: 'सेव झाले नाही', add_jama: 'जमा जोडा', add_naam: 'नाम जोडा', search_quick: 'पार्टी किंवा खाते शोधा', switch_user: 'वापरकर्ता बदला', mode_note: 'पद्धत / नोट', count_total: 'एकूण रक्कम टाका', count_notes: 'नोटा आणि नाणी मोजा', submit_count: 'मोजणी सादर करा', lock_day: 'दिवस लॉक करा', reopen_day: 'दिवस पुन्हा उघडा', reopen_reason: 'दिवस पुन्हा का उघडताय?', counted_by: '{name} यांनी मोजले', locked_by_on: 'लॉक: {when}',
   carry: 'उद्याची सुरुवात {amount} ने', pending_block: '{n} नोंदींची मंजुरी बाकी आहे', recount: 'मोजणीनंतर हिशोब बदलला. पुन्हा मोजा.', not_counted: 'आधी रोख मोजा', owner_locks: 'मोजणीनंतर मालक दिवस लॉक करतो.',
   settings: 'सेटिंग्ज', business: 'व्यवसाय', business_name: 'दुकानाचे नाव', language: 'भाषा', approval_limit: 'मंजुरी मर्यादा (₹)', approval_help: 'स्टाफ किंवा मॅनेजरची यापेक्षा मोठी नोंद मंजुरीची वाट पाहील. रिकामे = मर्यादा नाही.', gst: 'जीएसटी चालू', reminder: 'दिवस बंद करण्याची आठवण',
   people: 'माणसे', add_person: 'व्यक्ती जोडा', name: 'नाव', phone: 'फोन', role: 'भूमिका', pin: 'पिन (4 ते 6 अंक)', active: 'चालू', owner: 'मालक', manager: 'मॅनेजर', staff: 'स्टाफ', ca: 'सीए',
@@ -122,4 +122,24 @@ const mr = {
   tab_rojmel: 'रोजमेळ', tab_close: 'दिवस बंद', tab_settings: 'सेटिंग्ज', error: 'काहीतरी चुकले', locked_msg: 'हा दिवस लॉक आहे',
 };
 
-export const LOCALES = { en, hi, mr };
+// Gujarati: the main screen, navigation, entry, day close and Khata words. Anything missing shows in English. Needs review by a native speaker.
+const gu = {
+  app: 'રોજમેળ', today: 'આજે', loading: 'લોડ થાય છે…', save: 'સેવ કરો', cancel: 'રદ કરો', close: 'બંધ', back: 'પાછા', next: 'આગળ', done: 'પૂરું', add: 'ઉમેરો', edit: 'બદલો', yes: 'હા', no: 'ના', retry: 'ફરી પ્રયાસ', discard: 'કાઢી નાખો', search: 'શોધો', optional: 'વૈકલ્પિક',
+  aaya: 'આવ્યા', gaya: 'ગયા', in_: 'આવક', out_: 'જાવક', jama: 'જમા', naam: 'નામે', baaki: 'બાકી', udhar: 'ઉધાર',
+  jama_head: 'જમા · મળ્યા', naam_head: 'નામે · આપ્યા', nothing_in: 'હજી કંઈ મળ્યું નથી', nothing_out: 'હજી કંઈ આપ્યું નથી', credit_head: 'ઉધાર (રોકડ હલી નથી)',
+  tab_rojmel: 'રોજમેળ', tab_khata: 'ખાતાવહી', tab_close: 'દિવસ બંધ', tab_reports: 'અહેવાલ', tab_settings: 'સેટિંગ્સ', khata: 'ખાતાવહી', reports: 'અહેવાલ',
+  close_day: 'દિવસ બંધ કરો', close_title: 'દિવસ બંધ કરો', total: 'કુલ', status_open: 'ખુલ્લો', status_counted: 'ગણેલો', status_locked: 'બંધ',
+  pichli: 'પાછલી શિલ્લક (શરૂઆતની)', aaj: 'આજની શિલ્લક (છેલ્લી)', cash: 'રોકડ', upi: 'UPI', bank: 'બેંક', cheque: 'ચેક', note: 'નોંધ', date: 'તારીખ', amount: 'રકમ',
+  quick: 'ઝડપી એન્ટ્રી', other_entry: 'બીજી એન્ટ્રી', add_jama: 'જમા ઉમેરો', add_naam: 'નામે ઉમેરો', pg_short: 'પા.', not_in_cash: 'રોકડમાં નથી', saved: 'સેવ થયું', not_saved: 'સેવ થયું નથી',
+  search_quick: 'પાર્ટી કે ખાતું શોધો', switch_user: 'યુઝર બદલો', sign_out: 'સાઇન આઉટ', logout: 'લૉગ આઉટ', language: 'ભાષા',
+  owner: 'માલિક', manager: 'મેનેજર', staff: 'સ્ટાફ', ca: 'સીએ', entry: 'એન્ટ્રી', entries: 'એન્ટ્રીઓ', signature: 'સહી',
+  unsynced: '{n} હજી મોકલાઈ નથી', offline: 'ઇન્ટરનેટ નથી. એન્ટ્રી ફોનમાં રહેશે અને પછી મોકલાશે.', sync_pending: 'હજી મોકલાયું નથી', sync_failed: 'નામંજૂર',
+  expected: 'ખાતા મુજબ રોકડ', counted: 'ગણેલી રોકડ', difference: 'તફાવત', short: 'ઓછી', excess: 'વધારે', tally_ok: 'હિસાબ મળ્યો', reason: 'કારણ',
+  cash_present: 'હાથમાં રોકડ (હિસાબ મુજબ)', cash_ok_close: 'રોકડ બરાબર, દિવસ બંધ કરો', lock_day: 'દિવસ લોક કરો', reopen_day: 'દિવસ ફરી ખોલો', submit_count: 'ગણતરી જમા કરો',
+  delete: 'કાઢી નાખો', delete_entry: 'આ એન્ટ્રી કાઢી નાખો', reversed: 'રદ', pending_approval: 'મંજૂરી બાકી',
+  parties: 'પાર્ટીઓ', add_party: 'પાર્ટી ઉમેરો', search_party: 'પાર્ટી શોધો', customer: 'ગ્રાહક', supplier: 'સપ્લાયર', to_get: 'લેવાના', to_give: 'દેવાના',
+  in_hand: 'હાથમાં રોકડ', page: 'પાનું', two_pages: 'બે પાના', one_page: 'એક પાનું', start_page: 'આ ચોપડાનું પહેલું પાનું નંબર', khata_pg: 'ખાતા પાનું', rupees: 'રૂપિયા', paise_h: 'પૈ.', cub: 'ર/ય/બ', description: 'વિગત', tally_equal: 'હમણાં દિવસ બંધ કરો તો બંને બાજુ સરખી', desc_ph: 'વિગત',
+  t_sale: 'આજનું વેચાણ', t_credit_sale: 'ઉધાર વેચાણ', t_collect: 'ઉધારી મળી', t_credit_purchase: 'ઉધાર ખરીદી', t_supplier_pay: 'સપ્લાયરને ચુકવણી', t_expense: 'ખર્ચ', t_bank_deposit: 'બેંકમાં જમા', t_bank_withdraw: 'બેંકમાંથી ઉપાડ', t_drawings: 'માલિકે લીધા', t_capital_in: 'મૂડી જમા', t_staff_advance: 'સ્ટાફ એડવાન્સ', t_generic: 'એન્ટ્રી',
+};
+
+export const LOCALES = { en, hi, mr, gu };

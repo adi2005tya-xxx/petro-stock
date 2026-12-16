@@ -51,7 +51,7 @@ export default function RojmelApp() {
     } catch { /* not supported */ }
   }, []);
   useEffect(() => { rj('status').then(setStatus).catch((e) => setBoot(e instanceof NetError ? 'offline' : e.message)); }, []);
-  const reloadMe = useCallback(() => rj('me').then((x) => { setMe(x); setLang(x.business.language); setAccounts(x.accounts); }), []);
+  const reloadMe = useCallback(() => rj('me').then((x) => { setMe(x); try { if (!localStorage.getItem('rojmel-lang')) setLang(x.business.language); } catch { setLang(x.business.language); } setAccounts(x.accounts); }), []);
   const reloadAccounts = useCallback(() => rj('accounts').then((x) => setAccounts(x.accounts)), []);
   useEffect(() => {
     if (!session) return undefined;
@@ -67,7 +67,7 @@ export default function RojmelApp() {
   if (!me) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className={boot ? 'rj-err' : 'rj-muted'}>{boot || t('loading')}</p></div></div>;
 
   const role = me.user.role;
-  const ctx = { goClose: (d) => { setCloseDate(d); setTab('close'); }, closeDate, session, role, me, business: me.business, accounts, quick: me.quick, quickAll: me.quick_all || me.quick, today: me.today, reloadAccounts, reloadMe };
+  const ctx = { goClose: (d) => { setCloseDate(d); setTab('close'); }, closeDate, session, role, me, business: me.business, accounts, booksStart: me.books_start, startPage: me.start_page || 1, quick: me.quick, quickAll: me.quick_all || me.quick, today: me.today, reloadAccounts, reloadMe };
   const om = role === 'owner' || role === 'manager';
   const tabs = [['book', 'tab_rojmel', 'book'], ...(om ? [['khata', 'tab_khata', 'khata'], ['close', 'tab_close', 'close'], ['reports', 'tab_reports', 'reports']] : []), ...(role === 'owner' ? [['set', 'tab_settings', 'set']] : [])];
   const leave = () => { clearSession(); setS(null); setMe(null); setMenu(false); };

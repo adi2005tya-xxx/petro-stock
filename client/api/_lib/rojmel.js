@@ -82,7 +82,7 @@ export default async function rojmel(req, res) {
       if (act === 'me') return res.json(await run(async (q) => {
         const biz = await S.getBusiness(q, a.biz), accounts = await S.accountList(q, a.biz, { balances: a.role !== 'staff' });
         const all = biz.settings.quick && biz.settings.quick.length ? biz.settings.quick : S.quickFor(biz.type), quick = all.filter((x) => !x.roles || !x.roles.length || x.roles.includes(a.role));
-        return { user: { id: a.user_id, name: a.name, role: a.role }, business: { ...biz, settings: undefined, has_delete_pin: !!biz.settings.delete_pin }, quick, quick_all: a.role === 'owner' ? all : undefined, accounts, books_start: biz.settings.books_start || null, today: S.todayIST() };
+        return { user: { id: a.user_id, name: a.name, role: a.role }, business: { ...biz, settings: undefined, has_delete_pin: !!biz.settings.delete_pin }, quick, quick_all: a.role === 'owner' ? all : undefined, accounts, books_start: biz.settings.books_start || null, start_page: biz.settings.start_page || 1, today: S.todayIST() };
       }));
       if (act === 'accounts') return res.json({ accounts: await run((q) => S.accountList(q, a.biz, { balances: a.role !== 'staff' })) });
       if (act === 'day') {
@@ -163,7 +163,7 @@ const fyStart = (d) => { const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 
 async function createBusiness(b) {
   const name = S.clean(b.name, 80); if (!name) throw new HttpError(400, 'Enter the business name');
   const type = S.BUSINESS_TYPES.includes(b.type) ? b.type : 'other';
-  const language = ['en', 'hi', 'mr'].includes(b.language) ? b.language : 'en';
+  const language = ['en', 'hi', 'mr', 'gu'].includes(b.language) ? b.language : 'en';
   const start = isDate(b.start_date) ? b.start_date : S.todayIST();
   const o = b.owner || {}, ph = String(o.phone || '').replace(/\D/g, '').slice(-10);
   if (!S.clean(o.name, 60)) throw new HttpError(400, 'Enter the owner\'s name');
@@ -219,7 +219,7 @@ async function updateUser(q, a, b) {
 }
 async function saveSettings(q, a, b) {
   const cur = await S.getBusiness(q, a.biz);
-  const lang = ['en', 'hi', 'mr'].includes(b.language) ? b.language : cur.language;
+  const lang = ['en', 'hi', 'mr', 'gu'].includes(b.language) ? b.language : cur.language;
   let limit = null; if (b.approval_limit !== undefined && b.approval_limit !== '' && b.approval_limit !== null) { try { const p = S.P(b.approval_limit); if (p < 0) throw 0; limit = (p / 100).toFixed(2); } catch { throw new HttpError(400, 'The approval limit must be a number'); } }
   const quick = Array.isArray(b.quick) ? b.quick.slice(0, 20).map((x, i) => {
     if (!x || typeof x !== 'object') throw new HttpError(400, 'Bad quick button');
@@ -228,7 +228,8 @@ async function saveSettings(q, a, b) {
     if (!['in', 'out'].includes(x.direction)) throw new HttpError(400, 'Choose Aaya or Gaya for the button');
     return { id: x.id && /^c_/.test(x.id) ? x.id : 'c_' + Date.now().toString(36) + i, custom: true, type: 'generic', name, icon: S.clean(x.icon, 4) || '＋', direction: x.direction, account_id: x.account_id ? Number(x.account_id) : null, roles: Array.isArray(x.roles) ? x.roles.filter((r) => S.ROLES.includes(r)) : [] };
   }) : cur.settings.quick;
-  const settings = { ...cur.settings, ...(quick ? { quick } : {}) };
+  const sp = Number.parseInt(b.start_page, 10);
+  const settings = { ...cur.settings, ...(quick ? { quick } : {}), ...(Number.isInteger(sp) && sp >= 1 && sp <= 99999 ? { start_page: sp } : {}) };
   await q(`UPDATE rj_businesses SET name=$2, language=$3, approval_limit=$4, gst_enabled=$5, day_close_reminder_time=$6, settings=$7 WHERE id=$1`,
     [a.biz, S.clean(b.name, 80) || cur.name, lang, limit, !!b.gst_enabled, S.clean(b.day_close_reminder_time, 5), JSON.stringify(settings)]);
   await S.audit(q, a.biz, a.user_id, 'settings', null, { approval_limit: cur.approval_limit }, { approval_limit: limit, language: lang });
