@@ -62,7 +62,7 @@ function Detail({ c, role, onBack }) {
     catch (x) { setMsg(x.message); }
   }
   async function voidIt(en) {
-    const reason = window.prompt(`Void this ${en.kind} of ${inr(en.amount)}? Reason:`);
+    const reason = window.prompt(`Delete this ${en.kind} of ${inr(en.amount)}? Reason:`);
     if (!reason) return;
     try { await api('ledger', { method: 'PATCH', body: { id: en.id, reason } }); load(); } catch (x) { setMsg(x.message); }
   }
@@ -105,7 +105,7 @@ function Detail({ c, role, onBack }) {
                   {rows.map(({ en, bal }) => (
                     <tr key={en.id} className={en.voided ? 'void' : ''}>
                       <td className="nw"><b>{d8(en.created_at)}</b><small>{t8(en.created_at)}</small></td>
-                      {on('desc') && <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">VOID: {en.void_reason}</small>}</td>}
+                      {on('desc') && <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">DELETED: {en.void_reason}</small>}</td>}
                       {on('fuel') && <td>{en.fuel ? <span className={'fuel ' + en.fuel}>{en.fuel}</span> : <span className="muted">—</span>}</td>}
                       {on('man') && <td>{en.by_name || ROLE_LABEL[en.by_role] || en.by_role}</td>}
                       {on('qty') && <td className="r">{en.litres ? en.litres : '—'}</td>}
@@ -113,7 +113,7 @@ function Detail({ c, role, onBack }) {
                       {on('debt') && <td className="r neg">{en.kind === 'debt' ? inr(en.amount) : ''}</td>}
                       {on('credit') && <td className="r pos">{en.kind !== 'debt' ? inr(en.amount) : ''}</td>}
                       {on('bal') && <td className={'r bal ' + (bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : '')}>{inr(Math.abs(bal))}{bal > 0.005 ? ' Dr' : bal < -0.005 ? ' Cr' : ''}</td>}
-                      <td className="r">{(role === 'owner' || (role === 'ledger' && en.kind === 'debt')) && !en.voided && <button className="mini" onClick={() => voidIt(en)}>Void</button>}</td>
+                      <td className="r">{(role === 'owner' || (role === 'ledger' && en.kind === 'debt')) && !en.voided && <button className="mini" onClick={() => voidIt(en)}>Delete</button>}</td>
                     </tr>))}
                   <tr className="tot"><td colSpan={lead}>Total{data.entries.length >= 200 ? ' (latest 200 entries)' : ''}</td>{on('debt') && <td className="r neg">{inr(totDebt)}</td>}{on('credit') && <td className="r pos">{inr(totCredit)}</td>}{on('bal') && <td className={'r ' + (data.balance > 0.005 ? 'neg' : 'pos')}>{inr(Math.abs(data.balance))}{data.balance > 0.005 ? ' Dr' : data.balance < -0.005 ? ' Cr' : ''}</td>}<td /></tr>
                 </tbody>

@@ -63,7 +63,7 @@ export default async function handler(req, res) {
         FROM ledger l LEFT JOIN shifts s ON s.id = l.shift_id WHERE l.id=$1`, [Number(b.id)])).rows[0];
       if (!row) return res.status(404).json({ error: 'Entry not found' });
       if (row.kind === 'payment' && user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change a payment' });
-      if (row.voided) return res.status(409).json({ error: 'This entry was voided' });
+      if (row.voided) return res.status(409).json({ error: 'This entry was deleted' });
       if (row.closed) return res.status(409).json({ error: 'This entry is in a closed shift. Unlock the shift first.' });
       const amount = num(e.amount);
       if (!(amount > 0 && amount <= 1_000_000)) return res.status(400).json({ error: 'Enter a valid amount' });
@@ -84,11 +84,11 @@ export default async function handler(req, res) {
       if (!row) return res.status(404).json({ error: 'Entry not found' });
       let why;
       if (undo) {
-        if (row.by_role !== user.role || !row.fresh) return res.status(403).json({ error: 'Undo time is over. Ask the ledger manager to void it.' });
+        if (row.by_role !== user.role || !row.fresh) return res.status(403).json({ error: 'Undo time is over. Ask the ledger manager to delete it.' });
         why = 'Undone by ' + user.role;
       } else {
         const may = user.role === 'owner' || (user.role === 'ledger' && row.kind === 'debt');      // payments are voided only by the owner
-        if (!may) return res.status(403).json({ error: row.kind === 'payment' ? 'Only the owner can void a payment' : 'Only the ledger manager or the owner can void entries' });
+        if (!may) return res.status(403).json({ error: row.kind === 'payment' ? 'Only the owner can delete a payment' : 'Only the ledger manager or the owner can delete entries' });
         why = String(reason || '').trim();
         if (why.length < 3) return res.status(400).json({ error: 'Give a reason' });
       }
