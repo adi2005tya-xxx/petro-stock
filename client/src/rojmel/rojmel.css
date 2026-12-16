@@ -308,3 +308,4 @@ kbd{font:500 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--line)
 @media(max-width:639px){.rj-ch>:nth-child(3){font-size:8px}}
 .rj-ln.op .ds{justify-content:flex-start}
 .rj-inline.compact .rj-inline-row{flex-wrap:wrap}.rj-inline.compact .rj-amtbox{flex:0 0 118px}.rj-inline.compact .rj-inline-party{flex:1 1 120px}
+.rj-headr .cih{display:flex;align-items:baseline;gap:6px;margin-right:4px}.rj-headr .cih small{display:inline;font-size:12px;letter-spacing:0;text-transform:none}.rj-headr .cih b{font-size:13px;font-weight:500;color:var(--mut)}
