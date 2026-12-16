@@ -7,7 +7,7 @@ import { toPaise, fromPaise, DENOMS, countDenoms } from '../../shared/rojmelEngi
 // Din band karo: expected cash, count it (total or notes and coins), explain a difference, lock; the closing cash becomes tomorrow's opening
 export default function DayClose({ ctx }) {
   const { today, role } = ctx;
-  const [date, setDate] = useState(today); const [c, setC] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const [date, setDate] = useState(ctx.closeDate || today); const [c, setC] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const [mode, setMode] = useState('total'); const [total, setTotal] = useState(''); const [den, setDen] = useState({}); const [reason, setReason] = useState('');
   const refs = useRef({});
   const load = useCallback(() => rj('close', { date }).then((x) => { setC(x); setErr(''); if (x.close?.counted_cash && !x.locked) { setTotal(String(x.close.counted_cash)); setReason(x.close.reason || ''); } }).catch((e) => setErr(e.message)), [date]);

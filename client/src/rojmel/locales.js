@@ -33,6 +33,11 @@ const en = {
   t_kirana: 'Kirana / grocery', t_medical: 'Medical store', t_hardware: 'Hardware', t_petrol_pump: 'Petrol pump', t_transport: 'Transport', t_restaurant: 'Restaurant', t_other: 'Other',
   pick_who: 'Who is using the book?', pick_book: 'Choose a book', new_book: 'Create a new book', login: 'Sign in', phone_pin: 'Phone number and PIN',
   details: 'Details', history: 'History', by: 'by', at: 'at', created: 'Entered', approved: 'Approved', rejected: 'Rejected', pending: 'Pending', reason_for_reverse: 'Why is this entry being reversed?', session_note: 'Sign-in is off: anyone can pick any person. Turn on PIN sign-in before real use.',
+  pichli: 'Pichli shillak (opening balance)', aaj: 'Aaj ki shillak (closing balance)', pichli_short: 'Pichli shillak', aaj_short: 'Aaj ki shillak', prev_not_closed: 'Pichla din band nahi hua', total: 'Total',
+  status_open: 'Open', status_counted: 'Counted', status_locked: 'Locked', counted_owner: 'The cash is counted. You can still add entries as the owner, then lock the day.', counted_only_owner: 'The cash is counted. Only the owner can add entries now.',
+  galla_warn: 'Galla me itna cash nahi hai — entry check karein', entry: 'entry', entries: 'entries', signature: 'Signature', add_bank: 'Add bank account', add_bank_first: 'Add the bank account above first', more_details: 'Account number, IFSC, branch (optional)', account_no: 'Account number', branch: 'Branch',
+  skip_bank: 'Skip, add later', bank_optional: 'You can use the rojmel with cash only. A bank account can be added at any time.',
+  khata: 'Khata', reports: 'Reports', tab_khata: 'Khata', tab_reports: 'Reports', settled: 'Settled', no_parties: 'No parties yet. Add them from an entry or in Settings.', nothing_yet: 'No entries yet', details: 'Details', debit: 'Debit', credit: 'Credit', from: 'From', to: 'To', this_month: 'This month', last_month: 'Last month', status: 'Status',
   tab_rojmel: 'Rojmel', tab_close: 'Day close', tab_settings: 'Settings', error: 'Something went wrong', locked_msg: 'This day is locked',
 };
 
@@ -64,6 +69,11 @@ const hi = {
   t_kirana: 'किराना', t_medical: 'मेडिकल स्टोर', t_hardware: 'हार्डवेयर', t_petrol_pump: 'पेट्रोल पंप', t_transport: 'ट्रांसपोर्ट', t_restaurant: 'रेस्टोरेंट', t_other: 'अन्य',
   pick_who: 'कौन इस्तेमाल कर रहा है?', pick_book: 'बही चुनें', new_book: 'नई बही बनाएं', login: 'साइन इन', phone_pin: 'फोन नंबर और पिन',
   details: 'ब्योरा', history: 'इतिहास', by: 'द्वारा', created: 'दर्ज', approved: 'मंजूर', rejected: 'नामंजूर', pending: 'बाकी', reason_for_reverse: 'यह एंट्री क्यों उलट रहे हैं?',
+  pichli: 'पिछली शिल्लक (शुरुआती बाकी)', aaj: 'आज की शिल्लक (अंतिम बाकी)', pichli_short: 'पिछली शिल्लक', aaj_short: 'आज की शिल्लक', prev_not_closed: 'पिछला दिन बंद नहीं हुआ', total: 'कुल',
+  status_open: 'खुला', status_counted: 'गिना हुआ', status_locked: 'बंद', counted_owner: 'नकद गिना जा चुका है। मालिक के रूप में आप अब भी एंट्री जोड़ सकते हैं, फिर दिन लॉक करें।', counted_only_owner: 'नकद गिना जा चुका है। अब सिर्फ मालिक एंट्री जोड़ सकता है।',
+  galla_warn: 'गल्ले में इतना कैश नहीं है — एंट्री जांचें', entry: 'एंट्री', entries: 'एंट्री', signature: 'हस्ताक्षर', add_bank: 'बैंक खाता जोड़ें', add_bank_first: 'पहले ऊपर बैंक खाता जोड़ें', more_details: 'खाता नंबर, IFSC, शाखा (वैकल्पिक)', account_no: 'खाता नंबर', branch: 'शाखा',
+  skip_bank: 'छोड़ें, बाद में जोड़ें', bank_optional: 'रोजमेल सिर्फ नकद से भी चलता है। बैंक खाता कभी भी जोड़ सकते हैं।',
+  khata: 'खाता', reports: 'रिपोर्ट', tab_khata: 'खाता', tab_reports: 'रिपोर्ट', settled: 'हिसाब बराबर', no_parties: 'अभी कोई पार्टी नहीं।', nothing_yet: 'अभी कोई एंट्री नहीं', details: 'ब्योरा', debit: 'नाम', credit: 'जमा', from: 'से', to: 'तक', this_month: 'इस महीने', last_month: 'पिछला महीना', status: 'स्थिति',
   tab_rojmel: 'रोजमेल', tab_close: 'दिन बंद', tab_settings: 'सेटिंग', error: 'कुछ गड़बड़ हुई', locked_msg: 'यह दिन लॉक है',
 };
 
@@ -95,6 +105,11 @@ const mr = {
   t_kirana: 'किराणा', t_medical: 'मेडिकल', t_hardware: 'हार्डवेअर', t_petrol_pump: 'पेट्रोल पंप', t_transport: 'ट्रान्सपोर्ट', t_restaurant: 'रेस्टॉरंट', t_other: 'इतर',
   pick_who: 'कोण वापरत आहे?', pick_book: 'वही निवडा', new_book: 'नवी वही तयार करा', login: 'साइन इन', phone_pin: 'फोन नंबर आणि पिन',
   details: 'तपशील', history: 'इतिहास', by: 'द्वारे', created: 'नोंदवले', approved: 'मंजूर', rejected: 'नामंजूर', pending: 'बाकी', reason_for_reverse: 'ही नोंद का उलटवताय?',
+  pichli: 'मागील शिल्लक (सुरुवातीची)', aaj: 'आजची शिल्लक (शेवटची)', pichli_short: 'मागील शिल्लक', aaj_short: 'आजची शिल्लक', prev_not_closed: 'मागील दिवस बंद झाला नाही', total: 'एकूण',
+  status_open: 'उघडा', status_counted: 'मोजलेला', status_locked: 'बंद', counted_owner: 'रोख मोजली आहे. मालक म्हणून तुम्ही अजूनही नोंदी जोडू शकता, मग दिवस लॉक करा.', counted_only_owner: 'रोख मोजली आहे. आता फक्त मालक नोंद जोडू शकतो.',
+  galla_warn: 'गल्ल्यात एवढी रोख नाही — नोंद तपासा', entry: 'नोंद', entries: 'नोंदी', signature: 'सही', add_bank: 'बँक खाते जोडा', add_bank_first: 'आधी वर बँक खाते जोडा', more_details: 'खाते क्रमांक, IFSC, शाखा (ऐच्छिक)', account_no: 'खाते क्रमांक', branch: 'शाखा',
+  skip_bank: 'वगळा, नंतर जोडा', bank_optional: 'रोजमेळ फक्त रोखीनेही चालतो. बँक खाते कधीही जोडता येते.',
+  khata: 'खाते', reports: 'अहवाल', tab_khata: 'खाते', tab_reports: 'अहवाल', settled: 'हिशोब बरोबर', no_parties: 'अजून कोणतीही पार्टी नाही.', nothing_yet: 'अजून नोंदी नाहीत', details: 'तपशील', debit: 'नावे', credit: 'जमा', from: 'पासून', to: 'पर्यंत', this_month: 'या महिन्यात', last_month: 'मागील महिना', status: 'स्थिती',
   tab_rojmel: 'रोजमेळ', tab_close: 'दिवस बंद', tab_settings: 'सेटिंग्ज', error: 'काहीतरी चुकले', locked_msg: 'हा दिवस लॉक आहे',
 };
 

@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS rj_accounts (
   is_active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+ALTER TABLE rj_accounts ADD COLUMN IF NOT EXISTS account_no TEXT;
+ALTER TABLE rj_accounts ADD COLUMN IF NOT EXISTS ifsc TEXT;
+ALTER TABLE rj_accounts ADD COLUMN IF NOT EXISTS branch TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS rj_accounts_name_idx ON rj_accounts (business_id, lower(name));
 CREATE UNIQUE INDEX IF NOT EXISTS rj_accounts_key_idx ON rj_accounts (business_id, system_key) WHERE system_key IS NOT NULL;
 CREATE TABLE IF NOT EXISTS rj_vouchers (

@@ -176,8 +176,10 @@ test('approvals: above the limit it is flagged, the day cannot lock until decide
   v = await day(M, d); assert.equal(v.pending, 0); assert.equal(v.lines.filter((l) => l.reversal_of).length, 1);
   const mbig = await add(M, { type: 'sale', date: d, amount: '3000' }); assert.equal(mbig.d.pending, true);              // a manager's big entry needs the owner
   assert.equal((await post('decide', M, { id: mbig.d.id, approve: true })).s, 403); assert.equal((await post('decide', a, { id: mbig.d.id, approve: true })).s, 200);
-  await post('day_submit', a, { date: d, counted: (await day(a, d)).closing, reason: '' });
   const big3 = await add(S, { type: 'sale', date: d, amount: '5000' }); await post('day_submit', a, { date: d, counted: (await day(a, d)).closing });
+  assert.equal((await add(S, { type: 'sale', date: d, amount: '1' })).d.code, 'counted');                              // counted: only the owner may still add entries
+  assert.equal((await add(M, { type: 'sale', date: d, amount: '1' })).d.code, 'counted'); assert.equal((await add(a, { type: 'sale', date: d, amount: '1' })).s, 200);
+  await post('day_submit', a, { date: d, counted: (await day(a, d)).closing });
   assert.equal((await post('day_lock', a, { date: d })).d.code, 'pending'); await post('decide', a, { id: big3.d.id, approve: true });
 });
 
@@ -229,4 +231,67 @@ test('PIN login mode: token, wrong PIN, lock-out, businesses list', async () => 
     assert.equal((await post('login', {}, { phone: '9777777777', pin: '4321' })).s, 429);                                              // locked after repeated wrong PINs
     assert.equal((await call('GET', 'bootstrap')).d.businesses.length, 0);
   } finally { delete process.env.ROJMEL_LOGIN; }
+});
+
+test('no bank needed: a cash-only book works fully; a bank can be added later with optional details', async () => {
+  const a = await shop('Cash only', { banks: [], parties: [] });
+  assert.ok(!a.me.accounts.some((x) => x.kind === 'bank'));
+  assert.equal((await add(a, { type: 'sale', amount: '300' })).s, 200); assert.equal((await add(a, { type: 'expense', amount: '50', party_id: a.acc('Rent') })).s, 200);
+  assert.equal((await day(a, T0)).closing, '5250.00');
+  const upi = await add(a, { type: 'sale', amount: '10', mode: 'upi' }); assert.equal(upi.s, 400); assert.match(upi.d.error, /bank account first/i);
+  const bank = await post('account_add', a, { name: 'Kotak', kind: 'bank' }); assert.equal(bank.s, 200);                 // only a name is needed
+  assert.equal((await add(a, { type: 'sale', amount: '10', mode: 'upi' })).s, 200);
+  const b2 = await post('account_add', a, { name: 'PNB', kind: 'bank', opening: '500', account_no: '123456', ifsc: 'PUNB0123', branch: 'Pune' }); assert.equal(b2.s, 200);
+  const pnb = (await get('accounts', a)).d.accounts.find((x) => x.name === 'PNB'); assert.deepEqual([pnb.account_no, pnb.ifsc, pnb.branch], ['123456', 'PUNB0123', 'Pune']);
+  assert.equal((await day(a, T0)).closing, '5250.00');                                                                    // bank movements never touch the cash
+});
+
+test('day status, previous-day state and the counted-day rule', async () => {
+  const a = await shop('Status'); const d1 = '2026-12-02', d2 = '2026-12-03';
+  assert.deepEqual([(await day(a, T0)).status, (await day(a, T0)).prev_locked], ['open', true]);                         // the first day has nothing before it
+  await add(a, { type: 'sale', date: d1, amount: '100' });
+  let v = await day(a, d2); assert.deepEqual([v.prev_date, v.prev_locked, v.opening], [d1, false, '5100.00']);          // yesterday was not closed
+  await post('day_submit', a, { date: d1, counted: '5100' }); v = await day(a, d1); assert.equal(v.status, 'counted'); assert.equal((await day(a, d2)).prev_locked, false);
+  await post('day_lock', a, { date: d1 }); v = await day(a, d1); assert.equal(v.status, 'locked'); v = await day(a, d2);
+  assert.deepEqual([v.prev_locked, v.opening], [true, '5100.00']);                                                       // pichli shillak = the locked closing
+  assert.equal((await day(a, '2026-12-10')).prev_date, d1);
+});
+
+test('recent list: frequency over 7 days, stable order, pins, presets for a new book, role limits', async () => {
+  const a = await shop('Recent'); const sharma = a.acc('Sharma Traders'), rent = a.acc('Rent');
+  let s0 = (await get('suggest', a)).d.items; assert.ok(s0.length >= 5 && s0.every((i) => i.preset), 'a new book shows its preset items');
+  const d = today;
+  for (let i = 0; i < 3; i++) await add(a, { type: 'collect', party_id: sharma, amount: '100', date: d });
+  for (let i = 0; i < 2; i++) await add(a, { type: 'expense', party_id: rent, amount: '40', date: d });
+  await add(a, { type: 'sale', amount: '10', date: d });
+  const order = (await get('suggest', a)).d.items.filter((i) => !i.preset).map((i) => i.key);
+  assert.deepEqual(order.slice(0, 3), [`collect|${sharma}|cash|`, `expense|${rent}|cash|`, 'sale||cash|']);
+  assert.equal((await get('suggest', a)).d.items[0].party, 'Sharma Traders'); assert.equal((await get('suggest', a)).d.items[0].last_amount, '100.00');
+  await add(a, { type: 'sale', amount: '5', date: d });                                                                  // one more entry does not reshuffle the others
+  assert.deepEqual((await get('suggest', a)).d.items.filter((i) => !i.preset).map((i) => i.key).slice(0, 3), order.slice(0, 3));
+  const old = (await add(a, { type: 'sale', amount: '1', date: T0 })).d.id; void old;                                    // older than 7 days is ignored
+  const rev = (await add(a, { type: 'collect', party_id: sharma, amount: '100', date: d })).d.id; await post('reverse', a, { id: rev, reason: 'x' });
+  assert.equal((await get('suggest', a)).d.items.find((i) => i.key === `collect|${sharma}|cash|`).count, 3);            // a reversed entry is not counted
+  await post('pin_toggle', a, { type: 'sale', mode: 'cash' }); assert.equal((await get('suggest', a)).d.items[0].key, 'sale||cash|'); assert.equal((await get('suggest', a)).d.items[0].pinned, true);
+  await post('pin_toggle', a, { type: 'sale', mode: 'cash' }); assert.equal((await get('suggest', a)).d.items[0].pinned, undefined);
+  const staff = (await post('user_add', a, { name: 'S', phone: '9888888888', role: 'staff' })).d.id;
+  assert.equal((await post('pin_toggle', { user: staff, biz: a.biz }, { type: 'sale' })).s, 403);
+  await post('settings', a, { name: 'Recent', quick: [{ type: 'sale', roles: ['owner'] }, { type: 'expense' }] });
+  const st = (await get('suggest', { user: staff, biz: a.biz })).d.items; assert.ok(st.every((i) => i.type === 'expense' || i.type === 'generic'), JSON.stringify(st.map((i) => i.type)));
+});
+
+test('register and party statement (khata)', async () => {
+  const a = await shop('Khata'); const sharma = a.acc('Sharma Traders'), gupta = a.acc('Gupta Supplier');
+  await add(a, { type: 'sale', amount: '1000', date: '2026-12-02' }); await add(a, { type: 'expense', amount: '200', party_id: a.acc('Rent'), date: '2026-12-02' });
+  await add(a, { type: 'credit_sale', party_id: sharma, amount: '500', date: '2026-12-03' }); await add(a, { type: 'collect', party_id: sharma, amount: '300', date: '2026-12-04' });
+  const x = await add(a, { type: 'sale', amount: '77', date: '2026-12-04' }); await post('reverse', a, { id: x.d.id, reason: 'oops' });
+  const r = (await get('register', a, { from: '2026-12-01', to: '2026-12-05' })).d;
+  assert.deepEqual(r.days.map((x) => [x.jama, x.naam, x.closing]), [['0.00', '0.00', '5000.00'], ['1000.00', '200.00', '5800.00'], ['0.00', '0.00', '5800.00'], ['300.00', '0.00', '6100.00'], ['0.00', '0.00', '6100.00']]);
+  assert.deepEqual([r.opening, r.closing, r.jama, r.naam], ['5000.00', '6100.00', '1300.00', '200.00']);
+  assert.equal((await get('register', a, { from: '2020-01-01', to: '2026-12-31' })).s, 400); assert.equal((await get('register', { user: (await post('user_add', a, { name: 'S', phone: '9999999990', role: 'staff' })).d.id, biz: a.biz }, {})).s, 403);
+  const st = (await get('statement', a, { party: sharma })).d;
+  assert.deepEqual([st.balance, st.direction], ['1700.00', 'to_get']);                                                   // 1500 opening + 500 credit sale - 300 received
+  assert.deepEqual(st.entries.map((e) => [e.date, e.balance]), [['2026-12-03', '2000.00'], ['2026-12-04', '1700.00']]);
+  const sg = (await get('statement', a, { party: gupta })).d; assert.deepEqual([sg.balance, sg.direction], ['800.00', 'to_give']);
+  assert.equal((await get('statement', a, { party: a.acc('Cash') })).s, 404); assert.equal((await get('statement', await shop('Other'), { party: sharma })).s, 404);
 });

@@ -29,8 +29,8 @@ const hdr = (req, k) => String(req.headers[k] || req.headers[k.toLowerCase()] ||
 
 const ALL = ['owner', 'manager', 'staff', 'ca'], OM = ['owner', 'manager'], WRITERS = ['owner', 'manager', 'staff'];
 // who may do what (checked on the server for every call)
-const GET_ROLES = { me: ALL, day: ALL, accounts: ALL, voucher: ALL, close: OM, audit: ['owner'], users: ['owner'] };
-const POST_ROLES = { add: WRITERS, sync: WRITERS, reverse: WRITERS, decide: OM, day_submit: OM, day_lock: ['owner'], day_reopen: ['owner'], settings: ['owner'], user_add: ['owner'], user_update: ['owner'], account_add: WRITERS, account_edit: OM };
+const GET_ROLES = { me: ALL, day: ALL, accounts: ALL, voucher: ALL, suggest: WRITERS, register: OM, statement: OM, close: OM, audit: ['owner'], users: ['owner'] };
+const POST_ROLES = { add: WRITERS, sync: WRITERS, reverse: WRITERS, decide: OM, day_submit: OM, day_lock: ['owner'], day_reopen: ['owner'], settings: ['owner'], user_add: ['owner'], user_update: ['owner'], account_add: WRITERS, account_edit: OM, pin_toggle: ['owner'] };
 
 async function who(req) {
   let uid = null;
@@ -90,6 +90,11 @@ export default async function rojmel(req, res) {
         if (a.role === 'staff' && date !== S.todayIST()) throw new HttpError(403, 'You can see today\'s rojmel only', 'forbidden');
         return res.json(await run(async (q) => S.dayView(q, a.biz, date, await S.loadCtx(q, a.biz))));
       }
+      if (act === 'suggest') return res.json({ items: await run(async (q) => { const biz = await S.getBusiness(q, a.biz); const all = biz.settings.quick && biz.settings.quick.length ? biz.settings.quick : S.quickFor(biz.type);
+        const allowed = all.filter((x) => !x.custom && (!x.roles || !x.roles.length || x.roles.includes(a.role))).map((x) => x.type);
+        return S.suggestions(q, a.biz, await S.loadCtx(q, a.biz), { pins: biz.settings.pins || [], allowed, today: S.todayIST() }); }) });
+      if (act === 'register') { const to = isDate(q0.to) ? q0.to : S.todayIST(); const from = isDate(q0.from) ? q0.from : to.slice(0, 8) + '01'; if (from > to || (new Date(to) - new Date(from)) / 86400e3 > 400) throw new HttpError(400, 'Choose a period of up to 13 months'); return res.json(await run((q) => S.register(q, a.biz, from, to))); }
+      if (act === 'statement') return res.json(await run((q) => S.statement(q, a.biz, Number(q0.party))));
       if (act === 'voucher') return res.json(await run((q) => voucherDetail(q, a, String(q0.id || ''))));
       if (act === 'close') {
         const date = isDate(q0.date) ? q0.date : S.todayIST();
@@ -129,6 +134,14 @@ export default async function rojmel(req, res) {
     if (act === 'day_reopen') { if (!isDate(b.date)) throw new HttpError(400, 'Pick a valid date'); await run((q) => S.reopenDay(q, a.biz, a, b.date, b.reason)); return res.json({ ok: true }); }
     if (act === 'account_add') return res.json({ id: await run((q) => S.createAccount(q, a.biz, b, !!b.force)) });
     if (act === 'account_edit') return res.json(await run((q) => editAccount(q, a, b)));
+    if (act === 'pin_toggle') return res.json(await run(async (q) => {
+      const cur = await S.getBusiness(q, a.biz); const pins = cur.settings.pins || [];
+      const key = [b.type, b.party_id || '', b.mode || 'cash', b.direction || ''].join('|');
+      if (!TYPES[b.type]) throw new HttpError(400, 'Unknown entry type');
+      const next = pins.some((p) => p.key === key) ? pins.filter((p) => p.key !== key) : [...pins, { key, type: b.type, party_id: b.party_id ? Number(b.party_id) : null, mode: b.mode || 'cash', direction: b.direction || null }].slice(0, 10);
+      await q('UPDATE rj_businesses SET settings=$2 WHERE id=$1', [a.biz, JSON.stringify({ ...cur.settings, pins: next })]);
+      return { pinned: next.some((p) => p.key === key) };
+    }));
     if (act === 'user_add') return res.json({ id: await run((q) => S.addUser(q, a.biz, b)) });
     if (act === 'user_update') return res.json(await run((q) => updateUser(q, a, b)));
     if (act === 'settings') return res.json(await run((q) => saveSettings(q, a, b)));
@@ -150,7 +163,7 @@ async function createBusiness(b) {
   if (LOGIN_REQUIRED() && ph.length !== 10) throw new HttpError(400, 'Enter the owner\'s 10-digit phone number');
   if (LOGIN_REQUIRED() && !/^\d{4,6}$/.test(String(o.pin || ''))) throw new HttpError(400, 'The PIN is 4 to 6 digits');
   const money = (v, what) => { try { const s = String(v ?? '').trim(); if (!s) return '0'; const p = S.P(s); if (p < 0) throw 0; return (p / 100).toFixed(2); } catch { throw new HttpError(400, what + ' must be a number'); } };
-  const banks = (Array.isArray(b.banks) ? b.banks : []).filter((x) => S.clean(x.name, 60)).map((x) => ({ name: S.clean(x.name, 60), balance: money(x.balance, 'Bank balance') }));
+  const banks = (Array.isArray(b.banks) ? b.banks : []).filter((x) => S.clean(x.name, 60)).map((x) => ({ name: S.clean(x.name, 60), balance: money(x.balance, 'Bank balance'), account_no: x.account_no, ifsc: x.ifsc, branch: x.branch }));
   const parties = (Array.isArray(b.parties) ? b.parties : []).filter((x) => S.clean(x.name, 60)).map((x) => ({ name: S.clean(x.name, 60), kind: x.kind, balance: money(x.balance, 'Party balance'), phone: x.phone }));
   const cash = money(b.cash, 'Cash in hand');
   const names = [...banks, ...parties].map((x) => x.name.toLowerCase()); if (new Set(names).size !== names.length) throw new HttpError(400, 'Two accounts have the same name');

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Picker from './Picker.jsx';
+import { itemLabel } from './Recent.jsx';
 import { t, typeLabel, getLang } from './i18n.js';
 import { inr, newId, engineCtx, niceDate } from './fmt.js';
 import { qPut, flush, qAll } from './queue.js';
+import { rj } from './rapi.js';
 import { TYPES, PARTY_KINDS, NOT_MONEY, MODES, postEntry, RojmelError, toPaise } from '../../shared/rojmelEngine.js';
 
 const coarse = () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch { return false; } };
@@ -18,16 +20,17 @@ async function shrink(file) {
   return out;
 }
 
-export default function NewEntry({ ctx, preset = {}, onClose, onSaved }) {
+export default function NewEntry({ ctx, preset = {}, inline = false, items = [], onClose, onSaved, onExpand }) {
   const { accounts, today, reloadAccounts, lines = [] } = ctx;
   const [type, setType] = useState(preset.type || 'generic');
   const [dir, setDir] = useState(preset.direction || (TYPES[preset.type || 'generic']?.dir === 'out' ? 'out' : 'in'));
   const [amount, setAmount] = useState(''); const [date, setDate] = useState(preset.date || today);
-  const [mode, setMode] = useState(lastMode()); const [bank, setBank] = useState(''); const [party, setParty] = useState(preset.party_id || '');
+  const [mode, setMode] = useState(preset.mode || lastMode()); const [bank, setBank] = useState(''); const [party, setParty] = useState(preset.party_id || '');
   const [note, setNote] = useState(''); const [photo, setPhoto] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [dupAsk, setDupAsk] = useState(false);
-  const amt = useRef(null); const def = TYPES[type];
+  const amt = useRef(null); const def = TYPES[type]; const [nb, setNb] = useState({ name: '', opening: '', account_no: '', ifsc: '', branch: '', more: false }); const [nbErr, setNbErr] = useState('');
   useEffect(() => { amt.current?.focus(); }, []);
   const banks = accounts.filter((a) => a.kind === 'bank' && a.active);
+  const needBank = banks.length === 0;
   const moneyDir = def.dir === 'none' ? null : type === 'generic' ? dir : def.dir;
   const contra = type === 'bank_deposit' || type === 'bank_withdraw';
   const showMode = moneyDir && !def.cashOnly && !contra && !def.system;
@@ -40,8 +43,25 @@ export default function NewEntry({ ctx, preset = {}, onClose, onSaved }) {
   const clean = (s) => s.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1').replace(/^\./, '0.');
   const press = (k) => setAmount((a) => (k === '<' ? a.slice(0, -1) : clean(a + k)));
 
+  async function addBank() {                                                       // the bank is created right here: no redirect, the entry carries on
+    setNbErr('');
+    try { const r = await rj('account_add', {}, { kind: 'bank', name: nb.name, opening: nb.opening || undefined, account_no: nb.account_no, ifsc: nb.ifsc, branch: nb.branch, force: true }); await reloadAccounts(); setBank(r.id); setNb({ name: '', opening: '', account_no: '', ifsc: '', branch: '', more: false }); }
+    catch (e) { setNbErr(e.message); }
+  }
+  // tapping a recent item fills the form
+  const useItem = (i) => { setType(i.type); setDir(i.direction || (TYPES[i.type]?.dir === 'out' ? 'out' : 'in')); setParty(i.party_id || ''); if (i.mode) setMode(i.mode); amt.current?.focus(); };
   function build() {
-    const input = { id: newId(), type, direction: type === 'generic' ? dir : undefined, amount, date, mode: showMode || contra ? (contra ? 'bank' : mode) : 'cash', bank_id: (mode !== 'cash' || contra) && bank ? Number(bank) : undefined, party_id: party ? Number(party) : undefined, note: note.trim() || undefined, photo_url: photo || undefined };
+    // a plain Aaya / Gaya with nobody chosen: Aaya is a cash sale (Bikri); Gaya goes to the Miscellaneous head
+    let ty = type, pty = party;
+    if (type === 'generic' && !party) {
+      if (dir === 'in') ty = 'sale';
+      else { const misc = accounts.find((a) => a.kind === 'expense' && a.active && /^miscellaneous$/i.test(a.name)); if (misc) { ty = 'expense'; pty = misc.id; } }
+    } else if (type === 'generic') {                          // name the entry by what it is, so the recent list and the books read naturally (same accounting)
+      const k = accounts.find((a) => a.id === Number(party))?.kind;
+      if (dir === 'out' && k === 'expense') ty = 'expense'; else if (dir === 'in' && ['customer', 'supplier', 'staff', 'loan'].includes(k)) ty = 'collect';
+      else if (dir === 'out' && ['customer', 'supplier'].includes(k)) ty = 'supplier_pay'; else if (dir === 'out' && k === 'staff') ty = 'staff_advance';
+    }
+    const input = { id: newId(), type: ty, direction: ty === 'generic' ? dir : undefined, amount, date, mode: showMode || contra ? (contra ? 'bank' : mode) : 'cash', bank_id: (mode !== 'cash' || contra) && bank ? Number(bank) : undefined, party_id: pty ? Number(pty) : undefined, note: note.trim() || undefined, photo_url: photo || undefined };
     postEntry(input, engineCtx(accounts));                                           // the same checks the server makes
     return input;
   }
@@ -52,6 +72,7 @@ export default function NewEntry({ ctx, preset = {}, onClose, onSaved }) {
   async function save(force) {
     setErr(''); setBusy(true);
     try {
+      if (needBank && (contra || (showMode && mode !== 'cash'))) { setErr(t('add_bank_first')); setBusy(false); return; }
       const input = build();
       if (!force && dupe(input)) { setDupAsk(true); setBusy(false); return; }
       try { localStorage.setItem('rojmel-mode', input.mode); } catch { /* ignore */ }
@@ -63,21 +84,45 @@ export default function NewEntry({ ctx, preset = {}, onClose, onSaved }) {
       onSaved({ id: input.id, date: input.date, amount: input.amount, text: `${inr(input.amount, { decimals: input.amount.includes('.') })} · ${label}${who ? ' · ' + who : ''}`, queued: !!left });
     } catch (e) { setErr(e instanceof RojmelError ? e.message : e.message || t('save_failed')); setBusy(false); }
   }
-  const enter = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file' && e.target.type !== 'search') { e.preventDefault(); save(false); } if (e.key === 'Escape') onClose(); };
+  const enter = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file' && e.target.type !== 'search') { e.preventDefault(); save(false); } if (e.key === 'Escape') { e.preventDefault(); onClose(); } if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); root.current?.querySelector('[data-testid="picker-search"]')?.focus(); } };
+  const root = useRef(null);
 
+  if (inline) return (
+    <div className="rj-inline" ref={root} data-testid="inline-add" onKeyDown={enter}>
+      <div className={'rj-inline-h ' + (moneyDir || '')}><b>{label}</b><span>{moneyDir === 'out' ? t('gaya') : t('aaya')}</span>{onExpand && <button type="button" className="rj-link" onClick={() => onExpand({ type, direction: dir, party_id: party, mode, date })} title={t('other_entry')}>⋯</button>}<button type="button" className="rj-x" onClick={onClose} aria-label={t('cancel')}>×</button></div>
+      <div className="rj-inline-row">
+        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode="decimal" placeholder={usual ? usual.replace(/\.00$/, '') : '0'} value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} /></div>
+        {kinds && <div className="rj-inline-party"><Picker accounts={accounts} kinds={kinds} newKind={NEWKIND[type]} value={party} onChange={setParty} reloadAccounts={reloadAccounts} showBalance={ctx.role !== 'staff'} /></div>}
+        {showMode && <div className="rj-seg sm">{MODES.map((m) => <button type="button" key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m)}</button>)}</div>}
+        <button type="button" className="rj-btn pri" data-testid="save-entry" disabled={busy} onClick={() => save(false)}>{busy ? '…' : t('save')}</button>
+      </div>
+      {needBank && (contra || (showMode && mode !== 'cash')) && <div className="rj-minibank" data-testid="mini-bank"><b>{t('add_bank')}</b><div className="rj-two"><input placeholder={t('bank_name')} value={nb.name} data-testid="mb-name" onChange={(e) => setNb({ ...nb, name: e.target.value })} /><input placeholder={t('bank_balance') + ' (' + t('optional') + ')'} inputMode="decimal" value={nb.opening} onChange={(e) => setNb({ ...nb, opening: e.target.value.replace(/[^0-9.]/g, '') })} /></div>{nbErr && <p className="rj-err">{nbErr}</p>}<button type="button" className="rj-btn pri" data-testid="mb-add" disabled={!nb.name.trim()} onClick={addBank}>{t('add_bank')}</button></div>}
+      {dupAsk && <div className="rj-warn">{t('dup_warn')}<div className="rj-actions"><button type="button" className="rj-btn" onClick={() => setDupAsk(false)}>{t('cancel')}</button><button type="button" className="rj-btn pri" onClick={() => { setDupAsk(false); save(true); }}>{t('save_anyway')}</button></div></div>}
+      {err && <p className="rj-err" role="alert">{err}</p>}
+      <small className="rj-muted">Enter ⏎ {t('save')} · Esc {t('cancel')} · Tab →</small>
+    </div>
+  );
   return (
     <div className="rj-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="rj-sheet" onKeyDown={enter}>
+      <div className="rj-sheet" ref={root} onKeyDown={enter}>
         <div className="rj-sheet-h"><b>{label}</b><button className="rj-x" onClick={onClose} aria-label={t('close')}>×</button></div>
         <div className="rj-io">
           <button type="button" className={'in' + (moneyDir === 'in' ? ' on' : '')} onClick={() => flip('in')}>{t('aaya')}<small>{t('in_')}</small></button>
           <button type="button" className={'out' + (moneyDir === 'out' ? ' on' : '')} onClick={() => flip('out')}>{t('gaya')}<small>{t('out_')}</small></button>
         </div>
-        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode={coarse() ? 'none' : 'decimal'} placeholder="0" value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} />
+        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode={coarse() ? 'none' : 'decimal'} placeholder={usual ? usual.replace(/\.00$/, '') : '0'} value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} />
           {usual && !amount && <button type="button" className="rj-chip" onClick={() => setAmount(usual.replace(/\.00$/, ''))}>{inr(usual, { decimals: false })}</button>}</div>
+        {!inline && items.length > 0 && <div className="rj-recentchips" data-testid="sheet-chips">{items.slice(0, 8).map((i) => <button type="button" key={i.key} className="rj-chip" onClick={() => useItem(i)}>{itemLabel(i)}</button>)}</div>}
         {coarse() && <div className="rj-pad">{['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '<'].map((k) => <button type="button" key={k} onClick={() => press(k)}>{k === '<' ? '⌫' : k}</button>)}</div>}
         {kinds && <div><span className="rj-lab">{type === 'expense' ? t('head') : t('party_or_head')}</span><Picker accounts={accounts} kinds={kinds} newKind={NEWKIND[type]} value={party} onChange={setParty} reloadAccounts={reloadAccounts} showBalance={ctx.role !== 'staff'} /></div>}
         {showMode && <div><span className="rj-lab">{t('mode')}</span><div className="rj-seg">{MODES.map((m) => <button type="button" key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m)}</button>)}</div></div>}
+        {needBank && (contra || (showMode && mode !== 'cash')) && (
+          <div className="rj-minibank" data-testid="mini-bank"><b>{t('add_bank')}</b>
+            <div className="rj-two"><input placeholder={t('bank_name')} value={nb.name} data-testid="mb-name" onChange={(e) => setNb({ ...nb, name: e.target.value })} /><input placeholder={t('bank_balance') + ' (' + t('optional') + ')'} inputMode="decimal" value={nb.opening} onChange={(e) => setNb({ ...nb, opening: e.target.value.replace(/[^0-9.]/g, '') })} /></div>
+            <button type="button" className="rj-link" onClick={() => setNb({ ...nb, more: !nb.more })}>{t('more_details')}</button>
+            {nb.more && <div className="rj-two3"><input placeholder={t('account_no')} value={nb.account_no} onChange={(e) => setNb({ ...nb, account_no: e.target.value })} /><input placeholder="IFSC" value={nb.ifsc} onChange={(e) => setNb({ ...nb, ifsc: e.target.value })} /><input placeholder={t('branch')} value={nb.branch} onChange={(e) => setNb({ ...nb, branch: e.target.value })} /></div>}
+            {nbErr && <p className="rj-err">{nbErr}</p>}<button type="button" className="rj-btn pri" data-testid="mb-add" disabled={!nb.name.trim()} onClick={addBank}>{t('add_bank')}</button>
+          </div>)}
         {(contra || (showMode && mode !== 'cash')) && banks.length > 1 && <div><span className="rj-lab">{t('which_bank')}</span><div className="rj-seg">{banks.map((b) => <button type="button" key={b.id} className={(bank || banks[0].id) == b.id ? 'on' : ''} onClick={() => setBank(b.id)}>{b.name}</button>)}</div></div>}
         <div className="rj-two"><label>{t('date')}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label><label>{t('note')}<input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('optional')} /></label></div>
         <label className="rj-photo">{photo ? <img src={photo} alt="" /> : <span>📷 {t('add_photo')}</span>}<input type="file" accept="image/*" capture="environment" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await shrink(f)); } catch { setErr(t('error')); } }} /></label>

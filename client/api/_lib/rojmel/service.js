@@ -35,8 +35,8 @@ export const quickFor = (type) => (QUICK[type] || QUICK.default).map((t) => ({ i
 
 export async function addAccount(q, biz, a) {
   const g = (await q('SELECT id FROM rj_account_groups WHERE business_id=$1 AND name=$2', [biz, GROUP_OF[a.kind]])).rows[0];
-  const r = await q(`INSERT INTO rj_accounts (business_id, name, kind, group_id, system_key, opening_balance, opening_date, phone, credit_limit) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
-    [biz, a.name, a.kind, g.id, a.system_key || null, a.opening || '0', a.opening_date || null, clean(a.phone, 20), a.credit_limit || null]);
+  const r = await q(`INSERT INTO rj_accounts (business_id, name, kind, group_id, system_key, opening_balance, opening_date, phone, credit_limit, account_no, ifsc, branch) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [biz, a.name, a.kind, g.id, a.system_key || null, a.opening || '0', a.opening_date || null, clean(a.phone, 20), a.credit_limit || null, clean(a.account_no, 30), clean(a.ifsc, 15), clean(a.branch, 60)]);
   return r.rows[0].id;
 }
 
@@ -51,7 +51,7 @@ export async function seedBusiness(q, biz, { type, start_date, cash, banks = [],
   await addAccount(q, biz, { name: 'Cash short', kind: 'expense', system_key: 'cash_short' });
   await addAccount(q, biz, { name: 'Cash excess', kind: 'income', system_key: 'cash_excess' });
   for (const h of HEADS[type] || HEADS.other) await addAccount(q, biz, { name: h, kind: 'expense' });
-  for (const b of banks) await addAccount(q, biz, { name: b.name, kind: 'bank', opening: b.balance || '0', opening_date: od });
+  for (const b of banks) await addAccount(q, biz, { name: b.name, kind: 'bank', opening: b.balance || '0', opening_date: od, account_no: b.account_no, ifsc: b.ifsc, branch: b.branch });
   for (const p of parties) await addAccount(q, biz, { name: p.name, kind: p.kind === 'supplier' ? 'supplier' : 'customer', opening: p.balance || '0', opening_date: od, phone: p.phone });
 }
 
@@ -76,10 +76,12 @@ export async function dayState(q, biz, date) {
   const pl = (await q('SELECT 1 FROM rj_period_lock WHERE business_id=$1 AND period_end_date >= $2', [biz, date])).rows.length > 0;
   return { close: r, locked: !!(r && r.locked_at) || pl, periodLocked: pl, dayLocked: !!(r && r.locked_at) };
 }
-async function assertOpen(q, biz, date) {
+async function assertOpen(q, biz, date, actor, { internal = false } = {}) {
   const s = await dayState(q, biz, date);
   if (s.periodLocked) throw new HttpError(409, 'This period has been locked by the CA.', 'locked');
   if (s.dayLocked) throw new HttpError(409, 'This day is locked. The owner has to reopen it first.', 'locked');
+  // counted but not locked yet: only the owner may still add or reverse entries
+  if (!internal && s.close?.counted_by && actor && actor.role !== 'owner') throw new HttpError(409, 'The cash for this day has been counted. Only the owner can add or change entries now.', 'counted');
 }
 async function booksStart(q, biz) { const r = (await q(`SELECT to_char(MIN(opening_date),'YYYY-MM-DD') AS d FROM rj_accounts WHERE business_id=$1 AND kind='cash'`, [biz])).rows[0]; return r?.d || null; }
 
@@ -101,7 +103,7 @@ export async function postVoucher(q, biz, actor, input, { internal = false } = {
   const start = await booksStart(q, biz);
   if (start && v.date < start) throw new HttpError(400, 'This date is before your books start (' + start + ')');
   if (!internal && v.date > todayIST() && actor.role !== 'owner') throw new HttpError(400, 'Future dates are not allowed');
-  await assertOpen(q, biz, v.date);
+  await assertOpen(q, biz, v.date, actor, { internal });
   await q(`INSERT INTO rj_vouchers (id, business_id, date, kind, type, narration, mode, source, source_ref, bill_no, bill_date, photo_url, created_by, is_ca_entry)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
     [id, biz, v.date, v.kind, input.type, v.narration, v.mode, v.source, v.source_ref, v.bill_no, v.bill_date, v.photo_url, actor.user_id, v.is_ca_entry]);
@@ -118,13 +120,13 @@ export async function postVoucher(q, biz, actor, input, { internal = false } = {
   return { id, status: 'ok', pending };
 }
 
-export async function reverseVoucher(q, biz, actor, voucherId, reason, { rejection = false } = {}) {
+export async function reverseVoucher(q, biz, actor, voucherId, reason, { rejection = false, internal = false } = {}) {
   if (!reason && !rejection) throw new HttpError(400, 'Give a reason for the reversal');
   const v = (await q(`SELECT id, to_char(date,'YYYY-MM-DD') AS date, kind, type, narration, mode, reversed_of FROM rj_vouchers WHERE id=$1 AND business_id=$2`, [voucherId, biz])).rows[0];
   if (!v) throw new HttpError(404, 'Entry not found');
   if (v.reversed_of) throw new HttpError(400, 'A reversal cannot be reversed. Enter the entry again instead.');
   if ((await q('SELECT 1 FROM rj_vouchers WHERE reversed_of=$1', [voucherId])).rows.length) throw new HttpError(409, 'This entry is already reversed', 'reversed');
-  await assertOpen(q, biz, v.date);
+  await assertOpen(q, biz, v.date, actor, { internal: rejection || internal });
   const ents = (await q('SELECT account_id, debit::text AS debit, credit::text AS credit FROM rj_entries WHERE voucher_id=$1', [voucherId])).rows;
   const rid = crypto.randomUUID();
   await q(`INSERT INTO rj_vouchers (id, business_id, date, kind, type, narration, mode, source, created_by, reversed_of, reversal_reason) VALUES ($1,$2,$3,$4,'reversal',$5,$6,'manual',$7,$8,$9)`,
@@ -166,12 +168,80 @@ export async function dayView(q, biz, date, ctx) {
   const sum = (f) => lines.filter((l) => !l.reversed_by && !l.reversal_of).filter(f).reduce((s, l) => s + Math.abs(P(l.cash)), 0);   // a reversed entry and its reversal cancel out, so neither is counted
   const totals = { cash_in: fromPaise(sum((l) => P(l.cash) > 0)), cash_out: fromPaise(sum((l) => P(l.cash) < 0)) };
   const st = await dayState(q, biz, date);
-  return { date, opening: fromPaise(open), closing: fromPaise(open + net), bank_opening: fromPaise(openBank), bank_closing: fromPaise(openBank + netBank), totals, lines, locked: st.locked, period_locked: st.periodLocked,
+  const prev = await prevDay(q, biz, date);
+  const status = st.locked ? 'locked' : st.close?.counted_by ? 'counted' : 'open';
+  return { date, status, prev_date: prev.date, prev_locked: prev.locked, opening: fromPaise(open), closing: fromPaise(open + net), bank_opening: fromPaise(openBank), bank_closing: fromPaise(openBank + netBank), totals, lines, locked: st.locked, period_locked: st.periodLocked,
     close: st.close, pending: lines.filter((l) => l.approval === 'pending').length };
 }
 
+// the day before `date` that has any activity, and whether it was locked (a first day, with nothing before it, counts as locked)
+export async function prevDay(q, biz, date) {
+  const r = (await q(`SELECT to_char(m.d,'YYYY-MM-DD') AS d,
+      (EXISTS (SELECT 1 FROM rj_day_close c WHERE c.business_id=$1 AND c.date=m.d AND c.locked_at IS NOT NULL) OR EXISTS (SELECT 1 FROM rj_period_lock pl WHERE pl.business_id=$1 AND pl.period_end_date >= m.d)) AS locked
+    FROM (SELECT MAX(x) AS d FROM (SELECT date AS x FROM rj_vouchers WHERE business_id=$1 AND date < $2::date UNION ALL SELECT date FROM rj_day_close WHERE business_id=$1 AND date < $2::date) t) m`, [biz, date])).rows[0];
+  return r?.d ? { date: r.d, locked: !!r.locked } : { date: null, locked: true };
+}
+
+// The recent list: action + party combos learned from the last 7 days, most frequent first (ties broken by name so positions stay put). Pinned items come first.
+export async function suggestions(q, biz, ctx, { pins = [], allowed, today }) {
+  const from = new Date(new Date(today + 'T00:00:00Z').getTime() - 6 * 86400e3).toISOString().slice(0, 10);
+  const rows = (await q(`SELECT v.id, v.type, v.mode, v.created_at, json_agg(json_build_object('account_id', e.account_id, 'debit', e.debit::text, 'credit', e.credit::text) ORDER BY e.id) AS entries
+    FROM rj_vouchers v JOIN rj_entries e ON e.voucher_id=v.id
+    WHERE v.business_id=$1 AND v.date >= $2::date AND v.reversed_of IS NULL AND v.type NOT IN ('cash_short','cash_excess','journal','reversal')
+      AND NOT EXISTS (SELECT 1 FROM rj_vouchers r WHERE r.reversed_of = v.id) GROUP BY v.id`, [biz, from])).rows;
+  const map = new Map();
+  for (const r of rows) {
+    const ents = typeof r.entries === 'string' ? JSON.parse(r.entries) : r.entries; const lv = lineView(ents, ctx.accounts);
+    const o = lv.others.find((x) => !x.system_key); const dir = r.type === 'generic' ? (lv.side === 'in' ? 'in' : 'out') : null;
+    const mode = r.type === 'bank_deposit' || r.type === 'bank_withdraw' ? 'bank' : (r.mode || 'cash');
+    const item = { type: r.type, party_id: o?.id || null, mode, direction: dir };
+    const key = [item.type, item.party_id || '', item.mode, item.direction || ''].join('|');
+    const cur = map.get(key) || { ...item, key, count: 0, last_at: '', last_amount: null };
+    cur.count++; if (String(r.created_at) >= cur.last_at) { cur.last_at = String(r.created_at); cur.last_amount = fromPaise(lv.amount); }
+    map.set(key, cur);
+  }
+  const ok = (i) => i.type === 'generic' || allowed.includes(i.type);
+  const label = (i) => ({ ...i, party: i.party_id ? ctx.accounts[i.party_id]?.name : null });
+  const items = [...map.values()].filter(ok).sort((a, b) => b.count - a.count || a.key.localeCompare(b.key)).map(label);
+  const pinKeys = new Set(pins.map((p) => p.key));
+  const pinned = pins.filter((p) => ok(p) && (!p.party_id || ctx.accounts[p.party_id]?.is_active !== false)).map((p) => label({ ...(map.get(p.key) || { count: 0, last_amount: null }), ...p, pinned: true }));
+  const rest = items.filter((i) => !pinKeys.has(i.key));
+  // a business with little history still gets its preset items
+  const out = [...pinned, ...rest].slice(0, 12);
+  for (const t of allowed) { if (out.length >= 8) break; const key = t + '||' + (t === 'bank_deposit' || t === 'bank_withdraw' ? 'bank' : 'cash') + '|'; if (!out.some((i) => i.type === t && !i.party_id)) out.push(label({ key, type: t, party_id: null, mode: t === 'bank_deposit' || t === 'bank_withdraw' ? 'bank' : 'cash', direction: null, count: 0, last_amount: null, preset: true })); }
+  return out;
+}
+
+// one row per day of a period for the register (cash only; a reversed entry and its reversal cancel out)
+export async function register(q, biz, from, to) {
+  const rows = (await q(`SELECT to_char(v.date,'YYYY-MM-DD') AS d, COALESCE(SUM(e.debit),0)::text AS dr, COALESCE(SUM(e.credit),0)::text AS cr
+    FROM rj_entries e JOIN rj_vouchers v ON v.id=e.voucher_id JOIN rj_accounts a ON a.id=e.account_id
+    WHERE e.business_id=$1 AND a.kind='cash' AND v.date BETWEEN $2::date AND $3::date AND v.reversed_of IS NULL AND NOT EXISTS (SELECT 1 FROM rj_vouchers r WHERE r.reversed_of = v.id) GROUP BY v.date`, [biz, from, to])).rows;
+  const closes = (await q(`SELECT to_char(date,'YYYY-MM-DD') AS d, counted_cash::text AS counted, locked_at IS NOT NULL AS locked, counted_by IS NOT NULL AS counted_flag FROM rj_day_close WHERE business_id=$1 AND date BETWEEN $2::date AND $3::date`, [biz, from, to])).rows;
+  const by = Object.fromEntries(rows.map((r) => [r.d, r])), cl = Object.fromEntries(closes.map((r) => [r.d, r]));
+  let bal = await cashBefore(q, biz, from); const days = [];
+  for (let t = new Date(from + 'T00:00:00Z').getTime(), end = new Date(to + 'T00:00:00Z').getTime(); t <= end; t += 86400e3) {
+    const d = new Date(t).toISOString().slice(0, 10), r = by[d]; const inn = r ? P(r.dr) : 0, out = r ? P(r.cr) : 0;
+    days.push({ date: d, opening: fromPaise(bal), jama: fromPaise(inn), naam: fromPaise(out), closing: fromPaise(bal + inn - out), status: cl[d]?.locked ? 'locked' : cl[d]?.counted_flag ? 'counted' : (r ? 'open' : null) });
+    bal += inn - out;
+  }
+  return { from, to, days, opening: days[0]?.opening || '0.00', closing: days.length ? days[days.length - 1].closing : '0.00', jama: fromPaise(days.reduce((s, d) => s + P(d.jama), 0)), naam: fromPaise(days.reduce((s, d) => s + P(d.naam), 0)) };
+}
+
+// a party's khata: every entry that touched the account, with the running balance
+export async function statement(q, biz, id) {
+  const a = (await q(`SELECT a.id, a.name, a.kind, a.phone, a.opening_balance::text AS opening, g.nature FROM rj_accounts a JOIN rj_account_groups g ON g.id=a.group_id WHERE a.id=$1 AND a.business_id=$2`, [id, biz])).rows[0];
+  if (!a || ['cash', 'bank'].includes(a.kind)) throw new HttpError(404, 'Party not found');
+  const rows = (await q(`SELECT v.id, to_char(v.date,'YYYY-MM-DD') AS date, v.type, v.mode, v.narration, v.reversed_of, u.name AS by, e.debit::text AS dr, e.credit::text AS cr,
+      EXISTS (SELECT 1 FROM rj_vouchers r WHERE r.reversed_of = v.id) AS reversed
+    FROM rj_entries e JOIN rj_vouchers v ON v.id=e.voucher_id LEFT JOIN rj_users u ON u.id=v.created_by WHERE e.account_id=$1 AND e.business_id=$2 ORDER BY v.date, v.created_at, e.id`, [id, biz])).rows;
+  let bal = P(a.opening);
+  const out = rows.map((r) => { bal = DEBIT_NATURE.includes(a.nature) ? bal + P(r.dr) - P(r.cr) : bal + P(r.cr) - P(r.dr); return { id: r.id, date: r.date, type: r.type, mode: r.mode, note: r.narration, by: r.by, debit: r.dr, credit: r.cr, reversed: r.reversed, reversal: !!r.reversed_of, balance: fromPaise(bal) }; });
+  return { party: { id: a.id, name: a.name, kind: a.kind, phone: a.phone, opening: a.opening }, balance: fromPaise(bal), direction: bal === 0 ? 'settled' : (DEBIT_NATURE.includes(a.nature) ? (bal > 0 ? 'to_get' : 'to_give') : (bal > 0 ? 'to_give' : 'to_get')), entries: out };
+}
+
 export async function accountList(q, biz, { balances }) {
-  const rows = (await q(`SELECT a.id, a.name, a.kind, a.system_key, a.phone, a.is_active, a.opening_balance::text AS opening, a.credit_limit::text AS credit_limit, g.nature, g.name AS grp,
+  const rows = (await q(`SELECT a.id, a.name, a.kind, a.system_key, a.phone, a.is_active, a.opening_balance::text AS opening, a.credit_limit::text AS credit_limit, a.account_no, a.ifsc, a.branch, g.nature, g.name AS grp,
       COALESCE(SUM(e.debit),0)::text AS dr, COALESCE(SUM(e.credit),0)::text AS cr
     FROM rj_accounts a JOIN rj_account_groups g ON g.id=a.group_id LEFT JOIN rj_entries e ON e.account_id=a.id WHERE a.business_id=$1 GROUP BY a.id, g.nature, g.name ORDER BY lower(a.name)`, [biz])).rows;
   const usage = (await q(`SELECT e.account_id, v.type, COUNT(*)::int AS n, to_char(MAX(v.created_at),'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at,
@@ -180,7 +250,7 @@ export async function accountList(q, biz, { balances }) {
     WHERE e.business_id=$1 AND a.kind NOT IN ('cash','bank') AND v.reversed_of IS NULL AND v.type <> 'reversal' GROUP BY e.account_id, v.type`, [biz])).rows;
   const byAcc = {}; for (const u of usage) (byAcc[u.account_id] ||= []).push({ type: u.type, n: u.n, last_at: u.last_at, last_amount: u.last_amount });
   return rows.map((a) => ({ id: a.id, name: a.name, kind: a.kind, system: !!a.system_key, key: a.system_key, phone: a.phone, active: a.is_active, group: a.grp, nature: a.nature, credit_limit: a.credit_limit,
-    opening: a.opening, ...(balances ? { balance: fromPaise(balanceOf(P(a.opening), P(a.dr), P(a.cr), a.nature)) } : {}), usage: byAcc[a.id] || [] }));
+    account_no: a.account_no, ifsc: a.ifsc, branch: a.branch, opening: a.opening, ...(balances ? { balance: fromPaise(balanceOf(P(a.opening), P(a.dr), P(a.cr), a.nature)) } : {}), usage: byAcc[a.id] || [] }));
 }
 
 // ---------- day close
@@ -195,7 +265,7 @@ export async function submitClose(q, biz, actor, { date, counted, denominations,
   const ctx = await loadCtx(q, biz);
   // a re-count first cancels the earlier short/excess entry of this day
   let prevDiff = 0;
-  if (prev?.adjust_voucher) { await reverseVoucher(q, biz, actor, prev.adjust_voucher, 'Day close counted again'); prevDiff = P(prev.difference); }
+  if (prev?.adjust_voucher) { await reverseVoucher(q, biz, actor, prev.adjust_voucher, 'Day close counted again', { internal: true }); prevDiff = P(prev.difference); }
   const closing = (await cashBefore(q, biz, date)) + await dayNet(q, biz, date);
   const expected = closing;                                                          // the adjustment (if any) was just reversed, so this is the cash the books expect
   const d = dayCloseDiff(expected, countedP);
@@ -270,7 +340,7 @@ export async function createAccount(q, biz, b, force) {
   if (sim.length && !force) throw new HttpError(409, 'A similar name exists: ' + sim.join(', '), 'similar');
   let opening = '0'; try { opening = b.opening ? fromPaise(Math.abs(toPaise(b.opening))) : '0'; } catch { throw new HttpError(400, 'Opening balance must be a number'); }
   const start = await booksStart(q, biz);
-  return addAccount(q, biz, { name, kind, opening, opening_date: start || todayIST(), phone: b.phone, credit_limit: b.credit_limit || null });
+  return addAccount(q, biz, { name, kind, opening, opening_date: start || todayIST(), phone: b.phone, credit_limit: b.credit_limit || null, account_no: b.account_no, ifsc: b.ifsc, branch: b.branch });
 }
 
 export { P, clean, DEBIT_NATURE };
