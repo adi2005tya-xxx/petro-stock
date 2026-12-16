@@ -195,6 +195,22 @@ test('offline sync: the same entry sent twice is posted once; a refused one come
   assert.equal((await add(a, { type: 'sale', date: '2026-11-20', amount: '5' })).s, 400);                              // before the books started
 });
 
+test('party photo and note are stored, kept on edit, cleared on request and bad photos refused', async () => {
+  const a = await shop('Photos');
+  const png = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
+  const id = (await post('account_add', a, { name: 'Ramesh Pan', kind: 'customer', phone: '9876543210', note: 'Opposite the temple', photo_url: png })).d.id;
+  const row = async () => (await get('accounts', a)).d.accounts.find((x) => x.id === id);
+  assert.equal((await row()).photo, png); assert.equal((await row()).note, 'Opposite the temple');
+  assert.equal((await post('account_edit', a, { id, name: 'Ramesh Pan', phone: '9876543210' })).s, 200);     // no photo or note sent: both kept
+  assert.equal((await row()).photo, png); assert.equal((await row()).note, 'Opposite the temple');
+  assert.equal((await post('account_edit', a, { id, name: 'Ramesh Pan', note: 'Moved', photo_url: '' })).s, 200);
+  assert.equal((await row()).photo, null); assert.equal((await row()).note, 'Moved');
+  const bad = (await post('account_add', a, { name: 'Bad Photo', kind: 'customer', photo_url: 'javascript:alert(1)' })).d.id;
+  assert.equal((await get('accounts', a)).d.accounts.find((x) => x.id === bad).photo, null);
+  const head = await post('account_add', a, { name: 'Stationery', kind: 'expense', note: 'pens and paper' }); assert.equal(head.s, 200);
+  const st = (await get('statement', a, { party: head.d.id })).d; assert.equal(st.party.note, 'pens and paper');
+});
+
 test('parties: similar-name warning, duplicates, hiding, quick buttons and custom button roles', async () => {
   const a = await shop('Parties');
   const sim = await post('account_add', a, { name: 'Sharma Trader', kind: 'customer' }); assert.equal(sim.s, 409); assert.equal(sim.d.code, 'similar');

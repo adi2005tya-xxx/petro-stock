@@ -33,10 +33,13 @@ const QUICK = {
 export const BUSINESS_TYPES = Object.keys(HEADS);
 export const quickFor = (type) => (QUICK[type] || QUICK.default).map((t) => ({ id: t, type: t }));
 
+// a small photo of a party, kept as a data URL (the phone shrinks it first)
+export const cleanPhoto = (v) => (typeof v === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(v) && v.length <= 60000 ? v : null);
+
 export async function addAccount(q, biz, a) {
   const g = (await q('SELECT id FROM rj_account_groups WHERE business_id=$1 AND name=$2', [biz, GROUP_OF[a.kind]])).rows[0];
-  const r = await q(`INSERT INTO rj_accounts (business_id, name, kind, group_id, system_key, opening_balance, opening_date, phone, credit_limit, account_no, ifsc, branch) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-    [biz, a.name, a.kind, g.id, a.system_key || null, a.opening || '0', a.opening_date || null, clean(a.phone, 20), a.credit_limit || null, clean(a.account_no, 30), clean(a.ifsc, 15), clean(a.branch, 60)]);
+  const r = await q(`INSERT INTO rj_accounts (business_id, name, kind, group_id, system_key, opening_balance, opening_date, phone, credit_limit, account_no, ifsc, branch, photo_url, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+    [biz, a.name, a.kind, g.id, a.system_key || null, a.opening || '0', a.opening_date || null, clean(a.phone, 20), a.credit_limit || null, clean(a.account_no, 30), clean(a.ifsc, 15), clean(a.branch, 60), cleanPhoto(a.photo_url), clean(a.note, 300)]);
   return r.rows[0].id;
 }
 
@@ -266,18 +269,18 @@ export async function register(q, biz, from, to) {
 
 // a party's khata: every entry that touched the account, with the running balance
 export async function statement(q, biz, id) {
-  const a = (await q(`SELECT a.id, a.name, a.kind, a.phone, a.opening_balance::text AS opening, g.nature FROM rj_accounts a JOIN rj_account_groups g ON g.id=a.group_id WHERE a.id=$1 AND a.business_id=$2`, [id, biz])).rows[0];
+  const a = (await q(`SELECT a.id, a.name, a.kind, a.phone, a.photo_url, a.note, a.opening_balance::text AS opening, g.nature FROM rj_accounts a JOIN rj_account_groups g ON g.id=a.group_id WHERE a.id=$1 AND a.business_id=$2`, [id, biz])).rows[0];
   if (!a || ['cash', 'bank'].includes(a.kind)) throw new HttpError(404, 'Party not found');
   const rows = (await q(`SELECT v.id, to_char(v.date,'YYYY-MM-DD') AS date, v.type, v.mode, v.narration, v.reversed_of, u.name AS by, e.debit::text AS dr, e.credit::text AS cr,
       EXISTS (SELECT 1 FROM rj_vouchers r WHERE r.reversed_of = v.id) AS reversed
     FROM rj_entries e JOIN rj_vouchers v ON v.id=e.voucher_id LEFT JOIN rj_users u ON u.id=v.created_by WHERE e.account_id=$1 AND e.business_id=$2 ORDER BY v.date, v.created_at, e.id`, [id, biz])).rows;
   let bal = P(a.opening);
   const out = rows.map((r) => { bal = DEBIT_NATURE.includes(a.nature) ? bal + P(r.dr) - P(r.cr) : bal + P(r.cr) - P(r.dr); return { id: r.id, date: r.date, type: r.type, mode: r.mode, note: r.narration, by: r.by, debit: r.dr, credit: r.cr, reversed: r.reversed, reversal: !!r.reversed_of, balance: fromPaise(bal) }; });
-  return { party: { id: a.id, name: a.name, kind: a.kind, phone: a.phone, opening: a.opening }, balance: fromPaise(bal), direction: bal === 0 ? 'settled' : (DEBIT_NATURE.includes(a.nature) ? (bal > 0 ? 'to_get' : 'to_give') : (bal > 0 ? 'to_give' : 'to_get')), entries: out };
+  return { party: { id: a.id, name: a.name, kind: a.kind, phone: a.phone, photo: a.photo_url, note: a.note, opening: a.opening }, balance: fromPaise(bal), direction: bal === 0 ? 'settled' : (DEBIT_NATURE.includes(a.nature) ? (bal > 0 ? 'to_get' : 'to_give') : (bal > 0 ? 'to_give' : 'to_get')), entries: out };
 }
 
 export async function accountList(q, biz, { balances }) {
-  const rows = (await q(`SELECT a.id, a.name, a.kind, a.system_key, a.phone, a.is_active, a.opening_balance::text AS opening, a.credit_limit::text AS credit_limit, a.account_no, a.ifsc, a.branch, g.nature, g.name AS grp,
+  const rows = (await q(`SELECT a.id, a.name, a.kind, a.system_key, a.phone, a.is_active, a.opening_balance::text AS opening, a.credit_limit::text AS credit_limit, a.account_no, a.ifsc, a.branch, a.photo_url, a.note, g.nature, g.name AS grp,
       COALESCE(SUM(e.debit),0)::text AS dr, COALESCE(SUM(e.credit),0)::text AS cr
     FROM rj_accounts a JOIN rj_account_groups g ON g.id=a.group_id LEFT JOIN rj_entries e ON e.account_id=a.id WHERE a.business_id=$1 GROUP BY a.id, g.nature, g.name ORDER BY lower(a.name)`, [biz])).rows;
   const usage = (await q(`SELECT e.account_id, v.type, COUNT(*)::int AS n, to_char(MAX(v.created_at),'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS last_at,
@@ -286,7 +289,7 @@ export async function accountList(q, biz, { balances }) {
     WHERE e.business_id=$1 AND a.kind NOT IN ('cash','bank') AND v.reversed_of IS NULL AND v.type <> 'reversal' GROUP BY e.account_id, v.type`, [biz])).rows;
   const byAcc = {}; for (const u of usage) (byAcc[u.account_id] ||= []).push({ type: u.type, n: u.n, last_at: u.last_at, last_amount: u.last_amount });
   return rows.map((a) => ({ id: a.id, name: a.name, kind: a.kind, system: !!a.system_key, key: a.system_key, phone: a.phone, active: a.is_active, group: a.grp, nature: a.nature, credit_limit: a.credit_limit,
-    account_no: a.account_no, ifsc: a.ifsc, branch: a.branch, opening: a.opening, ...(balances ? { balance: fromPaise(balanceOf(P(a.opening), P(a.dr), P(a.cr), a.nature)) } : {}), usage: byAcc[a.id] || [] }));
+    account_no: a.account_no, ifsc: a.ifsc, branch: a.branch, photo: a.photo_url, note: a.note, opening: a.opening, ...(balances ? { balance: fromPaise(balanceOf(P(a.opening), P(a.dr), P(a.cr), a.nature)) } : {}), usage: byAcc[a.id] || [] }));
 }
 
 // ---------- day close
@@ -376,7 +379,7 @@ export async function createAccount(q, biz, b, force) {
   if (sim.length && !force) throw new HttpError(409, 'A similar name exists: ' + sim.join(', '), 'similar');
   let opening = '0'; try { opening = b.opening ? fromPaise(Math.abs(toPaise(b.opening))) : '0'; } catch { throw new HttpError(400, 'Opening balance must be a number'); }
   const start = await booksStart(q, biz);
-  return addAccount(q, biz, { name, kind, opening, opening_date: start || todayIST(), phone: b.phone, credit_limit: b.credit_limit || null, account_no: b.account_no, ifsc: b.ifsc, branch: b.branch });
+  return addAccount(q, biz, { name, kind, opening, opening_date: start || todayIST(), phone: b.phone, credit_limit: b.credit_limit || null, account_no: b.account_no, ifsc: b.ifsc, branch: b.branch, photo_url: b.photo_url, note: b.note });
 }
 
 export { P, clean, DEBIT_NATURE };

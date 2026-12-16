@@ -6,19 +6,11 @@ import { t, typeLabel, getLang } from './i18n.js';
 import { inr, newId, engineCtx, niceDate, group } from './fmt.js';
 import { qPut, flush, qAll } from './queue.js';
 import { rj } from './rapi.js';
+import { shrink } from './photo.js';
 import { TYPES, PARTY_KINDS, NOT_MONEY, MODES, postEntry, RojmelError, toPaise } from '../../shared/rojmelEngine.js';
 
 const coarse = () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch { return false; } };
 const NEWKIND = { credit_sale: 'customer', credit_purchase: 'supplier', expense: 'expense', staff_advance: 'staff' };
-
-// compress a bill photo on the phone before it is stored (a few tens of KB)
-async function shrink(file) {
-  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); });
-  const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src);
-  let q = 0.6, out = c.toDataURL('image/jpeg', q); while (out.length > 180000 && q > 0.2) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
-  return out;
-}
 
 export default function NewEntry({ ctx, preset = {}, inline = false, items = [], onClose, onSaved, onExpand, onSide, noFocus, compact }) {
   const { accounts, today, reloadAccounts, lines = [] } = ctx;

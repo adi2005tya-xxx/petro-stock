@@ -62,6 +62,8 @@ CREATE TABLE IF NOT EXISTS rj_accounts (
 ALTER TABLE rj_accounts ADD COLUMN IF NOT EXISTS account_no TEXT;
 ALTER TABLE rj_accounts ADD COLUMN IF NOT EXISTS ifsc TEXT;
 ALTER TABLE rj_accounts ADD COLUMN IF NOT EXISTS branch TEXT;
+ALTER TABLE rj_accounts ADD COLUMN IF NOT EXISTS photo_url TEXT;
+ALTER TABLE rj_accounts ADD COLUMN IF NOT EXISTS note TEXT;
 CREATE UNIQUE INDEX IF NOT EXISTS rj_accounts_name_idx ON rj_accounts (business_id, lower(name));
 CREATE UNIQUE INDEX IF NOT EXISTS rj_accounts_key_idx ON rj_accounts (business_id, system_key) WHERE system_key IS NOT NULL;
 CREATE TABLE IF NOT EXISTS rj_vouchers (

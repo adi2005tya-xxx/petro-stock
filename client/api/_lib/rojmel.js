@@ -200,7 +200,9 @@ async function editAccount(q, a, b) {
   if (!cur) throw new HttpError(404, 'Account not found');
   const name = S.clean(b.name, 60); if (!name) throw new HttpError(400, 'Enter a name');
   if (cur.system_key && b.active === false) throw new HttpError(400, 'This account is needed by the book and cannot be hidden');
-  try { await q('UPDATE rj_accounts SET name=$3, phone=$4, credit_limit=$5, is_active=$6 WHERE id=$1 AND business_id=$2', [id, a.biz, name, S.clean(b.phone, 20), b.credit_limit || null, b.active !== false]); }
+  const photo = b.photo_url === undefined ? null : b.photo_url === '' ? '' : (S.cleanPhoto(b.photo_url) || null); const note = b.note === undefined ? null : S.clean(b.note, 300) || '';
+  try { await q(`UPDATE rj_accounts SET name=$3, phone=$4, credit_limit=$5, is_active=$6,
+      photo_url = CASE WHEN $7::text IS NULL THEN photo_url ELSE NULLIF($7::text, '') END, note = CASE WHEN $8::text IS NULL THEN note ELSE NULLIF($8::text, '') END WHERE id=$1 AND business_id=$2`, [id, a.biz, name, S.clean(b.phone, 20), b.credit_limit || null, b.active !== false, photo, note]); }
   catch (e) { if (/rj_accounts_name_idx|duplicate/.test(String(e.message))) throw new HttpError(409, 'An account with this name already exists', 'duplicate'); throw e; }
   await S.audit(q, a.biz, a.user_id, 'account_edit', null, null, { id, name, active: b.active !== false });
   return { ok: true };
