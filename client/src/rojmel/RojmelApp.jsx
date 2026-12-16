@@ -42,7 +42,7 @@ export default function RojmelApp() {
   const wide = useWide();
   const [closeDate, setCloseDate] = useState(null);
   const [status, setStatus] = useState(null); const [session, setS] = useState(getSession()); const [me, setMe] = useState(null); const [accounts, setAccounts] = useState([]); const [wizard, setWizard] = useState(false);
-  const [tab, setTab] = useState('book'); const [boot, setBoot] = useState(''); const [menu, setMenu] = useState(false);
+  const [tab, setTab] = useState('book'); const [boot, setBoot] = useState(''); const [menu, setMenu] = useState(false); const [partyId, setPartyId] = useState(null);
   useEffect(() => { document.title = 'Rojmel'; }, []);
   useEffect(() => {                                              // installable app: manifest + service worker (own scope, the pump app is untouched)
     try {
@@ -67,12 +67,12 @@ export default function RojmelApp() {
   if (!me) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className={boot ? 'rj-err' : 'rj-muted'}>{boot || t('loading')}</p></div></div>;
 
   const role = me.user.role;
-  const ctx = { goClose: (d) => { setCloseDate(d); setTab('close'); }, closeDate, session, role, me, business: me.business, accounts, booksStart: me.books_start, startPage: me.start_page || 1, quick: me.quick, quickAll: me.quick_all || me.quick, today: me.today, reloadAccounts, reloadMe };
+  const ctx = { partyId, goParty: (id) => { setPartyId(id); setTab('khata'); }, leaveParty: () => { setPartyId(null); setTab('book'); }, goClose: (d) => { setCloseDate(d); setTab('close'); }, closeDate, session, role, me, business: me.business, accounts, booksStart: me.books_start, startPage: me.start_page || 1, quick: me.quick, quickAll: me.quick_all || me.quick, today: me.today, reloadAccounts, reloadMe };
   const om = role === 'owner' || role === 'manager';
   const tabs = [['book', 'tab_rojmel', 'book'], ...(om ? [['khata', 'tab_khata', 'khata'], ['close', 'tab_close', 'close'], ['reports', 'tab_reports', 'reports']] : []), ...(role === 'owner' ? [['set', 'tab_settings', 'set']] : [])];
   const leave = () => { clearSession(); setS(null); setMe(null); setMenu(false); };
   const initials = me.user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
-  const go = (k) => { if (k !== 'close') setCloseDate(null); setTab(k); };
+  const go = (k) => { if (k !== 'close') setCloseDate(null); setPartyId(null); setTab(k); };
   return (
     <div className="rj">
       <header className="rj-bar"><div className="rj-brand"><b>{me.business.name}</b><small>{me.user.name} · {t(role)}</small></div>
@@ -84,7 +84,7 @@ export default function RojmelApp() {
               <button data-testid="sign-out" onClick={leave}><Icon n="out" />{status.login_required ? t('logout') : t('sign_out')}</button></div>}</div></div></header>
       <main className="rj-main">
         {tab === 'book' && <Day ctx={ctx} />}
-        {tab === 'khata' && <Khata ctx={ctx} />}
+        {tab === 'khata' && <Khata key={partyId || 'list'} ctx={ctx} />}
         {tab === 'close' && <DayClose key={closeDate || 'today'} ctx={ctx} />}
         {tab === 'reports' && <Reports ctx={ctx} />}
         {tab === 'set' && <Settings ctx={ctx} />}

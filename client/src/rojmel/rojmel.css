@@ -318,3 +318,5 @@ kbd{font:500 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--line)
 .rj-picker.dd{position:relative}.rj-pdrop{position:absolute;top:calc(100% + 4px);left:0;right:0;min-width:220px;z-index:12;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px;display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto}
 .rj-inline.compact .rj-inline-more{padding-top:6px}
 .rj-colform{position:relative;z-index:3}
+.rj-ln .plink{cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color .12s}.rj-ln .plink:hover,.rj-ln .plink:focus-visible{text-decoration-color:currentColor;color:var(--navy);outline:none}
+.rj-closebar{display:flex;justify-content:flex-end;padding-top:6px}

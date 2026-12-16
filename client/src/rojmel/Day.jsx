@@ -32,12 +32,12 @@ const split = (v) => { const [r, p] = inr(v, { symbol: false }).split('.'); retu
 const cashSum = (a) => a.filter((l) => live(l) && isCash(l)).reduce((s, l) => s + Math.abs(toPaise(l.cash)), 0);
 
 // A line of the sheet reads: amount (rupees | paise), type (C cash / U upi / B bank), description, Khata page of the party
-function Row({ l, onClick, pg }) {
+function Row({ l, onClick, pg, onParty }) {
   const cash = isCash(l); const [r, p] = split(l.amount); const sd = l.side === 'out' ? 'out' : l.side === 'in' ? 'in' : 'cr';
   return (
     <button className={'rj-ln' + (l.reversed_by ? ' void' : '') + (cash ? '' : ' nc')} onClick={(e) => { e.stopPropagation(); onClick(); }} data-id={l.id} title={tag(l) + (l.note ? ' · ' + l.note : '')}>
       <span className={'rs num ' + sd}>{r}</span><span className={'ps num ' + sd}>.{p}</span><span className="ty" aria-label={tag(l)}>{letter(l)}</span>
-      <span className="ds">{l.party || typeLabel(l.type)}
+      <span className="ds">{pg && onParty ? <span className="plink" role="link" tabIndex={0} title={t('khata')} onClick={(e) => { e.stopPropagation(); onParty(l.party_id); }}>{l.party}</span> : (l.party || typeLabel(l.type))}
         {l.local && l.sync === 'failed' && <small className="rj-rowerr">{t('not_saved')}: {l.error || t('sync_failed')}</small>}
         {l.local && l.sync !== 'failed' && <small className="rj-rowerr pend">{t('sync_pending')}</small>}</span>
       <span className="pgc">{pg || ''}</span>
@@ -53,7 +53,7 @@ function derive(dx, extra = []) {
   const op = toPaise(dx.opening), nc = cashSum(outs), st = dx.status || 'open', cl = st === 'locked';
   const cnt = dx.close?.counted_cash ? toPaise(dx.close.counted_cash) : null;
   const jt = op + cashSum(ins); const inHand = cl && cnt !== null ? cnt : jt - nc;
-  return { ls, ins, outs, cr, op, nc, st, cl, cnt, jt, inHand, nt: nc + inHand, short: nc > jt };
+  return { ls, ins, outs, cr, op, nc, st, cl, cnt, jt, inHand, nt: nc + (cl && cnt !== null ? cnt : 0), short: nc > jt };
 }
 
 export default function Day({ ctx }) {
@@ -134,8 +134,8 @@ export default function Day({ ctx }) {
         <div className="rj-ch"><span>{t('rupees')}</span><span>{t('paise_h')}</span><span>{t('cub')}</span><span>{isIn ? t('jama_head') : t('naam_head')}</span><span className="pgc" title={t('khata_pg')}>{t('pg_short')}</span></div>
         {isIn && (
           <div className="rj-ln op" data-testid={live_ ? 'pichli' : undefined}><span className="rs num">{cr_}</span><span className="ps num">.{cp}</span><span className="ty" /><span className="ds"><Icon n="lock" size={12} /> {t('pichli_short')}{!dx.prev_locked && <small className="rj-warnline">{t('prev_not_closed')}</small>}</span><span className="pgc" /></div>)}
-        {rows.map((l) => <Row key={l.id} l={l} pg={folio.get(l.party_id)} onClick={() => (live_ ? open(l) : null)} />)}
-        {!isIn && <div className={'rj-ln op' + (x.cl ? ' aaj' : ' ghost')} data-testid={live_ ? (x.cl ? 'aaj' : 'aaj-preview') : undefined}><span className="rs num">{cr_}</span><span className="ps num">.{cp}</span><span className="ty" /><span className="ds"><Icon n="lock" size={12} /> {t('aaj_short')}</span><span className="pgc" /></div>}
+        {rows.map((l) => <Row key={l.id} l={l} pg={folio.get(l.party_id)} onParty={ctx.goParty} onClick={() => (live_ ? open(l) : null)} />)}
+        {!isIn && x.cl && <div className="rj-ln op aaj" data-testid={live_ ? 'aaj' : undefined}><span className="rs num">{cr_}</span><span className="ps num">.{cp}</span><span className="ty" /><span className="ds"><Icon n="lock" size={12} /> {t('aaj_short')}</span><span className="pgc" /></div>}
         {live_ && inline && inline.side === side && <div className="rj-colform"><NewEntry key={inline.n + '-' + date} inline compact ctx={{ ...ctx, lines: d.lines }} preset={{ ...inline.preset, date }} onClose={() => setInline(null)} onSaved={saved} onExpand={(p) => { setInline(null); setSheet({ ...p, date }); }} onSide={(sd) => setInline((x) => ({ ...x, side: sd }))} /></div>}
         {Array.from({ length: inline && live_ && inline.side === side ? Math.max(0, blanks - 4) : blanks }, (_, i) => <Blank key={i} onClick={() => live_ && canAdd && startAdd(side)} />)}
         {live_ && canAdd && wide && !(inline && inline.side === side) && <button type="button" className="rj-addrow" data-testid={isIn ? 'add-jama' : 'add-naam'} onClick={() => startAdd(side)}><Icon n="plus" /> {isIn ? t('add_jama') : t('add_naam')} <kbd>{isIn ? 'J' : 'N'}</kbd></button>}
@@ -167,7 +167,6 @@ export default function Day({ ctx }) {
           <label className="rj-datepick">{date === today ? <small>{t('today')}</small> : null}{role !== 'staff' && <><Icon n="cal" size={18} /><input type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label={t('date')} data-testid="date-pick" /></>}</label>
           {role !== 'staff' && <button className="rj-btn ghost icon" aria-label="›" data-testid="next-day" onClick={() => setDate(addDays(date, 1))}><Icon n="next" /></button>}
         </div>
-        {!g.short && !g.cl && g.nt === g.jt && <span className="rj-tally noprint">{t('tally_equal')}</span>}
         {(offline || unsynced > 0) && <span className={'rj-syncline noprint' + (offline ? ' off' : '')}>{offline ? t('offline') : ''} {unsynced > 0 && <b>{t('unsynced', { n: unsynced })}</b>} {unsynced > 0 && !offline && <> · <button className="rj-link" onClick={() => flush()}>{t('retry')}</button></>}</span>}
         <div className="rj-headr">
           {xwide && <button className="rj-btn noprint" data-testid="spread" onClick={toggleSpread}><Icon n="book" />{spreadOn ? t('one_page') : t('two_pages')}</button>}
@@ -191,11 +190,12 @@ export default function Day({ ctx }) {
             {spread && (gp ? renderPage(prevD, gp, prevDt, false) : <section className="rj-page old"><p className="rj-muted rj-empty">{t('loading')}</p></section>)}
             {renderPage(d, g, date, true)}
           </div>
+          {(role === 'owner' || role === 'manager') && !g.cl && <div className="rj-closebar noprint"><button className="rj-btn pri" data-testid="din-band-bottom" onClick={() => ctx.goClose(date)}>{t('close_day')}</button></div>}
           {Math.abs(toPaise(d.bank_closing) - toPaise(d.bank_opening)) > 0 && <p className="rj-muted rj-bankline">{t('bank_now')}: {inr(d.bank_opening)} to {inr(d.bank_closing)}</p>}
         </div>
       </div>
 
-      {g.cr.length > 0 && <div className="rj-card rj-credit"><div className="rj-colh"><b>{t('credit_head')}</b></div>{g.cr.filter((l) => !l.reversal_of && !l.reversed_by).map((l) => <Row key={l.id} l={l} pg={folio.get(l.party_id)} onClick={() => open(l)} />)}</div>}
+      {g.cr.length > 0 && <div className="rj-card rj-credit"><div className="rj-colh"><b>{t('credit_head')}</b></div>{g.cr.filter((l) => !l.reversal_of && !l.reversed_by).map((l) => <Row key={l.id} l={l} pg={folio.get(l.party_id)} onParty={ctx.goParty} onClick={() => open(l)} />)}</div>}
       <p className="rj-footline" data-testid="footline">{real.length} {t(real.length === 1 ? 'entry' : 'entries')}{names.length ? ' · ' + names.join(', ') : ''}</p>
       <div className="rj-sign"><span>{t('signature')}: ________________________</span></div>
       {err && <p className="rj-err" role="alert">{err}</p>}

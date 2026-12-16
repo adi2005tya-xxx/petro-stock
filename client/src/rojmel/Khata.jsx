@@ -112,8 +112,8 @@ function Detail({ id, ctx, onBack }) {
 }
 
 export default function Khata({ ctx }) {
-  const [open, setOpen] = useState(null); const [q, setQ] = useState(''); const [owing, setOwing] = useState(true); const [form, setForm] = useState(false);
-  if (open) return <Detail id={open} ctx={ctx} onBack={() => { setOpen(null); ctx.reloadAccounts(); }} />;
+  const [open, setOpen] = useState(ctx.partyId || null); const [q, setQ] = useState(''); const [owing, setOwing] = useState(true); const [form, setForm] = useState(false);
+  if (open) return <Detail id={open} ctx={ctx} onBack={() => { ctx.reloadAccounts(); if (ctx.partyId) ctx.leaveParty(); else setOpen(null); }} />;
   const all = ctx.accounts.filter((a) => ['customer', 'supplier', 'staff'].includes(a.kind) && a.active);
   const shown = all.filter((a) => (!owing || get(a) !== 0) && (a.name + (a.phone || '')).toLowerCase().includes(q.toLowerCase())).sort((a, b) => Math.abs(get(b)) - Math.abs(get(a)));
   const toGet = all.filter((a) => get(a) > 0).reduce((s, a) => s + get(a), 0), toGive = -all.filter((a) => get(a) < 0).reduce((s, a) => s + get(a), 0);
