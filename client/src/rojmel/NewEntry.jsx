@@ -20,13 +20,13 @@ async function shrink(file) {
   return out;
 }
 
-export default function NewEntry({ ctx, preset = {}, inline = false, items = [], onClose, onSaved, onExpand }) {
+export default function NewEntry({ ctx, preset = {}, inline = false, items = [], onClose, onSaved, onExpand, onSide }) {
   const { accounts, today, reloadAccounts, lines = [] } = ctx;
   const [type, setType] = useState(preset.type || 'generic');
   const [dir, setDir] = useState(preset.direction || (TYPES[preset.type || 'generic']?.dir === 'out' ? 'out' : 'in'));
   const [amount, setAmount] = useState(''); const [date, setDate] = useState(preset.date || today);
   const [mode, setMode] = useState(preset.mode || lastMode()); const [bank, setBank] = useState(''); const [party, setParty] = useState(preset.party_id || '');
-  const [note, setNote] = useState(''); const [photo, setPhoto] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [dupAsk, setDupAsk] = useState(false);
+  const [note, setNote] = useState(''); const [more, setMore] = useState(!!preset.mode && preset.mode !== 'cash'); const [photo, setPhoto] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [dupAsk, setDupAsk] = useState(false);
   const amt = useRef(null); const def = TYPES[type]; const [nb, setNb] = useState({ name: '', opening: '', account_no: '', ifsc: '', branch: '', more: false }); const [nbErr, setNbErr] = useState('');
   useEffect(() => { amt.current?.focus(); }, []);
   const banks = accounts.filter((a) => a.kind === 'bank' && a.active);
@@ -89,18 +89,24 @@ export default function NewEntry({ ctx, preset = {}, inline = false, items = [],
 
   if (inline) return (
     <div className="rj-inline" ref={root} data-testid="inline-add" onKeyDown={enter}>
-      <div className={'rj-inline-h ' + (moneyDir || '')}><b>{label}</b><span>{moneyDir === 'out' ? t('gaya') : t('aaya')}</span>{onExpand && <button type="button" className="rj-link" onClick={() => onExpand({ type, direction: dir, party_id: party, mode, date })} title={t('other_entry')}>⋯</button>}<button type="button" className="rj-x" onClick={onClose} aria-label={t('cancel')}>×</button></div>
-      <div className="rj-inline-row">
-        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode="decimal" placeholder={usual ? usual.replace(/\.00$/, '') : '0'} value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} /></div>
-        {kinds && <div className="rj-inline-party"><Picker accounts={accounts} kinds={kinds} newKind={NEWKIND[type]} value={party} onChange={setParty} reloadAccounts={reloadAccounts} showBalance={ctx.role !== 'staff'} /></div>}
-        {showMode && <div className="rj-seg sm">{MODES.map((m) => <button type="button" key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m)}</button>)}</div>}
-        <button type="button" className="rj-btn pri" data-testid="save-entry" disabled={busy} onClick={() => save(false)}>{busy ? '…' : t('save')}</button>
+      <div className="rj-inline-h">
+        <div className="rj-seg" role="group" aria-label="Aaya / Gaya"><button type="button" className={moneyDir === 'in' ? 'on' : ''} data-testid="seg-aaya" onClick={() => { flip('in'); onSide?.('in'); }}>{t('aaya')}</button><button type="button" className={moneyDir === 'out' ? 'on' : ''} data-testid="seg-gaya" onClick={() => { flip('out'); onSide?.('out'); }}>{t('gaya')}</button></div>
+        <span className="sp" />
+        {onExpand && <button type="button" className="rj-link" onClick={() => onExpand({ type, direction: dir, party_id: party, mode, date })}>{t('other_entry')}</button>}
+        <button type="button" className="rj-x" onClick={onClose} aria-label={t('cancel')}>×</button>
       </div>
-      <input className="rj-note" data-testid="inline-note" maxLength={200} placeholder={'📝 ' + t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t('note')} />
+      <div className="rj-inline-row">
+        {kinds && <div className="rj-inline-party"><Picker accounts={accounts} kinds={kinds} newKind={NEWKIND[type]} value={party} onChange={setParty} reloadAccounts={reloadAccounts} showBalance={ctx.role !== 'staff'} /></div>}
+        <div className="rj-amtbox"><span>₹</span><input ref={amt} data-testid="amount" className="rj-amt" inputMode="decimal" placeholder={usual ? usual.replace(/\.00$/, '') : '0'} value={amount} onChange={(e) => setAmount(clean(e.target.value))} aria-label={t('amount')} /></div>
+        <button type="button" className="rj-btn pri" data-testid="save-entry" disabled={busy} onClick={() => save(false)}>{busy ? '…' : t('done')}</button>
+      </div>
+      {more ? <div className="rj-inline-more">
+        {showMode && <div className="rj-seg">{MODES.map((m) => <button type="button" key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{t(m)}</button>)}</div>}
+        <input className="rj-note" data-testid="inline-note" maxLength={200} placeholder={t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t('note')} />
+      </div> : <div><button type="button" className="rj-link" data-testid="inline-more" onClick={() => setMore(true)}>+ {showMode ? t('mode_note') : t('note')}</button></div>}
       {needBank && (contra || (showMode && mode !== 'cash')) && <div className="rj-minibank" data-testid="mini-bank"><b>{t('add_bank')}</b><div className="rj-two"><input placeholder={t('bank_name')} value={nb.name} data-testid="mb-name" onChange={(e) => setNb({ ...nb, name: e.target.value })} /><input placeholder={t('bank_balance') + ' (' + t('optional') + ')'} inputMode="decimal" value={nb.opening} onChange={(e) => setNb({ ...nb, opening: e.target.value.replace(/[^0-9.]/g, '') })} /></div>{nbErr && <p className="rj-err">{nbErr}</p>}<button type="button" className="rj-btn pri" data-testid="mb-add" disabled={!nb.name.trim()} onClick={addBank}>{t('add_bank')}</button></div>}
       {dupAsk && <div className="rj-warn">{t('dup_warn')}<div className="rj-actions"><button type="button" className="rj-btn" onClick={() => setDupAsk(false)}>{t('cancel')}</button><button type="button" className="rj-btn pri" onClick={() => { setDupAsk(false); save(true); }}>{t('save_anyway')}</button></div></div>}
       {err && <p className="rj-err" role="alert">{err}</p>}
-      <small className="rj-muted">Enter ⏎ {t('save')} · Esc {t('cancel')} · Tab →</small>
     </div>
   );
   return (
@@ -125,8 +131,8 @@ export default function NewEntry({ ctx, preset = {}, inline = false, items = [],
             {nbErr && <p className="rj-err">{nbErr}</p>}<button type="button" className="rj-btn pri" data-testid="mb-add" disabled={!nb.name.trim()} onClick={addBank}>{t('add_bank')}</button>
           </div>)}
         {(contra || (showMode && mode !== 'cash')) && banks.length > 1 && <div><span className="rj-lab">{t('which_bank')}</span><div className="rj-seg">{banks.map((b) => <button type="button" key={b.id} className={(bank || banks[0].id) == b.id ? 'on' : ''} onClick={() => setBank(b.id)}>{b.name}</button>)}</div></div>}
-        <div className="rj-two"><label>{t('date')}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label><label>📝 {t('note')}<input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={t('optional')} /></label></div>
-        <label className="rj-photo">{photo ? <img src={photo} alt="" /> : <span>📷 {t('add_photo')}</span>}<input type="file" accept="image/*" capture="environment" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await shrink(f)); } catch { setErr(t('error')); } }} /></label>
+        <div className="rj-two"><label>{t('date')}<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label><label>{t('note')}<input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={t('optional')} /></label></div>
+        <label className="rj-photo">{photo ? <img src={photo} alt="" /> : <span>{t('add_photo')}</span>}<input type="file" accept="image/*" capture="environment" onChange={async (e) => { const f = e.target.files?.[0]; if (f) try { setPhoto(await shrink(f)); } catch { setErr(t('error')); } }} /></label>
         {dupAsk && <div className="rj-warn">{t('dup_warn')}<div className="rj-actions"><button type="button" className="rj-btn" onClick={() => setDupAsk(false)}>{t('cancel')}</button><button type="button" className="rj-btn pri" onClick={() => { setDupAsk(false); save(true); }}>{t('save_anyway')}</button></div></div>}
         {err && <p className="rj-err" role="alert">{err}</p>}
         <div className="rj-actions"><span className="rj-muted rj-date">{niceDate(date, getLang())}</span><button type="button" className="rj-btn pri big" data-testid="save-entry" disabled={busy} onClick={() => save(false)}>{busy ? '…' : t('save')}</button></div>

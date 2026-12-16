@@ -5,7 +5,7 @@ import { inr, niceDate, newId, engineCtx } from './fmt.js';
 import { qPut, flush, qAll } from './queue.js';
 import { postEntry, RojmelError } from '../../shared/rojmelEngine.js';
 import DeleteDialog from './Delete.jsx';
-import { iconFor } from './icons.js';
+import Icon from './Icon.jsx';
 
 // Khata: the same layout as the credit page of the petrol pump app (tiles, search + Owing/All, people rows with avatars, a record box, a ledger table with hideable columns)
 const COLORS = ['#1e3a8a', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#0369a1', '#4d7c0f', '#a21caf'];
@@ -28,7 +28,7 @@ function PartyForm({ party, onClose, onSaved }) {
     <div className="rj-modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="rj-sheet" onKeyDown={(e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(false); } }}>
         <div className="rj-sheet-h"><b>{party ? t('edit_party') : t('add_party')}</b><button className="rj-x" onClick={onClose} aria-label={t('close')}>×</button></div>
-        {!party && <div className="rj-seg">{['customer', 'supplier'].map((k) => <button key={k} type="button" data-testid={'pk-' + k} className={f.kind === k ? 'on' : ''} onClick={() => set('kind', k)}>{k === 'customer' ? '🧑‍💼 ' + t('customer') : '🚚 ' + t('supplier')}</button>)}</div>}
+        {!party && <div className="rj-seg">{['customer', 'supplier'].map((k) => <button key={k} type="button" data-testid={'pk-' + k} className={f.kind === k ? 'on' : ''} onClick={() => set('kind', k)}>{k === 'customer' ? t('customer') : t('supplier')}</button>)}</div>}
         <label>{t('name')}<input autoFocus data-testid="party-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></label>
         <label>{t('phone')}<input inputMode="tel" data-testid="party-phone" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></label>
         {!party && <label>{f.kind === 'supplier' ? t('i_owe_now') : t('they_owe_now')}<input inputMode="decimal" data-testid="party-opening" placeholder="0" value={f.opening} onChange={(e) => set('opening', e.target.value.replace(/[^0-9.]/g, ''))} /></label>}
@@ -70,13 +70,13 @@ function Detail({ id, ctx, onBack }) {
   const canDel = role === 'owner' || role === 'manager';
   return (
     <div className="rj-card">
-      <button className="rj-back" onClick={onBack}>← {t('back')}</button>
-      <div className="rj-picked-h"><Avatar name={p.name} size={72} /><div style={{ flex: 1, minWidth: 0 }}><h3 className="rj-big">{p.name}</h3><small className="rj-muted">{[t(kind === 'staff' ? 'staff_acc' : kind), p.phone].filter(Boolean).join(' · ')}</small></div><button className="rj-btn" onClick={() => setEdit(true)} aria-label={t('edit')}>✎</button></div>
+      <button className="rj-back" onClick={onBack}><Icon n="back" />{t('back')}</button>
+      <div className="rj-picked-h"><Avatar name={p.name} size={72} /><div style={{ flex: 1, minWidth: 0 }}><h3 className="rj-big">{p.name}</h3><small className="rj-muted">{[t(kind === 'staff' ? 'staff_acc' : kind), p.phone].filter(Boolean).join(' · ')}</small></div><button className="rj-btn" onClick={() => setEdit(true)} aria-label={t('edit')}><Icon n="edit" /></button></div>
       <h2 className={'rj-headline ' + (get_ ? 'neg' : give ? 'pos' : '')} data-testid="party-balance">{get_ ? t('you_get') + ' ' : give ? t('you_give') + ' ' : t('settled') + ' '}{inr(Math.abs(bal).toFixed(2))}</h2>
 
       <form className="rj-record" onSubmit={save}>
         <b>{t('record_entry')}</b>
-        <div className="rj-seg">{MODES.map(([ty, lab], i) => <button type="button" key={ty} data-testid={'rec-' + ty} className={mode === i ? 'on' : ''} onClick={() => setMode(i)}>{iconFor(ty)} {t(lab)}</button>)}</div>
+        <div className="rj-seg">{MODES.map(([ty, lab], i) => <button type="button" key={ty} data-testid={'rec-' + ty} className={mode === i ? 'on' : ''} onClick={() => setMode(i)}>{t(lab)}</button>)}</div>
         <input required inputMode="decimal" data-testid="rec-amount" placeholder={t('amount') + ' ₹'} value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} />
         {takesMode && <div className="rj-seg sm">{['cash', 'bank', 'upi', 'cheque'].map((m) => <button type="button" key={m} className={pay === m ? 'on' : ''} onClick={() => setPay(m)}>{t(m)}</button>)}</div>}
         <div className="rj-two"><input type="date" value={date} max="2100-01-01" onChange={(e) => setDate(e.target.value)} aria-label={t('date')} /><input placeholder={t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} /></div>
@@ -87,20 +87,20 @@ function Detail({ id, ctx, onBack }) {
       {!d.entries.length ? <p className="rj-muted">{t('nothing_yet')}</p> : (
         <>
           <div className="rj-colpick"><button className="rj-btn sm" onClick={() => setPick(!pick)}>{t('columns')} {pick ? '▴' : '▾'}{hide.length ? ` · ${hide.length} ${t('hidden')}` : ''}</button>
-            {pick && <div className="rj-chips">{COLS.map(([k, l]) => <button key={k} type="button" className={'rj-chip' + (on(k) ? ' on' : '')} onClick={() => toggleCol(k)}>{on(k) ? '✓ ' : ''}{t(l)}</button>)}{hide.length > 0 && <button type="button" className="rj-link" onClick={() => { setHide([]); try { localStorage.removeItem('rojmel-khata-hide'); } catch { /* ignore */ } }}>{t('show_all')}</button>}</div>}</div>
+            {pick && <div className="rj-chips">{COLS.map(([k, l]) => <button key={k} type="button" className={'rj-chip' + (on(k) ? ' on' : '')} onClick={() => toggleCol(k)}>{on(k) && <Icon n="check" size={12} />} {t(l)}</button>)}{hide.length > 0 && <button type="button" className="rj-link" onClick={() => { setHide([]); try { localStorage.removeItem('rojmel-khata-hide'); } catch { /* ignore */ } }}>{t('show_all')}</button>}</div>}</div>
           <div className="rj-scroll"><table className="rj-tbl rj-ledger" data-testid="khata-table"><thead><tr><th>{t('date')}</th>{on('desc') && <th>{t('details')}</th>}{on('mode') && <th>{t('mode')}</th>}{on('by') && <th>{t('by_who')}</th>}{on('debit') && <th className="n">{t('debit')}</th>}{on('credit') && <th className="n">{t('credit')}</th>}{on('bal') && <th className="n">{t('baaki')}</th>}<th /></tr></thead>
             <tbody>
               <tr className="rj-op"><td colSpan={1 + ['desc', 'mode', 'by'].filter(on).length + ['debit', 'credit'].filter(on).length}>{t('pichli_short')}</td>{on('bal') && <td className="n">{inr(p.opening, { symbol: false })}</td>}<td /></tr>
               {d.entries.map((e) => (
                 <tr key={e.id + e.date} className={e.reversed || e.reversal ? 'void' : ''}>
                   <td className="nw"><b>{d8(e.date)}</b></td>
-                  {on('desc') && <td>{iconFor(e.type)} {typeLabel(e.type)}{e.note ? <small> {e.note}</small> : null}{e.reversed ? <small className="r"> {t('reversed')}</small> : null}</td>}
+                  {on('desc') && <td>{typeLabel(e.type)}{e.note ? <small> {e.note}</small> : null}{e.reversed ? <small className="r"> {t('reversed')}</small> : null}</td>}
                   {on('mode') && <td>{e.mode ? t(e.mode) : '—'}</td>}
                   {on('by') && <td>{e.by || '—'}</td>}
                   {on('debit') && <td className="n r">{Number(e.debit) ? inr(e.debit, { symbol: false }) : ''}</td>}
                   {on('credit') && <td className="n g">{Number(e.credit) ? inr(e.credit, { symbol: false }) : ''}</td>}
                   {on('bal') && <td className="n"><b>{inr(e.balance, { symbol: false })}</b></td>}
-                  <td className="n">{canDel && !e.reversal && <button className="rj-btn sm danger" aria-label={t('delete')} data-testid="row-delete" onClick={() => setDel(e)}>🗑</button>}</td>
+                  <td className="n">{canDel && !e.reversal && <button className="rj-btn sm danger" aria-label={t('delete')} data-testid="row-delete" onClick={() => setDel(e)}><Icon n="trash" /></button>}</td>
                 </tr>))}
             </tbody></table>
             <small className="rj-muted">{t('khata_legend')}</small></div>
@@ -120,19 +120,19 @@ export default function Khata({ ctx }) {
   return (
     <div className="rj-khata">
       <div className="rj-tiles">
-        <div className="rj-card rj-tile debt"><small>📈 {t('to_get')}</small><b data-testid="tile-get">{inr(toGet.toFixed(2), { decimals: false })}</b><small>{all.filter((a) => get(a) > 0).length} {t('parties')}</small></div>
-        <div className="rj-card rj-tile paid"><small>📉 {t('to_give')}</small><b data-testid="tile-give">{inr(toGive.toFixed(2), { decimals: false })}</b><small>{all.filter((a) => get(a) < 0).length} {t('parties')}</small></div>
-        <div className="rj-card rj-tile"><small>👥 {t('parties')}</small><b>{all.length}</b></div>
+        <div className="rj-card rj-tile debt"><small>{t('to_get')}</small><b data-testid="tile-get">{inr(toGet.toFixed(2), { decimals: false })}</b><small>{all.filter((a) => get(a) > 0).length} {t('parties')}</small></div>
+        <div className="rj-card rj-tile paid"><small>{t('to_give')}</small><b data-testid="tile-give">{inr(toGive.toFixed(2), { decimals: false })}</b><small>{all.filter((a) => get(a) < 0).length} {t('parties')}</small></div>
+        <div className="rj-card rj-tile"><small>{t('parties')}</small><b>{all.length}</b></div>
       </div>
       <div className="rj-card">
-        <div className="rj-searchrow"><input className="rj-search" type="search" placeholder={t('search_party')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="khata-search" /><button className="rj-btn pri" data-testid="add-party" onClick={() => setForm(true)}>＋ {t('add_party')}</button></div>
+        <div className="rj-searchrow"><input className="rj-search" type="search" placeholder={t('search_party')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="khata-search" /><button className="rj-btn pri" data-testid="add-party" onClick={() => setForm(true)}>+ {t('add_party')}</button></div>
         <div className="rj-seg sm"><button className={owing ? 'on' : ''} onClick={() => setOwing(true)}>{t('owing')}</button><button className={!owing ? 'on' : ''} onClick={() => setOwing(false)}>{t('all')}</button></div>
         {shown.map((a) => { const g = get(a); return (
           <button key={a.id} className="rj-prow" data-testid={'party-' + a.id} onClick={() => setOpen(a.id)}>
             <span className="rj-who"><Avatar name={a.name} /><span><b>{a.name}</b><small>{[t(a.kind === 'staff' ? 'staff_acc' : a.kind), a.phone].filter(Boolean).join(' · ')}</small></span></span>
             <b className={g > 0 ? 'neg' : g < 0 ? 'pos' : 'muted'}>{g === 0 ? t('settled') : inr(Math.abs(g).toFixed(2), { decimals: false })}<small>{g > 0 ? t('to_get') : g < 0 ? t('to_give') : ''}</small></b>
           </button>); })}
-        {!shown.length && <div className="rj-emptyst"><b>{owing && all.length ? '🎉' : '👥'}</b>{owing && all.length ? t('nobody_owes') : t('no_parties_yet')}<button className="rj-btn pri" onClick={() => setForm(true)}>＋ {t('add_party')}</button></div>}
+        {!shown.length && <div className="rj-emptyst"><b><Icon n="khata" size={32} /></b>{owing && all.length ? t('nobody_owes') : t('no_parties_yet')}<button className="rj-btn pri" onClick={() => setForm(true)}>+ {t('add_party')}</button></div>}
       </div>
       {form && <PartyForm onClose={() => setForm(false)} onSaved={() => { setForm(false); ctx.reloadAccounts(); }} />}
     </div>

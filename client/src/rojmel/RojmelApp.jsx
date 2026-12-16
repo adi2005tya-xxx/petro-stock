@@ -10,6 +10,7 @@ import Settings from './Settings.jsx';
 import Khata from './Khata.jsx';
 import Reports from './Reports.jsx';
 import { useWide } from './useMedia.js';
+import Icon from './Icon.jsx';
 import './rojmel.css';
 
 // /rojmel: a daily cash book (rojmel) and party ledger on a double-entry book. A separate product: own tables, own sign-in.
@@ -29,8 +30,8 @@ function Landing({ status, onSession, onNew }) {
         : !pick ? <>{books.length > 1 && <p className="rj-muted">{t('pick_book')}</p>}{books.map((b) => <button key={b.id} className="rj-opt" data-testid={'book-' + b.id} onClick={() => (books.length === 1 && b.users.length === 1 ? (setSession({ biz: b.id, user: b.users[0].id }), onSession()) : setPick(b))}><b>{b.name}</b></button>)}</>
         : <><p className="rj-muted">{t('pick_who')}</p>{pick.users.map((u) => <button key={u.id} className="rj-opt" data-testid={'user-' + u.id} onClick={() => { setSession({ biz: pick.id, user: u.id }); onSession(); }}><b>{u.name}</b><small>{t(u.role)}</small></button>)}<button className="rj-link" onClick={() => setPick(null)}>{t('back')}</button></>}
       {err && <p className="rj-err">{err}</p>}
-      {!status.login_required && books && books.length > 0 && <button className="rj-link" data-testid="new-book" onClick={onNew}>＋ {t('new_book')}</button>}
-      {status.login_required && <button className="rj-link" onClick={onNew}>＋ {t('new_book')}</button>}
+      {!status.login_required && books && books.length > 0 && <button className="rj-link" data-testid="new-book" onClick={onNew}>+ {t('new_book')}</button>}
+      {status.login_required && <button className="rj-link" onClick={onNew}>+ {t('new_book')}</button>}
       {!status.login_required && <p className="rj-hint">{t('session_note')}</p>}
     </div></div>
   );
@@ -41,7 +42,7 @@ export default function RojmelApp() {
   const wide = useWide();
   const [closeDate, setCloseDate] = useState(null);
   const [status, setStatus] = useState(null); const [session, setS] = useState(getSession()); const [me, setMe] = useState(null); const [accounts, setAccounts] = useState([]); const [wizard, setWizard] = useState(false);
-  const [tab, setTab] = useState('book'); const [boot, setBoot] = useState('');
+  const [tab, setTab] = useState('book'); const [boot, setBoot] = useState(''); const [menu, setMenu] = useState(false);
   useEffect(() => { document.title = 'Rojmel'; }, []);
   useEffect(() => {                                              // installable app: manifest + service worker (own scope, the pump app is untouched)
     try {
@@ -68,14 +69,19 @@ export default function RojmelApp() {
   const role = me.user.role;
   const ctx = { goClose: (d) => { setCloseDate(d); setTab('close'); }, closeDate, session, role, me, business: me.business, accounts, quick: me.quick, quickAll: me.quick_all || me.quick, today: me.today, reloadAccounts, reloadMe };
   const om = role === 'owner' || role === 'manager';
-  const tabs = [['book', 'tab_rojmel', '📒'], ...(om ? [['khata', 'tab_khata', '👥'], ['close', 'tab_close', '🔒'], ['reports', 'tab_reports', '📊']] : []), ...(role === 'owner' ? [['set', 'tab_settings', '⚙️']] : [])];
+  const tabs = [['book', 'tab_rojmel', 'book'], ...(om ? [['khata', 'tab_khata', 'khata'], ['close', 'tab_close', 'close'], ['reports', 'tab_reports', 'reports']] : []), ...(role === 'owner' ? [['set', 'tab_settings', 'set']] : [])];
+  const leave = () => { clearSession(); setS(null); setMe(null); setMenu(false); };
+  const initials = me.user.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   const go = (k) => { if (k !== 'close') setCloseDate(null); setTab(k); };
   return (
     <div className="rj">
-      <header className="rj-bar"><div><b>{me.business.name}</b><small>{me.user.name} · {t(role)}</small></div>
+      <header className="rj-bar"><div className="rj-brand"><b>{me.business.name}</b><small>{me.user.name} · {t(role)}</small></div>
         {wide && tabs.length > 1 && <nav className="rj-topnav" aria-label="main">{tabs.map(([k, l]) => <button key={k} data-testid={'tab-' + k} className={tab === k ? 'on' : ''} onClick={() => go(k)}>{t(l)}</button>)}</nav>}
         <div className="rj-barr"><select aria-label={t('language')} value={getLang()} onChange={(e) => setLang(e.target.value)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-          <button className="rj-link light" data-testid="switch-user" onClick={() => { clearSession(); setS(null); setMe(null); }}>{status.login_required ? t('logout') : t('sign_out')}</button></div></header>
+          <div className="rj-usermenu"><button className="rj-avatar" data-testid="user-menu" aria-label={me.user.name} aria-expanded={menu} onClick={() => setMenu(!menu)}>{initials}</button>
+            {menu && <div className="rj-menu" onMouseLeave={() => setMenu(false)}><div className="who">{me.user.name} · {t(role)}</div>
+              {!status.login_required && <button data-testid="switch-user" onClick={leave}><Icon n="swap" />{t('switch_user')}</button>}
+              <button data-testid="sign-out" onClick={leave}><Icon n="out" />{status.login_required ? t('logout') : t('sign_out')}</button></div>}</div></div></header>
       <main className="rj-main">
         {tab === 'book' && <Day ctx={ctx} />}
         {tab === 'khata' && <Khata ctx={ctx} />}
@@ -83,7 +89,7 @@ export default function RojmelApp() {
         {tab === 'reports' && <Reports ctx={ctx} />}
         {tab === 'set' && <Settings ctx={ctx} />}
       </main>
-      {!wide && tabs.length > 1 && <nav className="rj-tabs">{tabs.map(([k, l, i]) => <button key={k} data-testid={'tab-' + k} className={tab === k ? 'on' : ''} onClick={() => go(k)}><span aria-hidden="true">{i}</span>{t(l)}</button>)}</nav>}
+      {!wide && tabs.length > 1 && <nav className="rj-tabs">{tabs.map(([k, l, i]) => <button key={k} data-testid={'tab-' + k} className={tab === k ? 'on' : ''} onClick={() => go(k)}><Icon n={i} size={20} />{t(l)}</button>)}</nav>}
     </div>
   );
 }

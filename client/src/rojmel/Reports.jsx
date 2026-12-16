@@ -3,6 +3,7 @@ import { rj } from './rapi.js';
 import { t } from './i18n.js';
 import { inr, niceDate } from './fmt.js';
 import { getLang } from './i18n.js';
+import Icon from './Icon.jsx';
 
 const csvCell = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
 // Rojmel register: one line per day with pichli shillak, jama, naam and aaj ki shillak
@@ -15,7 +16,7 @@ export default function Reports({ ctx }) {
   return (
     <>
       <div className="rj-card noprint"><div className="rj-two"><label>{t('from')}<input type="date" value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label><label>{t('to')}<input type="date" value={to} onChange={(e) => e.target.value && setTo(e.target.value)} /></label></div>
-        <div className="rj-chips"><button className="rj-btn" onClick={() => month(0)}>{t('this_month')}</button><button className="rj-btn" onClick={() => month(-1)}>{t('last_month')}</button><button className="rj-btn" disabled={!d} onClick={csv}>⬇ CSV</button><button className="rj-btn" onClick={() => window.print()}>🖨</button></div></div>
+        <div className="rj-chips"><button className="rj-btn" onClick={() => month(0)}>{t('this_month')}</button><button className="rj-btn" onClick={() => month(-1)}>{t('last_month')}</button><button className="rj-btn" disabled={!d} onClick={csv}>CSV</button><button className="rj-btn" onClick={() => window.print()}><Icon n="print" /></button></div></div>
       {err && <p className="rj-err">{err}</p>}
       {d && <div className="rj-card rj-scroll"><table className="rj-tbl" data-testid="register"><thead><tr><th>{t('date')}</th><th className="n">{t('pichli_short')}</th><th className="n">JAMA</th><th className="n">NAAM</th><th className="n">{t('aaj_short')}</th><th>{t('status')}</th></tr></thead><tbody>
         {d.days.map((x) => <tr key={x.date} className={x.status ? '' : 'rj-quiet'}><td>{niceDate(x.date, getLang())}</td><td className="n">{inr(x.opening, { symbol: false })}</td><td className="n g">{Number(x.jama) ? inr(x.jama, { symbol: false }) : ''}</td><td className="n r">{Number(x.naam) ? inr(x.naam, { symbol: false }) : ''}</td><td className="n"><b>{inr(x.closing, { symbol: false })}</b></td><td>{x.status ? t('status_' + x.status) : ''}</td></tr>)}

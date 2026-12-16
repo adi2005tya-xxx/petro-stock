@@ -68,7 +68,7 @@ function QuickButtons({ ctx }) {
   const has = (id) => list.some((x) => x.id === id);
   const toggle = (id) => setList(has(id) ? list.filter((x) => x.id !== id) : [...list, { id, type: id }]);
   const roles = (x, r) => setList(list.map((y) => (y.id === x.id ? { ...y, roles: (y.roles || []).includes(r) ? y.roles.filter((z) => z !== r) : [...(y.roles || []), r] } : y)));
-  const addCustom = () => { if (!c.name.trim()) return; setList([...list, { id: 'c_new' + list.length, custom: true, type: 'generic', name: c.name.trim(), icon: c.icon || '＋', direction: c.direction, account_id: c.account_id ? Number(c.account_id) : null, roles: [] }]); setC({ name: '', icon: '', direction: 'out', account_id: '' }); };
+  const addCustom = () => { if (!c.name.trim()) return; setList([...list, { id: 'c_new' + list.length, custom: true, type: 'generic', name: c.name.trim(), icon: c.icon || '+', direction: c.direction, account_id: c.account_id ? Number(c.account_id) : null, roles: [] }]); setC({ name: '', icon: '', direction: 'out', account_id: '' }); };
   const save = async () => { setMsg(''); try { await rj('settings', {}, { name: ctx.business.name, language: ctx.business.language, approval_limit: ctx.business.approval_limit, gst_enabled: ctx.business.gst_enabled, day_close_reminder_time: ctx.business.day_close_reminder_time, quick: list }); setMsg(t('saved')); ctx.reloadMe(); } catch (e) { setMsg(e.message); } };
   return (
     <div className="rj-card"><h3>{t('quick_buttons')}</h3><p className="rj-hint">{t('quick_help')}</p>
@@ -76,7 +76,7 @@ function QuickButtons({ ctx }) {
         {has(id) && <span className="rj-rolechips">{['owner', 'manager', 'staff'].map((r) => { const x = list.find((y) => y.id === id); return <button type="button" key={r} className={'rj-chip' + (!x.roles?.length || x.roles.includes(r) ? ' on' : '')} onClick={() => roles(x, r)}>{t(r)}</button>; })}</span>}</div>)}
       {list.filter((x) => x.custom).map((x) => <div key={x.id} className="rj-urow"><span>{x.icon} <b>{x.name}</b> <small>{x.direction === 'in' ? t('aaya') : t('gaya')}</small></span><button className="rj-btn" onClick={() => setList(list.filter((y) => y.id !== x.id))}>×</button></div>)}
       <span className="rj-lab">{t('custom_button')}</span>
-      <div className="rj-two"><input placeholder={t('button_name')} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} data-testid="cb-name" /><input placeholder="☕" value={c.icon} maxLength={2} onChange={(e) => setC({ ...c, icon: e.target.value })} /></div>
+      <div className="rj-two"><input placeholder={t('button_name')} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} data-testid="cb-name" /><input placeholder="Tea" value={c.icon} maxLength={2} onChange={(e) => setC({ ...c, icon: e.target.value })} /></div>
       <div className="rj-two"><select value={c.direction} onChange={(e) => setC({ ...c, direction: e.target.value })}><option value="in">{t('aaya')}</option><option value="out">{t('gaya')}</option></select>
         <select value={c.account_id} onChange={(e) => setC({ ...c, account_id: e.target.value })}><option value="">{t('fixed_head')}</option>{ctx.accounts.filter((a) => a.kind === 'expense' && a.active && !a.system).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></div>
       <div className="rj-actions"><button className="rj-btn" onClick={addCustom} data-testid="cb-add">{t('add')}</button><button className="rj-btn pri" onClick={save} data-testid="qb-save">{t('save')}</button></div>{msg && <p className={msg === t('saved') ? 'rj-ok' : 'rj-err'}>{msg}</p>}
@@ -89,7 +89,7 @@ function DeletePin({ ctx }) {
   const d = (v) => v.replace(/\D/g, '').slice(0, 6);
   const save = async () => { setErr(''); setMsg(''); if (!/^\d{4,6}$/.test(a)) return setErr(t('pin_digits')); if (a !== b) return setErr(t('pin_mismatch')); try { await rj('set_delete_pin', {}, { pin: a, current: cur }); setCur(''); setA(''); setB(''); setMsg(t('saved')); ctx.reloadMe(); } catch (e) { setErr(e.code === 'pin' ? t('wrong_pin') : e.message); } };
   return (
-    <div className="rj-card"><h3>🔐 {t('delete_pin_section')}</h3><p className="rj-hint">{t('set_pin_first')}</p>
+    <div className="rj-card"><h3>{t('delete_pin_section')}</h3><p className="rj-hint">{t('set_pin_first')}</p>
       {has && <input type="password" inputMode="numeric" placeholder={t('current_pin')} value={cur} data-testid="cur-pin" onChange={(e) => setCur(d(e.target.value))} />}
       <div className="rj-two"><input type="password" inputMode="numeric" placeholder={t('new_pin')} value={a} data-testid="set-pin-a" onChange={(e) => setA(d(e.target.value))} /><input type="password" inputMode="numeric" placeholder={t('repeat_pin')} value={b} data-testid="set-pin-b" onChange={(e) => setB(d(e.target.value))} /></div>
       {err && <p className="rj-err">{err}</p>}{msg && <p className="rj-ok">{msg}</p>}

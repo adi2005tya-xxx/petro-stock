@@ -4,7 +4,7 @@ import { t } from './i18n.js';
 import { inr } from './fmt.js';
 import { similarNames } from '../../shared/rojmelNames.js';
 
-// Search-and-pick for a party or head: recent ones as chips, "＋ New" right in the same field, a warning when a similar name already exists.
+// Search-and-pick for a party or head: recent ones as chips, "+ New" right in the same field, a warning when a similar name already exists.
 export default function Picker({ accounts, kinds, newKind, value, onChange, reloadAccounts, showBalance }) {
   const [q, setQ] = useState(''); const [adding, setAdding] = useState(null); const [err, setErr] = useState(''); const [kind, setKind] = useState(newKind || 'customer');
   const list = useMemo(() => accounts.filter((a) => kinds.includes(a.kind) && a.active), [accounts, kinds]);
@@ -34,7 +34,7 @@ export default function Picker({ accounts, kinds, newKind, value, onChange, relo
       <input type="search" data-testid="picker-search" placeholder={t('search')} value={q} onChange={(e) => { setQ(e.target.value); setAdding(null); setErr(''); }} autoComplete="off" />
       {!q && recent.length > 0 && <div className="rj-chips"><small>{t('recent')}</small>{recent.map((a) => <button type="button" key={a.id} className="rj-chip" onClick={() => pick(a)}>{a.name}</button>)}</div>}
       {found.map((a) => <button type="button" key={a.id} className="rj-opt" onClick={() => pick(a)}><span>{a.name}</span>{showBalance && a.balance !== undefined && <small>{inr(a.balance, { decimals: false })}</small>}</button>)}
-      {q.trim().length > 0 && !exact && !adding && <button type="button" className="rj-opt new" onClick={() => create(false)}>＋ {t('create_named', { name: q.trim() })}</button>}
+      {q.trim().length > 0 && !exact && !adding && <button type="button" className="rj-opt new" onClick={() => create(false)}>+ {t('create_named', { name: q.trim() })}</button>}
       {!newKind && q.trim().length > 0 && !exact && <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="kind">{kinds.map((k) => <option key={k} value={k}>{t(k === 'customer' ? 'customer' : k === 'supplier' ? 'supplier' : k === 'staff' ? 'staff_acc' : k === 'expense' ? 'heads' : k)}</option>)}</select>}
       {adding?.similar && (
         <div className="rj-warn">{t('similar', { names: adding.similar.join(', ') })}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { rj } from './rapi.js';
 import { t } from './i18n.js';
+import Icon from './Icon.jsx';
 
 // Deleting an entry asks for the delete PIN. The owner sets the PIN here the first time.
 export default function DeleteDialog({ id, title, role, hasPin, onClose, onDone, reloadMe }) {
@@ -21,7 +22,7 @@ export default function DeleteDialog({ id, title, role, hasPin, onClose, onDone,
   return (
     <div className="rj-modal rj-modal-top" role="dialog" aria-modal="true" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="rj-sheet rj-delete" onKeyDown={go}>
-        <div className="rj-del-ico">🗑</div>
+        <div className="rj-del-ico"><Icon n="trash" size={28} /></div>
         <h3>{t('delete_entry')}</h3>
         {title && <p className="rj-muted rj-center">{title}</p>}
         {needSet && role !== 'owner' ? <p className="rj-warn">{t('no_delete_pin_owner')}</p> : needSet ? (
@@ -36,7 +37,7 @@ export default function DeleteDialog({ id, title, role, hasPin, onClose, onDone,
             <p className="rj-hint">{t('delete_warn')}</p>
             <input autoFocus type="password" inputMode="numeric" autoComplete="off" placeholder={t('enter_pin')} value={pin} data-testid="delete-pin" onChange={(e) => setPin(digits(e.target.value))} />
             <input placeholder={t('reason') + ' (' + t('optional') + ')'} value={reason} onChange={(e) => setReason(e.target.value)} />
-            <button className="rj-btn danger big" disabled={busy || pin.length < 4} data-testid="delete-go" onClick={del}>🗑 {t('delete')}</button>
+            <button className="rj-btn danger big" disabled={busy || pin.length < 4} data-testid="delete-go" onClick={del}><Icon n="trash" />{t('delete')}</button>
           </>)}
         {err && <p className="rj-err" role="alert">{err}</p>}
         <button className="rj-link" onClick={onClose}>{t('cancel')}</button>
