@@ -4,6 +4,34 @@
   ],
   "rewrites": [
     {
+      "source": "/rojmel/api/connections",
+      "destination": "/api/health?conn=status&app=rojmel"
+    },
+    {
+      "source": "/rojmel/api/connections/:act",
+      "destination": "/api/health?conn=:act&app=rojmel"
+    },
+    {
+      "source": "/rojmel/api/sync/:act",
+      "destination": "/api/health?sync=:act&app=rojmel"
+    },
+    {
+      "source": "/api/connections",
+      "destination": "/api/health?conn=status"
+    },
+    {
+      "source": "/api/connections/:act",
+      "destination": "/api/health?conn=:act"
+    },
+    {
+      "source": "/api/sync/:act",
+      "destination": "/api/health?sync=:act"
+    },
+    {
+      "source": "/api/cron/outbox",
+      "destination": "/api/health?cron=1"
+    },
+    {
       "source": "/rojmel",
       "destination": "/index.html"
     },
@@ -14,6 +42,12 @@
     {
       "source": "/:code((?!api$|api/|assets/)[a-z0-9._-]+)",
       "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/outbox",
+      "schedule": "0 3 * * *"
     }
   ]
 }

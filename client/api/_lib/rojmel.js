@@ -42,6 +42,8 @@ async function who(req) {
   return { user_id: uid, biz, role: m.role, name: m.name };
 }
 
+export const rojmelWho = who;
+
 export default async function rojmel(req, res) {
   try {
     await initRojmel();

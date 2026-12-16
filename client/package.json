@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test:rojmel": "node --test \"tests/rojmel/*.test.mjs\""
+    "test:rojmel": "node --test \"tests/rojmel/*.test.mjs\"",
+    "test:sync": "node --test --test-concurrency=1 \"tests/sync/*.test.mjs\""
   },
   "dependencies": {
     "jspdf": "^4.2.1",

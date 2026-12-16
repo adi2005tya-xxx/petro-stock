@@ -1,3 +1,4 @@
+import ConnectPump from './ConnectPump.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { rj } from './rapi.js';
 import { t, typeLabel, setLang, getLang } from './i18n.js';
@@ -106,5 +107,5 @@ function Audit() {
 
 export default function Settings({ ctx }) {
   void typeLabel; void TYPES; void getLang;
-  return <><Business ctx={ctx} /><DeletePin ctx={ctx} /><QuickButtons ctx={ctx} /><People /><Accounts ctx={ctx} /><Audit /></>;
+  return <><Business ctx={ctx} /><ConnectPump /><DeletePin ctx={ctx} /><QuickButtons ctx={ctx} /><People /><Accounts ctx={ctx} /><Audit /></>;
 }
