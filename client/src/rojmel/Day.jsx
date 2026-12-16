@@ -37,7 +37,7 @@ function Row({ l, onClick, pg }) {
   return (
     <button className={'rj-ln' + (l.reversed_by ? ' void' : '') + (cash ? '' : ' nc')} onClick={(e) => { e.stopPropagation(); onClick(); }} data-id={l.id} title={tag(l) + (l.note ? ' · ' + l.note : '')}>
       <span className={'rs num ' + sd}>{r}</span><span className={'ps num ' + sd}>.{p}</span><span className="ty" aria-label={tag(l)}>{letter(l)}</span>
-      <span className="ds">{l.party || typeLabel(l.type)}{!cash && <i className="rj-ncb">{t('not_in_cash')}</i>}
+      <span className="ds">{l.party || typeLabel(l.type)}
         {l.local && l.sync === 'failed' && <small className="rj-rowerr">{t('not_saved')}: {l.error || t('sync_failed')}</small>}
         {l.local && l.sync !== 'failed' && <small className="rj-rowerr pend">{t('sync_pending')}</small>}</span>
       <span className="pgc">{pg || ''}</span>
