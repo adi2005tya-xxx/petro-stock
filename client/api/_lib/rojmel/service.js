@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { postEntry, lineView, toPaise, fromPaise, balanceOf, dayCloseDiff, countDenoms, isDate, RojmelError, TYPES, DEBIT_NATURE } from '../../../shared/rojmelEngine.js';
 import { similarNames } from '../../../shared/rojmelNames.js';
-import { hashPw } from '../users.js';
+import { hashPw, checkPw } from '../users.js';
 
 export class HttpError extends Error { constructor(status, msg, code) { super(msg); this.status = status; this.code = code || 'error'; } }
 export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -135,6 +135,42 @@ export async function reverseVoucher(q, biz, actor, voucherId, reason, { rejecti
     ents.flatMap((e) => [rid, e.account_id, e.credit, e.debit]));
   await audit(q, biz, actor.user_id, rejection ? 'reject' : 'reverse', voucherId, { date: v.date }, { reversal: rid }, reason);
   return { id: rid };
+}
+
+// A real delete (the owner asked for delete, not reverse). It needs the PIN, is refused on a locked day, and leaves a full snapshot in the audit log.
+// `undo` = the person who just entered it taking it back within 90 seconds: no PIN.
+export async function deleteVoucher(q, biz, actor, id, { pin, undo = false, reason } = {}) {
+  const v = (await q(`SELECT id, to_char(date,'YYYY-MM-DD') AS date, kind, type, mode, narration, reversed_of, created_by, created_at > now() - interval '90 seconds' AS fresh FROM rj_vouchers WHERE id=$1 AND business_id=$2`, [id, biz])).rows[0];
+  if (!v) throw new HttpError(404, 'Entry not found');
+  if (v.reversed_of) throw new HttpError(400, 'This is a reversal. Delete the original entry instead.');
+  if (['cash_short', 'cash_excess'].includes(v.type) || (await q('SELECT 1 FROM rj_day_close WHERE adjust_voucher=$1', [id])).rows.length) throw new HttpError(400, 'This entry was made by the day close. Count the cash again to change it.');
+  if (undo) { if (!(v.created_by === actor.user_id && v.fresh)) throw new HttpError(403, 'Only the person who entered it can take it back, and only just after', 'forbidden'); }
+  else {
+    if (actor.role !== 'owner' && actor.role !== 'manager') throw new HttpError(403, 'Ask the manager or owner to delete this entry', 'forbidden');
+    const biz_ = await getBusiness(q, biz); const hash = biz_.settings.delete_pin;
+    if (!hash) throw new HttpError(409, actor.role === 'owner' ? 'Set a delete PIN first' : 'The owner has not set a delete PIN yet', 'no_pin');
+    if (!/^\d{4,6}$/.test(String(pin || '')) || !checkPw(String(pin), hash)) throw new HttpError(403, 'Wrong PIN', 'pin');
+  }
+  await assertOpen(q, biz, v.date, actor, {});
+  const snap = (await q(`SELECT a.name, a.kind, e.debit::text AS debit, e.credit::text AS credit FROM rj_entries e JOIN rj_accounts a ON a.id=e.account_id WHERE e.voucher_id=$1 ORDER BY e.id`, [id])).rows;
+  const rev = (await q('SELECT id FROM rj_vouchers WHERE reversed_of=$1', [id])).rows.map((r) => r.id);
+  await q("SELECT set_config('app.allow_delete', '1', true)");
+  for (const rid of [...rev, id]) {
+    await q('DELETE FROM rj_approvals WHERE voucher_id=$1', [rid]);
+    await q('DELETE FROM rj_entries WHERE voucher_id=$1', [rid]);
+    await q('DELETE FROM rj_comments WHERE voucher_id=$1', [rid]);
+    await q('DELETE FROM rj_vouchers WHERE id=$1', [rid]);
+  }
+  await q("SELECT set_config('app.allow_delete', '', true)");
+  await audit(q, biz, actor.user_id, undo ? 'undo_delete' : 'delete', id, { date: v.date, type: v.type, mode: v.mode, note: v.narration, entries: snap, reversals_removed: rev.length }, null, reason);
+  return { ok: true };
+}
+export async function setDeletePin(q, biz, actor, { pin, current }) {
+  if (!/^\d{4,6}$/.test(String(pin || ''))) throw new HttpError(400, 'The PIN is 4 to 6 digits');
+  const cur = await getBusiness(q, biz);
+  if (cur.settings.delete_pin && !checkPw(String(current || ''), cur.settings.delete_pin)) throw new HttpError(403, 'The current PIN is wrong', 'pin');
+  await q('UPDATE rj_businesses SET settings=$2 WHERE id=$1', [biz, JSON.stringify({ ...cur.settings, delete_pin: hashPw(String(pin)) })]);
+  await audit(q, biz, actor.user_id, 'delete_pin_set', null, null, null);
 }
 
 // ---------- reading

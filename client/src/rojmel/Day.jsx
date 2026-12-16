@@ -6,6 +6,7 @@ import { qAll, qDel, qPut, flush } from './queue.js';
 import NewEntry from './NewEntry.jsx';
 import Detail from './Detail.jsx';
 import Recent, { itemLabel } from './Recent.jsx';
+import { iconFor } from './icons.js';
 import { useWide, usePhone } from './useMedia.js';
 import { postEntry, lineView, toPaise, fromPaise, TYPES } from '../../shared/rojmelEngine.js';
 
@@ -30,9 +31,10 @@ function Row({ l, onClick }) {
   const cash = isCash(l);
   return (
     <button className={'rj-row' + (l.reversed_by ? ' void' : '') + (l.reversal_of ? ' rev' : '') + (cash ? '' : ' bankline')} onClick={(e) => { e.stopPropagation(); onClick(); }} data-id={l.id}>
+      <span className={'rj-ico ' + (l.side === 'out' ? 'out' : l.side === 'in' ? 'in' : 'cr')} aria-hidden="true">{iconFor(l.type, l.side)}</span>
       <span className="rj-row-main"><b>{l.party || typeLabel(l.type)}</b>
         <small><i className={'rj-tag ' + (cash ? 'cash' : 'bank')}>{tag(l)}</i>{[l.party ? typeLabel(l.type) : null, !l.reversal_of && l.note, l.approval === 'pending' && '⏳ ' + t('pending_approval'), l.reversal_of && t('reversal'), l.reversed_by && t('reversed'), l.by, l.created_at && timeOf(l.created_at)].filter(Boolean).map((x, i) => <span key={i}> · {x}</span>)}</small></span>
-      <span className="rj-row-right"><span className={'rj-amt-' + (l.side === 'out' ? 'out' : 'in')}>{inr(l.amount, { symbol: false })}</span>
+      <span className="rj-row-right"><span className={'rj-amt-' + (l.side === 'out' ? 'out' : l.side === 'in' ? 'in' : 'cr')}>{inr(l.amount, { symbol: false })}</span>
         {l.local && <small className={'rj-sync ' + l.sync}>{l.sync === 'failed' ? '⚠ ' + t('sync_failed') : '⏳ ' + t('sync_pending')}</small>}</span>
     </button>
   );
@@ -103,7 +105,7 @@ export default function Day({ ctx }) {
   const saved = (info) => { setSheet(null); setInline(null); setUndo({ ...info, until: Date.now() + 60000 }); if (info.date !== date) setDate(info.date); load(); loadQ(); loadItems(); };
   async function undoNow() {
     const u = undo; setUndo(null);
-    try { const left = (await qAll()).find((x) => x.id === u.id); if (left) await qDel(u.id); else await rj('reverse', {}, { id: u.id, reason: 'Undo' }); } catch (e) { setErr(e.message); }
+    try { const left = (await qAll()).find((x) => x.id === u.id); if (left) await qDel(u.id); else await rj('delete', {}, { id: u.id, undo: true }); } catch (e) { setErr(e.message); }
     load(); loadQ(); loadItems();
   }
   const secs = undo ? Math.max(0, Math.ceil((undo.until - Date.now()) / 1000)) : 0;
@@ -117,15 +119,15 @@ export default function Day({ ctx }) {
     const total = isIn ? jamaTotal : naamTotal;
     return (
       <section key={side} className={'rj-pcol ' + (isIn ? 'jama' : 'naam') + (phone && tab !== side ? ' hidden' : '')} data-testid={isIn ? 'col-jama' : 'col-naam'}>
-        {!phone && <div className="rj-pcol-h"><b>{isIn ? 'JAMA' : 'NAAM'}</b><span>{isIn ? t('jama_head').split('·')[1]?.trim() : t('naam_head').split('·')[1]?.trim()}</span></div>}
+        {!phone && <div className="rj-pcol-h"><b>{isIn ? '📥 JAMA' : '📤 NAAM'}</b><span>{isIn ? t('jama_head').split('·')[1]?.trim() : t('naam_head').split('·')[1]?.trim()}</span></div>}
         <div className="rj-pcol-body" data-testid={isIn ? 'body-jama' : 'body-naam'} onClick={(e) => { if (e.target === e.currentTarget) startAdd(side); }}>
           {isIn && (
             <div className="rj-open" data-testid="pichli">
-              <span><b>{t('pichli')}</b>{!d.prev_locked && <small className="rj-warnline">⚠ {t('prev_not_closed')}</small>}</span>
+              <span className="rj-open-l"><span className="rj-ico grey" aria-hidden="true">🔖</span><span><b>{t('pichli')}</b>{!d.prev_locked && <small className="rj-warnline">⚠ {t('prev_not_closed')}</small>}</span></span>
               <span className="rj-open-amt">{inr(d.opening, { symbol: false })}</span>
             </div>)}
           {rows.map((l) => <Row key={l.id} l={l} onClick={() => open(l)} />)}
-          {!isIn && closed && counted !== null && <div className="rj-open aaj" data-testid="aaj"><span><b>{t('aaj')}</b></span><span className="rj-open-amt">{inr(fromPaise(counted), { symbol: false })}</span></div>}
+          {!isIn && closed && counted !== null && <div className="rj-open aaj" data-testid="aaj"><span className="rj-open-l"><span className="rj-ico grey" aria-hidden="true">🔒</span><b>{t('aaj')}</b></span><span className="rj-open-amt">{inr(fromPaise(counted), { symbol: false })}</span></div>}
           {inline && inline.side === side && <NewEntry key={inline.n} inline ctx={{ ...ctx, lines: d.lines }} preset={inline.preset} onClose={() => setInline(null)} onSaved={saved} onExpand={(p) => { setInline(null); setSheet(p); }} />}
           {canAdd && !inline && !rows.length && <p className="rj-muted rj-empty">{t(isIn ? 'nothing_in' : 'nothing_out')}</p>}
           {canAdd && !inline && wide && <button type="button" className="rj-addrow" data-testid={isIn ? 'add-jama' : 'add-naam'} onClick={(e) => { e.stopPropagation(); startAdd(side); }}>＋ {isIn ? t('aaya') : t('gaya')} <kbd>{isIn ? 'J' : 'N'}</kbd></button>}
@@ -175,7 +177,7 @@ export default function Day({ ctx }) {
 
       {phone && canAdd && <button className="rj-fab noprint" data-testid="fab" aria-label={t('new_entry')} onClick={() => startAdd(tab)}>＋</button>}
       {sheet && <NewEntry ctx={{ ...ctx, lines: d.lines }} preset={sheet} items={items} onClose={() => setSheet(null)} onSaved={saved} />}
-      {detail && <Detail id={detail.id} line={detail} role={role} onClose={() => setDetail(null)} onChanged={() => { load(); loadItems(); }} />}
+      {detail && <Detail id={detail.id} line={detail} role={role} hasPin={me.business.has_delete_pin} reloadMe={ctx.reloadMe} onClose={() => setDetail(null)} onChanged={() => { load(); loadItems(); }} />}
       {reopen !== null && (
         <div className="rj-modal" onMouseDown={(e) => e.target === e.currentTarget && setReopen(null)}><div className="rj-sheet">
           <div className="rj-sheet-h"><b>{t('reopen_day')}</b><button className="rj-x" onClick={() => setReopen(null)}>×</button></div>

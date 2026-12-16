@@ -158,7 +158,11 @@ CREATE TABLE IF NOT EXISTS rj_audit_log (
 CREATE INDEX IF NOT EXISTS rj_audit_idx ON rj_audit_log (business_id, at DESC);
 
 CREATE OR REPLACE FUNCTION rj_frozen() RETURNS trigger AS $f$
-BEGIN RAISE EXCEPTION 'Posted entries cannot be changed or deleted. Reverse the voucher instead.'; END $f$ LANGUAGE plpgsql;
+BEGIN
+  -- the only way a posted entry goes away: a PIN-checked delete in the API, which sets app.allow_delete for that one transaction. Updates are never allowed.
+  IF TG_OP = 'DELETE' AND current_setting('app.allow_delete', true) = '1' THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'Posted entries cannot be changed. Delete the entry with the PIN instead.';
+END $f$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS rj_vouchers_frozen ON rj_vouchers;
 CREATE TRIGGER rj_vouchers_frozen BEFORE UPDATE OR DELETE ON rj_vouchers FOR EACH ROW EXECUTE FUNCTION rj_frozen();
 DROP TRIGGER IF EXISTS rj_entries_frozen ON rj_entries;

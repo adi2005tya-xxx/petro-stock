@@ -30,7 +30,7 @@ const hdr = (req, k) => String(req.headers[k] || req.headers[k.toLowerCase()] ||
 const ALL = ['owner', 'manager', 'staff', 'ca'], OM = ['owner', 'manager'], WRITERS = ['owner', 'manager', 'staff'];
 // who may do what (checked on the server for every call)
 const GET_ROLES = { me: ALL, day: ALL, accounts: ALL, voucher: ALL, suggest: WRITERS, register: OM, statement: OM, close: OM, audit: ['owner'], users: ['owner'] };
-const POST_ROLES = { add: WRITERS, sync: WRITERS, reverse: WRITERS, decide: OM, day_submit: OM, day_lock: ['owner'], day_reopen: ['owner'], settings: ['owner'], user_add: ['owner'], user_update: ['owner'], account_add: WRITERS, account_edit: OM, pin_toggle: ['owner'] };
+const POST_ROLES = { add: WRITERS, sync: WRITERS, reverse: WRITERS, decide: OM, day_submit: OM, day_lock: ['owner'], day_reopen: ['owner'], settings: ['owner'], user_add: ['owner'], user_update: ['owner'], account_add: WRITERS, account_edit: OM, pin_toggle: ['owner'], delete: WRITERS, set_delete_pin: ['owner'] };
 
 async function who(req) {
   let uid = null;
@@ -82,7 +82,7 @@ export default async function rojmel(req, res) {
       if (act === 'me') return res.json(await run(async (q) => {
         const biz = await S.getBusiness(q, a.biz), accounts = await S.accountList(q, a.biz, { balances: a.role !== 'staff' });
         const all = biz.settings.quick && biz.settings.quick.length ? biz.settings.quick : S.quickFor(biz.type), quick = all.filter((x) => !x.roles || !x.roles.length || x.roles.includes(a.role));
-        return { user: { id: a.user_id, name: a.name, role: a.role }, business: { ...biz, settings: undefined }, quick, quick_all: a.role === 'owner' ? all : undefined, accounts, books_start: biz.settings.books_start || null, today: S.todayIST() };
+        return { user: { id: a.user_id, name: a.name, role: a.role }, business: { ...biz, settings: undefined, has_delete_pin: !!biz.settings.delete_pin }, quick, quick_all: a.role === 'owner' ? all : undefined, accounts, books_start: biz.settings.books_start || null, today: S.todayIST() };
       }));
       if (act === 'accounts') return res.json({ accounts: await run((q) => S.accountList(q, a.biz, { balances: a.role !== 'staff' })) });
       if (act === 'day') {
@@ -128,6 +128,13 @@ export default async function rojmel(req, res) {
       if (a.role === 'staff' && !(d.created_by === a.user_id && d.fresh)) throw new HttpError(403, 'Ask the manager or owner to reverse this entry', 'forbidden');
       return S.reverseVoucher(q, a.biz, a, String(b.id), b.reason || (a.role === 'staff' ? 'Undo' : ''));
     }));
+    if (act === 'delete') {
+      const key = 'del|' + a.biz + '|' + a.user_id;
+      if (!b.undo && guard(key)) throw new HttpError(429, 'Too many wrong PINs. Try again in 10 minutes.', 'rate');
+      try { const r = await run((q) => S.deleteVoucher(q, a.biz, a, String(b.id || ''), { pin: b.pin, undo: !!b.undo, reason: b.reason })); fails.delete(key); return res.json(r); }
+      catch (e) { if (e.code === 'pin') fail(key); throw e; }
+    }
+    if (act === 'set_delete_pin') { await run((q) => S.setDeletePin(q, a.biz, a, b)); return res.json({ ok: true }); }
     if (act === 'decide') return res.json(await run(async (q) => { await S.decide(q, a.biz, a, String(b.id || ''), !!b.approve, b.note); return { ok: true }; }));
     if (act === 'day_submit') return res.json(await run((q) => S.submitClose(q, a.biz, a, b)));
     if (act === 'day_lock') { if (!isDate(b.date)) throw new HttpError(400, 'Pick a valid date'); return res.json(await run((q) => S.lockDay(q, a.biz, a, b.date))); }
@@ -171,6 +178,7 @@ async function createBusiness(b) {
     const bz = (await q(`INSERT INTO rj_businesses (name, type, language, financial_year_start, settings) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [name, type, language, fyStart(start), JSON.stringify({ books_start: start })])).rows[0].id;
     await S.seedBusiness(q, bz, { type, start_date: start, cash, banks, parties });
     const uid = await S.addUser(q, bz, { name: o.name, phone: ph || ('9' + String(Date.now()).slice(-9)), role: 'owner', pin: o.pin });
+    if (/^\d{4,6}$/.test(String(o.pin || ''))) await q('UPDATE rj_businesses SET settings = settings || $2::jsonb WHERE id=$1', [bz, JSON.stringify({ delete_pin: hashPw(String(o.pin)) })]);
     await S.audit(q, bz, uid, 'business_created', null, null, { name, type });
     return { business_id: bz, user_id: uid, token: LOGIN_REQUIRED() ? signTok(uid) : null };
   });

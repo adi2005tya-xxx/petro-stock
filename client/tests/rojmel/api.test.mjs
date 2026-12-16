@@ -81,10 +81,10 @@ test('50 mixed entries: every voucher balanced, cash / bank / party balances equ
 
 test('database rules hold even against raw SQL: unbalanced, edited, deleted', async () => {
   const a = await shop('Rules'); const r = await add(a, { type: 'sale', amount: '10' });
-  await assert.rejects(() => db.query(`UPDATE rj_entries SET debit=99 WHERE voucher_id=$1`, [r.d.id]), /Reverse the voucher/);
-  await assert.rejects(() => db.query(`DELETE FROM rj_entries WHERE voucher_id=$1`, [r.d.id]), /Reverse the voucher/);
-  await assert.rejects(() => db.query(`UPDATE rj_vouchers SET narration='x' WHERE id=$1`, [r.d.id]), /Reverse the voucher/);
-  await assert.rejects(() => db.query(`DELETE FROM rj_vouchers WHERE id=$1`, [r.d.id]), /Reverse the voucher/);
+  await assert.rejects(() => db.query(`UPDATE rj_entries SET debit=99 WHERE voucher_id=$1`, [r.d.id]), /Delete the entry with the PIN/);
+  await assert.rejects(() => db.query(`DELETE FROM rj_entries WHERE voucher_id=$1`, [r.d.id]), /Delete the entry with the PIN/);
+  await assert.rejects(() => db.query(`UPDATE rj_vouchers SET narration='x' WHERE id=$1`, [r.d.id]), /Delete the entry with the PIN/);
+  await assert.rejects(() => db.query(`DELETE FROM rj_vouchers WHERE id=$1`, [r.d.id]), /Delete the entry with the PIN/);
   const cash = a.acc('Cash'), sales = a.acc('Sales'), id = crypto.randomUUID();
   await db.query('BEGIN');
   await db.query(`INSERT INTO rj_vouchers (id, business_id, date, kind) VALUES ($1,$2,'2026-12-02','sales')`, [id, a.biz]);
@@ -294,4 +294,49 @@ test('register and party statement (khata)', async () => {
   assert.deepEqual(st.entries.map((e) => [e.date, e.balance]), [['2026-12-03', '2000.00'], ['2026-12-04', '1700.00']]);
   const sg = (await get('statement', a, { party: gupta })).d; assert.deepEqual([sg.balance, sg.direction], ['800.00', 'to_give']);
   assert.equal((await get('statement', a, { party: a.acc('Cash') })).s, 404); assert.equal((await get('statement', await shop('Other'), { party: sharma })).s, 404);
+});
+
+test('delete (not reverse): PIN required, locked days refuse, reversal goes with it, audit keeps a snapshot, undo needs no PIN', async () => {
+  const a = await shop('Delete'); const d = '2026-12-02';
+  const sharma = a.acc('Sharma Traders'), rent = a.acc('Rent');
+  const e1 = (await add(a, { type: 'sale', date: d, amount: '400' })).d.id, e2 = (await add(a, { type: 'collect', party_id: sharma, date: d, amount: '300' })).d.id;
+  assert.equal((await post('delete', a, { id: e1, pin: '1234' })).d.code, 'no_pin');                                   // no PIN set yet
+  assert.equal((await post('set_delete_pin', a, { pin: '12' })).s, 400);
+  assert.equal((await post('set_delete_pin', a, { pin: '4321' })).s, 200); assert.equal((await get('me', a)).d.business.has_delete_pin, true);
+  assert.equal((await post('set_delete_pin', a, { pin: '9999', current: '0000' })).d.code, 'pin');                       // changing it needs the old one
+  assert.equal((await post('set_delete_pin', a, { pin: '9999', current: '4321' })).s, 200);
+  assert.equal((await post('delete', a, { id: e1, pin: '4321' })).d.code, 'pin'); assert.equal((await post('delete', a, { id: e1 })).d.code, 'pin');
+  assert.equal((await day(a, d)).closing, '5700.00');
+  assert.equal((await post('delete', a, { id: e1, pin: '9999' })).s, 200);
+  let v = await day(a, d); assert.equal(v.lines.length, 1); assert.equal(v.closing, '5300.00');                         // really gone: no reversal line either
+  assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM rj_vouchers WHERE id=$1', [e1])).rows[0].n, 0);
+  assert.equal((await get('statement', a, { party: sharma })).d.balance, '1200.00');
+  const log = (await get('audit', a)).d.log.find((l) => l.action === 'delete'); assert.ok(log); assert.equal(log.voucher_id, e1);
+  const snap = (await db.query(`SELECT before FROM rj_audit_log WHERE action='delete' AND voucher_id=$1`, [e1])).rows[0].before; assert.equal(snap.type, 'sale'); assert.equal(snap.entries.length, 2);
+  // an entry that was reversed: deleting the original removes the reversal too
+  const e3 = (await add(a, { type: 'expense', party_id: rent, date: d, amount: '50' })).d.id; await post('reverse', a, { id: e3, reason: 'x' });
+  assert.equal((await day(a, d)).lines.length, 3); assert.equal((await post('delete', a, { id: e3, pin: '9999' })).s, 200); assert.equal((await day(a, d)).lines.length, 1);
+  // a reversal itself, and the day close's own journal, cannot be deleted on their own
+  const e4 = (await add(a, { type: 'sale', date: d, amount: '10' })).d.id; const r4 = (await post('reverse', a, { id: e4, reason: 'x' })).d.id;
+  assert.equal((await post('delete', a, { id: r4, pin: '9999' })).s, 400);
+  await post('day_submit', a, { date: d, counted: '5290', reason: 'short' }); const adj = (await day(a, d)).lines.find((l) => l.type === 'cash_short');
+  assert.equal((await post('delete', a, { id: adj.id, pin: '9999' })).s, 400);
+  // locked day: refused; reopen, then it works
+  await post('day_submit', a, { date: d, counted: (await day(a, d)).closing, reason: '' }); await post('day_lock', a, { date: d });
+  assert.equal((await post('delete', a, { id: e2, pin: '9999' })).d.code, 'locked'); await post('day_reopen', a, { date: d, reason: 'fix' }); assert.equal((await post('delete', a, { id: e2, pin: '9999' })).s, 200);
+  // roles: staff cannot delete; the creator can undo a fresh entry without a PIN; a manager needs the PIN
+  const staff = (await post('user_add', a, { name: 'S', phone: '9101010101', role: 'staff' })).d.id, mgr = (await post('user_add', a, { name: 'M', phone: '9202020202', role: 'manager' })).d.id;
+  const S = { user: staff, biz: a.biz }, M = { user: mgr, biz: a.biz };
+  const mine = (await add(S, { type: 'sale', date: today, amount: '9' })).d.id, theirs = (await add(a, { type: 'sale', date: today, amount: '8' })).d.id;
+  assert.equal((await post('delete', S, { id: theirs, pin: '9999' })).s, 403); assert.equal((await post('delete', S, { id: theirs, undo: true })).s, 403); assert.equal((await post('delete', S, { id: mine, pin: '9999' })).s, 403);
+  assert.equal((await post('delete', S, { id: mine, undo: true })).s, 200);
+  assert.equal((await post('delete', M, { id: theirs })).d.code, 'pin'); assert.equal((await post('delete', M, { id: theirs, pin: '9999' })).s, 200);
+  assert.equal((await post('set_delete_pin', M, { pin: '1111' })).s, 403);
+  assert.equal((await post('delete', a, { id: crypto.randomUUID(), pin: '9999' })).s, 404);
+  // the database itself still refuses updates and deletes that do not come through the API
+  const x = (await add(a, { type: 'sale', date: today, amount: '3' })).d.id;
+  await assert.rejects(() => db.query('DELETE FROM rj_entries WHERE voucher_id=$1', [x]), /Posted entries cannot be changed/); await assert.rejects(() => db.query(`UPDATE rj_vouchers SET narration='z' WHERE id=$1`, [x]), /Posted entries cannot be changed/);
+  // wrong PINs lock the delete for a while
+  for (let i = 0; i < 6; i++) await post('delete', a, { id: x, pin: '0000' });
+  assert.equal((await post('delete', a, { id: x, pin: '9999' })).d.code, 'rate');
 });

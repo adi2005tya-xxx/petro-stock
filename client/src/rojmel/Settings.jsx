@@ -84,6 +84,20 @@ function QuickButtons({ ctx }) {
   );
 }
 
+function DeletePin({ ctx }) {
+  const has = ctx.business.has_delete_pin; const [cur, setCur] = useState(''); const [a, setA] = useState(''); const [b, setB] = useState(''); const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
+  const d = (v) => v.replace(/\D/g, '').slice(0, 6);
+  const save = async () => { setErr(''); setMsg(''); if (!/^\d{4,6}$/.test(a)) return setErr(t('pin_digits')); if (a !== b) return setErr(t('pin_mismatch')); try { await rj('set_delete_pin', {}, { pin: a, current: cur }); setCur(''); setA(''); setB(''); setMsg(t('saved')); ctx.reloadMe(); } catch (e) { setErr(e.code === 'pin' ? t('wrong_pin') : e.message); } };
+  return (
+    <div className="rj-card"><h3>🔐 {t('delete_pin_section')}</h3><p className="rj-hint">{t('set_pin_first')}</p>
+      {has && <input type="password" inputMode="numeric" placeholder={t('current_pin')} value={cur} data-testid="cur-pin" onChange={(e) => setCur(d(e.target.value))} />}
+      <div className="rj-two"><input type="password" inputMode="numeric" placeholder={t('new_pin')} value={a} data-testid="set-pin-a" onChange={(e) => setA(d(e.target.value))} /><input type="password" inputMode="numeric" placeholder={t('repeat_pin')} value={b} data-testid="set-pin-b" onChange={(e) => setB(d(e.target.value))} /></div>
+      {err && <p className="rj-err">{err}</p>}{msg && <p className="rj-ok">{msg}</p>}
+      <div className="rj-actions"><button className="rj-btn pri" data-testid="set-pin-save" onClick={save}>{has ? t('change_pin') : t('set_pin')}</button></div>
+    </div>
+  );
+}
+
 function Audit() {
   const [log, setLog] = useState(null); useEffect(() => { rj('audit').then((x) => setLog(x.log)).catch(() => setLog([])); }, []);
   return <div className="rj-card"><h3>{t('audit')}</h3>{!log ? <p className="rj-muted">{t('loading')}</p> : log.slice(0, 60).map((l) => <div key={l.id} className="rj-hist"><b>{l.action}</b> · {l.by || '—'} · {dateTimeOf(l.at)}{l.reason ? ' · ' + l.reason : ''}</div>)}</div>;
@@ -91,5 +105,5 @@ function Audit() {
 
 export default function Settings({ ctx }) {
   void typeLabel; void TYPES; void getLang;
-  return <><Business ctx={ctx} /><QuickButtons ctx={ctx} /><People /><Accounts ctx={ctx} /><Audit /></>;
+  return <><Business ctx={ctx} /><DeletePin ctx={ctx} /><QuickButtons ctx={ctx} /><People /><Accounts ctx={ctx} /><Audit /></>;
 }

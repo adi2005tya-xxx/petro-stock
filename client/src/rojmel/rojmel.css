@@ -180,3 +180,44 @@
 
 /* the undo bar is an ordinary row under the header: never floats over the header, the totals or the navigation */
 .rj-undo{position:static!important;left:auto!important;right:auto!important;width:auto!important;margin:0;max-width:none}
+
+/* ===== friendlier look: icons, soft cards instead of a ruled sheet ===== */
+.rj-ico{flex:0 0 auto;width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:20px;background:#eef1f5}
+.rj-ico.in{background:#e3f5ea}.rj-ico.out{background:#fde5e2}.rj-ico.cr{background:#fff0d6}.rj-ico.grey{background:#e2e6ec}.rj-ico.sm{width:30px;height:30px;font-size:16px}
+.rj-paper{border:0;background:transparent;gap:14px;border-radius:0}
+.rj-pcol,.rj-pcol.naam{border:1px solid var(--rj-line);border-left:1px solid var(--rj-line);border-radius:20px;box-shadow:0 2px 10px rgba(15,23,42,.06);overflow:hidden}
+.rj-pcol-h{border-bottom:0;padding:14px 16px;font-size:16px}.rj-pcol.jama .rj-pcol-h{background:#e8f6ee}.rj-pcol.naam .rj-pcol-h{background:#fdecea}
+.rj-pcol-body{padding:8px 10px;gap:6px}
+.rj-pcol-body .rj-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:0;border-radius:14px;background:#f8fafc;margin:0}
+.rj-pcol-body .rj-row:hover{background:#eef3ff}.rj-pcol-body .rj-row.rev{background:#f3f4f7}
+.rj-pcol-total{border-top:0;padding:14px 16px;font-size:19px}.rj-pcol.jama .rj-pcol-total{background:#e8f6ee;color:#0b5f2f}.rj-pcol.naam .rj-pcol-total{background:#fdecea;color:#a32016}
+.rj-day.locked .rj-pcol-total{background:#e2e6ec;color:#334155}.rj-day.locked .rj-pcol-h{background:#e2e6ec}
+.rj-open{display:flex;align-items:center;border-radius:14px;margin:0;padding:10px 12px;font-style:normal;background:#eef1f5}.rj-open-l{display:flex;align-items:center;gap:12px}.rj-open.aaj{background:#e8eefc}
+.rj-addrow{border-radius:14px;border:2px dashed var(--rj-line);margin-top:auto}
+.rj-ritem-main{gap:10px;justify-content:flex-start;padding:10px;border-radius:14px}.rj-ritem-main .rj-rlabel{flex:1;min-width:0}.rj-ritem-main small{margin-left:auto}.rj-ritem-main.other{justify-content:flex-start}
+.rj-recent{border-radius:20px;box-shadow:0 2px 10px rgba(15,23,42,.06)}.rj-recent h3{font-size:12px;letter-spacing:.06em}
+.rj-dayhead{border-radius:20px;box-shadow:0 2px 10px rgba(15,23,42,.05)}
+/* delete dialog */
+.rj-modal-top{z-index:60}.rj-delete{align-items:stretch;text-align:center}.rj-delete h3{margin:0}.rj-del-ico{font-size:38px;text-align:center}.rj-center{text-align:center;margin:0}
+.rj-delete input{text-align:center;font-size:20px;letter-spacing:.2em}.rj-delete input[placeholder*="eason"]{letter-spacing:0;font-size:15px}
+.rj-btn.sm{padding:6px 10px;font-size:13px;border-radius:10px}
+/* khata: the credit page of the pump app, in Rojmel's colours */
+.rj-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.rj-tile{gap:2px;padding:12px}.rj-tile small{color:var(--rj-mut);font-weight:700}.rj-tile b{font-size:22px;letter-spacing:-.02em}
+.rj-tile.debt{border-top:4px solid var(--rj-out)}.rj-tile.debt b{color:var(--rj-out)}.rj-tile.paid{border-top:4px solid var(--rj-in)}.rj-tile.paid b{color:var(--rj-in)}
+.rj-av{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:800}
+.rj-prow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid #eef1f8;background:none;padding:12px 2px;font:inherit;color:inherit;cursor:pointer;min-width:0}.rj-prow:hover{background:#f8fafc}
+.rj-who{display:flex;align-items:center;gap:12px;min-width:0}.rj-who>span:last-child{display:flex;flex-direction:column;min-width:0}.rj-who b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rj-who small{color:var(--rj-mut)}
+.rj-prow>b{display:flex;flex-direction:column;align-items:flex-end;font-size:17px}.rj-prow>b small{font-size:11px;font-weight:700;color:var(--rj-mut)}.neg{color:var(--rj-out)}.pos{color:var(--rj-in)}
+.rj-emptyst{display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 0;color:var(--rj-mut);text-align:center}.rj-emptyst b{font-size:40px}
+.rj-search{flex:1}.rj-picked-h{display:flex;align-items:center;gap:14px}.rj-picked-h h3{margin:0}
+.rj-headline{margin:0;font-size:28px;letter-spacing:-.02em}
+.rj-record{display:flex;flex-direction:column;gap:10px;border:1px solid var(--rj-line);border-radius:16px;padding:12px;background:#f8fafc}
+.rj-colpick{display:flex;flex-direction:column;gap:6px}.rj-ledger td.nw{white-space:nowrap}.rj-ledger tbody tr{cursor:default}.rj-ledger td small{color:var(--rj-mut)}
+.rj-khata{display:flex;flex-direction:column;gap:12px}
+@media(max-width:480px){.rj-tile b{font-size:18px}.rj-tile small{font-size:11px}}
+/* print keeps the plain ruled paper */
+@media print{
+  .rj-pcol,.rj-pcol.naam{border:1.5px solid #000!important;border-radius:0!important;box-shadow:none!important}.rj-pcol.naam{border-left:1.5px solid #000!important}.rj-paper{gap:0!important}
+  .rj-pcol-h,.rj-pcol.jama .rj-pcol-h,.rj-pcol.naam .rj-pcol-h,.rj-pcol-total,.rj-pcol.jama .rj-pcol-total,.rj-pcol.naam .rj-pcol-total{background:#fff!important;color:#000!important;border-bottom:1.5px solid #000}.rj-pcol-total{border-top:1.5px solid #000!important;border-bottom:0}
+  .rj-pcol-body .rj-row{background:#fff!important;border-radius:0;border-bottom:1px dotted #999;padding:4px 2px!important}.rj-ico{display:none}.rj-open{background:#f0f0f0!important;border-radius:0}
+}

@@ -1,5 +1,6 @@
 import { t, typeLabel } from './i18n.js';
 import { inr } from './fmt.js';
+import { iconFor } from './icons.js';
 
 // "Sharma · Udhar received", "Today's sales (Cash)": the action and the party together
 export function itemLabel(i) {
@@ -16,11 +17,11 @@ export default function Recent({ items, onPick, onOther, canPin, onPin, disabled
       {items.map((i, n) => (
         <div key={i.key} className={'rj-ritem' + (i.pinned ? ' pinned' : '')}>
           <button type="button" className="rj-ritem-main" data-testid={'recent-' + n} data-key={i.key} disabled={disabled} onClick={() => onPick(i)}>
-            <span>{itemLabel(i)}</span>{i.last_amount && <small>{inr(i.last_amount, { decimals: false })}</small>}
+            <span className="rj-ico sm" aria-hidden="true">{iconFor(i.type, i.direction)}</span><span className="rj-rlabel">{itemLabel(i)}</span>{i.last_amount && <small>{inr(i.last_amount, { decimals: false })}</small>}
           </button>
           {canPin && <button type="button" className="rj-pin" aria-label="pin" data-testid={'pin-' + n} onClick={() => onPin(i)}>{i.pinned ? '📌' : '📍'}</button>}
         </div>))}
-      <button type="button" className="rj-ritem-main other" data-testid="recent-other" disabled={disabled} onClick={onOther}>＋ {t('other_entry')}</button>
+      <button type="button" className="rj-ritem-main other" data-testid="recent-other" disabled={disabled} onClick={onOther}><span className="rj-ico sm" aria-hidden="true">＋</span><span className="rj-rlabel">{t('other_entry')}</span></button>
     </aside>
   );
 }

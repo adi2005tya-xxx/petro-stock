@@ -3,16 +3,18 @@ import { rj } from './rapi.js';
 import { t, typeLabel } from './i18n.js';
 import { inr, dateTimeOf, niceDate } from './fmt.js';
 import { getLang } from './i18n.js';
+import DeleteDialog from './Delete.jsx';
+import { iconFor } from './icons.js';
 
-export default function Detail({ id, line, role, onClose, onChanged }) {
-  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [why, setWhy] = useState(null); const [busy, setBusy] = useState(false);
+export default function Detail({ id, line, role, hasPin, reloadMe, onClose, onChanged }) {
+  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [del, setDel] = useState(false); const [busy, setBusy] = useState(false);
   useEffect(() => { rj('voucher', { id }).then(setD).catch((e) => setErr(e.message)); }, [id]);
-  const v = d?.voucher; const canReverse = v && !d.locked && !v.reversed_by && !v.reversed_of && (role === 'owner' || role === 'manager');
+  const v = d?.voucher; const canDelete = v && !d.locked && !v.reversed_of && !['cash_short', 'cash_excess'].includes(v.type) && (role === 'owner' || role === 'manager');
   const act = async (fn) => { setBusy(true); setErr(''); try { await fn(); onChanged(); onClose(); } catch (e) { setErr(e.message); setBusy(false); } };
   return (
     <div className="rj-modal" role="dialog" aria-modal="true" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="rj-sheet">
-        <div className="rj-sheet-h"><b>{typeLabel(line.type) || t('details')}</b><button className="rj-x" onClick={onClose} aria-label={t('close')}>×</button></div>
+        <div className="rj-sheet-h"><b>{iconFor(line.type, line.side)} {typeLabel(line.type) || t('details')}</b><button className="rj-x" onClick={onClose} aria-label={t('close')}>×</button></div>
         <div className={'rj-detail-amt ' + line.side}>{inr(line.amount)}</div>
         {!d && !err && <p className="rj-muted">{t('loading')}</p>}
         {v && (
@@ -32,12 +34,10 @@ export default function Detail({ id, line, role, onClose, onChanged }) {
         {err && <p className="rj-err">{err}</p>}
         {v?.approval === 'pending' && (role === 'owner' || role === 'manager') && !d.locked && (
           <div className="rj-actions"><button className="rj-btn danger" disabled={busy} onClick={() => act(() => rj('decide', {}, { id, approve: false, note: 'Rejected' }))}>{t('reject')}</button><button className="rj-btn pri" disabled={busy} onClick={() => act(() => rj('decide', {}, { id, approve: true }))}>{t('approve')}</button></div>)}
-        {canReverse && (why === null
-          ? <button className="rj-btn danger" onClick={() => setWhy('')}>{t('reverse')}</button>
-          : <div className="rj-reverse"><input autoFocus placeholder={t('reason_for_reverse')} value={why} onChange={(e) => setWhy(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && why.trim() && act(() => rj('reverse', {}, { id, reason: why }))} />
-            <button className="rj-btn danger" disabled={busy || !why.trim()} onClick={() => act(() => rj('reverse', {}, { id, reason: why }))}>{t('reverse')}</button></div>)}
+        {canDelete && <button className="rj-btn danger" data-testid="delete-entry" onClick={() => setDel(true)}>🗑 {t('delete_entry')}</button>}
         {d?.locked && <p className="rj-muted">🔒 {t('locked_msg')}</p>}
       </div>
+      {del && <DeleteDialog id={id} title={`${typeLabel(line.type)} · ${inr(line.amount)}${line.party ? ' · ' + line.party : ''}`} role={role} hasPin={hasPin} reloadMe={reloadMe} onClose={() => setDel(false)} onDone={() => { onChanged(); onClose(); }} />}
     </div>
   );
 }

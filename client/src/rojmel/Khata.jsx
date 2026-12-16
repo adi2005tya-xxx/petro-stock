@@ -1,45 +1,140 @@
 import { useCallback, useEffect, useState } from 'react';
 import { rj } from './rapi.js';
-import { t, typeLabel } from './i18n.js';
-import { inr, niceDate } from './fmt.js';
-import { getLang } from './i18n.js';
-import NewEntry from './NewEntry.jsx';
+import { t, typeLabel, getLang } from './i18n.js';
+import { inr, niceDate, newId, engineCtx } from './fmt.js';
+import { qPut, flush, qAll } from './queue.js';
+import { postEntry, RojmelError } from '../../shared/rojmelEngine.js';
+import DeleteDialog from './Delete.jsx';
+import { iconFor } from './icons.js';
 
-// Khata: every party's balance (Baaki) and the statement of one party
-function Statement({ id, ctx, onBack }) {
-  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [sheet, setSheet] = useState(null);
+// Khata: the same layout as the credit page of the petrol pump app (tiles, search + Owing/All, people rows with avatars, a record box, a ledger table with hideable columns)
+const COLORS = ['#1e3a8a', '#0f766e', '#b45309', '#7c3aed', '#be123c', '#0369a1', '#4d7c0f', '#a21caf'];
+export function Avatar({ name, size = 44 }) {
+  const h = [...String(name)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return <span className="rj-av" style={{ width: size, height: size, background: COLORS[h % COLORS.length], fontSize: size * 0.42 }} aria-hidden="true">{String(name).trim().charAt(0).toUpperCase()}</span>;
+}
+const COLS = [['desc', 'details'], ['mode', 'mode'], ['by', 'by_who'], ['debit', 'debit'], ['credit', 'credit'], ['bal', 'baaki']];
+const get = (a) => (a.nature === 'asset' ? Number(a.balance) : -Number(a.balance));            // positive = they owe us
+
+function PartyForm({ party, onClose, onSaved }) {
+  const [f, setF] = useState({ name: party?.name || '', phone: party?.phone || '', kind: party?.kind || 'customer', opening: '' }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
+  async function save(force) {
+    setErr(''); setBusy(true);
+    try { if (party) await rj('account_edit', {}, { id: party.id, name: f.name, phone: f.phone, active: true }); else await rj('account_add', {}, { ...f, force: !!force }); onSaved(); }
+    catch (e) { if (e.code === 'similar' && window.confirm(e.message + '\n' + t('add_anyway') + '?')) return save(true); setErr(e.message); setBusy(false); }
+  }
+  return (
+    <div className="rj-modal" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="rj-sheet" onKeyDown={(e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(false); } }}>
+        <div className="rj-sheet-h"><b>{party ? t('edit_party') : t('add_party')}</b><button className="rj-x" onClick={onClose} aria-label={t('close')}>×</button></div>
+        {!party && <div className="rj-seg">{['customer', 'supplier'].map((k) => <button key={k} type="button" data-testid={'pk-' + k} className={f.kind === k ? 'on' : ''} onClick={() => set('kind', k)}>{k === 'customer' ? '🧑‍💼 ' + t('customer') : '🚚 ' + t('supplier')}</button>)}</div>}
+        <label>{t('name')}<input autoFocus data-testid="party-name" value={f.name} onChange={(e) => set('name', e.target.value)} /></label>
+        <label>{t('phone')}<input inputMode="tel" data-testid="party-phone" value={f.phone} onChange={(e) => set('phone', e.target.value)} /></label>
+        {!party && <label>{f.kind === 'supplier' ? t('i_owe_now') : t('they_owe_now')}<input inputMode="decimal" data-testid="party-opening" placeholder="0" value={f.opening} onChange={(e) => set('opening', e.target.value.replace(/[^0-9.]/g, ''))} /></label>}
+        {err && <p className="rj-err" role="alert">{err}</p>}
+        <button className="rj-btn pri big" disabled={busy || !f.name.trim()} data-testid="party-save" onClick={() => save(false)}>{t('save')}</button>
+      </div>
+    </div>
+  );
+}
+
+function Detail({ id, ctx, onBack }) {
+  const { role, accounts, today } = ctx;
+  const [d, setD] = useState(null); const [err, setErr] = useState(''); const [del, setDel] = useState(null); const [edit, setEdit] = useState(false); const [pick, setPick] = useState(false);
+  const [hide, setHide] = useState(() => { try { const h = JSON.parse(localStorage.getItem('rojmel-khata-hide')); return Array.isArray(h) ? h : []; } catch { return []; } });
+  const [mode, setMode] = useState(0); const [amt, setAmt] = useState(''); const [pay, setPay] = useState('cash'); const [note, setNote] = useState(''); const [date, setDate] = useState(today); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const toggleCol = (k) => setHide((h) => { const n = h.includes(k) ? h.filter((x) => x !== k) : [...h, k]; try { localStorage.setItem('rojmel-khata-hide', JSON.stringify(n)); } catch { /* ignore */ } return n; });
   const load = useCallback(() => rj('statement', { party: id }).then(setD).catch((e) => setErr(e.message)), [id]);
   useEffect(() => { load(); }, [load]);
   if (!d) return <div className="rj-card">{err ? <p className="rj-err">{err}</p> : <p className="rj-muted">{t('loading')}</p>}</div>;
-  const get = d.direction === 'to_get', give = d.direction === 'to_give';
-  const kinds = d.party.kind === 'supplier' ? ['supplier_pay', 'credit_purchase', 'collect'] : ['collect', 'credit_sale', 'supplier_pay'];
+  const p = d.party, kind = p.kind;
+  // what can be recorded for this party: [type, label, takes a payment mode]
+  const MODES = kind === 'supplier' ? [['supplier_pay', 'paisa_diya', true], ['credit_purchase', 'maal_udhar', false]] : kind === 'staff' ? [['staff_advance', 'advance_given', false], ['collect', 'advance_back', true]] : [['collect', 'paisa_mila', true], ['credit_sale', 'udhar_diya', false]];
+  const [type, , takesMode] = MODES[mode];
+  const bal = Number(d.balance), get_ = d.direction === 'to_get', give = d.direction === 'to_give';
+  const on = (k) => !hide.includes(k);
+
+  async function save(e) {
+    e.preventDefault(); setErr(''); setMsg(''); setBusy(true);
+    try {
+      const input = { id: newId(), type, amount: amt, date, mode: takesMode ? pay : 'cash', party_id: p.id, note: note.trim() || undefined };
+      postEntry(input, engineCtx(accounts));
+      await qPut(input); await flush();
+      const left = (await qAll()).find((x) => x.id === input.id);
+      if (left?.status === 'failed') { setErr(left.error); } else { setAmt(''); setNote(''); setMsg(left ? t('sync_pending') : t('saved')); }
+      load(); ctx.reloadAccounts();
+    } catch (x) { setErr(x instanceof RojmelError ? x.message : x.message); } finally { setBusy(false); }
+  }
+  const d8 = (s) => niceDate(s, getLang()).replace(/^\w+, /, '');
+  const canDel = role === 'owner' || role === 'manager';
   return (
-    <>
-      <button className="rj-back" onClick={onBack}>‹ {t('khata')}</button>
-      <div className="rj-card rj-party-h"><div><b className="rj-big">{d.party.name}</b><small className="rj-muted">{[t(d.party.kind === 'staff' ? 'staff_acc' : d.party.kind), d.party.phone].filter(Boolean).join(' · ')}</small></div>
-        <div className={'rj-balbig ' + (get ? 'get' : give ? 'give' : '')}><small>{get ? t('to_get') : give ? t('to_give') : t('settled')}</small><b data-testid="party-balance">{inr(Math.abs(Number(d.balance)).toFixed(2))}</b></div></div>
-      <div className="rj-addbar">{kinds.map((k) => <button key={k} className="rj-btn" onClick={() => setSheet({ type: k, party_id: d.party.id, date: ctx.today })}>＋ {typeLabel(k)}</button>)}</div>
-      <div className="rj-card rj-scroll"><table className="rj-tbl"><thead><tr><th>{t('date')}</th><th>{t('details')}</th><th className="n">{t('debit')}</th><th className="n">{t('credit')}</th><th className="n">{t('baaki')}</th></tr></thead><tbody>
-        <tr className="rj-op"><td colSpan="4">{t('pichli_short')}</td><td className="n">{inr(d.party.opening, { symbol: false })}</td></tr>
-        {d.entries.map((e) => <tr key={e.id + e.date} className={e.reversed || e.reversal ? 'void' : ''}><td>{niceDate(e.date, getLang()).replace(/^\w+, /, '')}</td><td>{typeLabel(e.type)}{e.note ? <small> {e.note}</small> : null}</td><td className="n r">{Number(e.debit) ? inr(e.debit, { symbol: false }) : ''}</td><td className="n g">{Number(e.credit) ? inr(e.credit, { symbol: false }) : ''}</td><td className="n"><b>{inr(e.balance, { symbol: false })}</b></td></tr>)}
-        {!d.entries.length && <tr><td colSpan="5" className="rj-muted">{t('nothing_yet')}</td></tr>}</tbody></table></div>
-      {sheet && <NewEntry ctx={ctx} preset={sheet} onClose={() => setSheet(null)} onSaved={() => { setSheet(null); load(); ctx.reloadAccounts(); }} />}
-    </>
+    <div className="rj-card">
+      <button className="rj-back" onClick={onBack}>← {t('back')}</button>
+      <div className="rj-picked-h"><Avatar name={p.name} size={72} /><div style={{ flex: 1, minWidth: 0 }}><h3 className="rj-big">{p.name}</h3><small className="rj-muted">{[t(kind === 'staff' ? 'staff_acc' : kind), p.phone].filter(Boolean).join(' · ')}</small></div><button className="rj-btn" onClick={() => setEdit(true)} aria-label={t('edit')}>✎</button></div>
+      <h2 className={'rj-headline ' + (get_ ? 'neg' : give ? 'pos' : '')} data-testid="party-balance">{get_ ? t('you_get') + ' ' : give ? t('you_give') + ' ' : t('settled') + ' '}{inr(Math.abs(bal).toFixed(2))}</h2>
+
+      <form className="rj-record" onSubmit={save}>
+        <b>{t('record_entry')}</b>
+        <div className="rj-seg">{MODES.map(([ty, lab], i) => <button type="button" key={ty} data-testid={'rec-' + ty} className={mode === i ? 'on' : ''} onClick={() => setMode(i)}>{iconFor(ty)} {t(lab)}</button>)}</div>
+        <input required inputMode="decimal" data-testid="rec-amount" placeholder={t('amount') + ' ₹'} value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} />
+        {takesMode && <div className="rj-seg sm">{['cash', 'bank', 'upi', 'cheque'].map((m) => <button type="button" key={m} className={pay === m ? 'on' : ''} onClick={() => setPay(m)}>{t(m)}</button>)}</div>}
+        <div className="rj-two"><input type="date" value={date} max="2100-01-01" onChange={(e) => setDate(e.target.value)} aria-label={t('date')} /><input placeholder={t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+        {err && <p className="rj-err" role="alert">{err}</p>}{msg && <p className="rj-ok">{msg}</p>}
+        <button className="rj-btn pri big" disabled={busy || !(Number(amt) > 0)} data-testid="rec-save">{t('save')}</button>
+      </form>
+
+      {!d.entries.length ? <p className="rj-muted">{t('nothing_yet')}</p> : (
+        <>
+          <div className="rj-colpick"><button className="rj-btn sm" onClick={() => setPick(!pick)}>{t('columns')} {pick ? '▴' : '▾'}{hide.length ? ` · ${hide.length} ${t('hidden')}` : ''}</button>
+            {pick && <div className="rj-chips">{COLS.map(([k, l]) => <button key={k} type="button" className={'rj-chip' + (on(k) ? ' on' : '')} onClick={() => toggleCol(k)}>{on(k) ? '✓ ' : ''}{t(l)}</button>)}{hide.length > 0 && <button type="button" className="rj-link" onClick={() => { setHide([]); try { localStorage.removeItem('rojmel-khata-hide'); } catch { /* ignore */ } }}>{t('show_all')}</button>}</div>}</div>
+          <div className="rj-scroll"><table className="rj-tbl rj-ledger" data-testid="khata-table"><thead><tr><th>{t('date')}</th>{on('desc') && <th>{t('details')}</th>}{on('mode') && <th>{t('mode')}</th>}{on('by') && <th>{t('by_who')}</th>}{on('debit') && <th className="n">{t('debit')}</th>}{on('credit') && <th className="n">{t('credit')}</th>}{on('bal') && <th className="n">{t('baaki')}</th>}<th /></tr></thead>
+            <tbody>
+              <tr className="rj-op"><td colSpan={1 + ['desc', 'mode', 'by'].filter(on).length + ['debit', 'credit'].filter(on).length}>{t('pichli_short')}</td>{on('bal') && <td className="n">{inr(p.opening, { symbol: false })}</td>}<td /></tr>
+              {d.entries.map((e) => (
+                <tr key={e.id + e.date} className={e.reversed || e.reversal ? 'void' : ''}>
+                  <td className="nw"><b>{d8(e.date)}</b></td>
+                  {on('desc') && <td>{iconFor(e.type)} {typeLabel(e.type)}{e.note ? <small> {e.note}</small> : null}{e.reversed ? <small className="r"> {t('reversed')}</small> : null}</td>}
+                  {on('mode') && <td>{e.mode ? t(e.mode) : '—'}</td>}
+                  {on('by') && <td>{e.by || '—'}</td>}
+                  {on('debit') && <td className="n r">{Number(e.debit) ? inr(e.debit, { symbol: false }) : ''}</td>}
+                  {on('credit') && <td className="n g">{Number(e.credit) ? inr(e.credit, { symbol: false }) : ''}</td>}
+                  {on('bal') && <td className="n"><b>{inr(e.balance, { symbol: false })}</b></td>}
+                  <td className="n">{canDel && !e.reversal && <button className="rj-btn sm danger" aria-label={t('delete')} data-testid="row-delete" onClick={() => setDel(e)}>🗑</button>}</td>
+                </tr>))}
+            </tbody></table>
+            <small className="rj-muted">{t('khata_legend')}</small></div>
+        </>)}
+      {del && <DeleteDialog id={del.id} title={`${typeLabel(del.type)} · ${inr(Number(del.debit) || Number(del.credit))}`} role={role} hasPin={ctx.me.business.has_delete_pin} reloadMe={ctx.reloadMe} onClose={() => setDel(null)} onDone={() => { setDel(null); load(); ctx.reloadAccounts(); }} />}
+      {edit && <PartyForm party={{ id: p.id, name: p.name, phone: p.phone, kind }} onClose={() => setEdit(false)} onSaved={() => { setEdit(false); load(); ctx.reloadAccounts(); }} />}
+    </div>
   );
 }
 
 export default function Khata({ ctx }) {
-  const [open, setOpen] = useState(null); const [q, setQ] = useState('');
-  if (open) return <Statement id={open} ctx={ctx} onBack={() => { setOpen(null); ctx.reloadAccounts(); }} />;
-  const parties = ctx.accounts.filter((a) => ['customer', 'supplier', 'staff'].includes(a.kind) && a.active && a.name.toLowerCase().includes(q.toLowerCase()));
-  const get = (a) => (a.nature === 'asset' ? Number(a.balance) : -Number(a.balance));       // positive = they owe us
-  const toGet = parties.filter((a) => get(a) > 0).reduce((s, a) => s + get(a), 0), toGive = -parties.filter((a) => get(a) < 0).reduce((s, a) => s + get(a), 0);
+  const [open, setOpen] = useState(null); const [q, setQ] = useState(''); const [owing, setOwing] = useState(true); const [form, setForm] = useState(false);
+  if (open) return <Detail id={open} ctx={ctx} onBack={() => { setOpen(null); ctx.reloadAccounts(); }} />;
+  const all = ctx.accounts.filter((a) => ['customer', 'supplier', 'staff'].includes(a.kind) && a.active);
+  const shown = all.filter((a) => (!owing || get(a) !== 0) && (a.name + (a.phone || '')).toLowerCase().includes(q.toLowerCase())).sort((a, b) => Math.abs(get(b)) - Math.abs(get(a)));
+  const toGet = all.filter((a) => get(a) > 0).reduce((s, a) => s + get(a), 0), toGive = -all.filter((a) => get(a) < 0).reduce((s, a) => s + get(a), 0);
   return (
-    <>
-      <div className="rj-bal"><div className="rj-card"><small>{t('to_get')}</small><b className="g">{inr(toGet.toFixed(2), { decimals: false })}</b></div><div className="rj-card"><small>{t('to_give')}</small><b className="r">{inr(toGive.toFixed(2), { decimals: false })}</b></div></div>
-      <div className="rj-card"><input type="search" placeholder={t('search')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="khata-search" />
-        {!parties.length && <p className="rj-muted rj-empty">{t('no_parties')}</p>}
-        {parties.map((a) => { const g = get(a); return <button key={a.id} className="rj-row" data-testid={'party-' + a.id} onClick={() => setOpen(a.id)}><span className="rj-row-main"><b>{a.name}</b><small>{t(a.kind === 'staff' ? 'staff_acc' : a.kind)}</small></span><span className={g > 0 ? 'rj-amt-in' : g < 0 ? 'rj-amt-out' : 'rj-muted'}>{g === 0 ? t('settled') : inr(Math.abs(g).toFixed(2), { symbol: false }) + ' ' + (g > 0 ? t('to_get') : t('to_give'))}</span></button>; })}</div>
-    </>
+    <div className="rj-khata">
+      <div className="rj-tiles">
+        <div className="rj-card rj-tile debt"><small>📈 {t('to_get')}</small><b data-testid="tile-get">{inr(toGet.toFixed(2), { decimals: false })}</b><small>{all.filter((a) => get(a) > 0).length} {t('parties')}</small></div>
+        <div className="rj-card rj-tile paid"><small>📉 {t('to_give')}</small><b data-testid="tile-give">{inr(toGive.toFixed(2), { decimals: false })}</b><small>{all.filter((a) => get(a) < 0).length} {t('parties')}</small></div>
+        <div className="rj-card rj-tile"><small>👥 {t('parties')}</small><b>{all.length}</b></div>
+      </div>
+      <div className="rj-card">
+        <div className="rj-searchrow"><input className="rj-search" type="search" placeholder={t('search_party')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="khata-search" /><button className="rj-btn pri" data-testid="add-party" onClick={() => setForm(true)}>＋ {t('add_party')}</button></div>
+        <div className="rj-seg sm"><button className={owing ? 'on' : ''} onClick={() => setOwing(true)}>{t('owing')}</button><button className={!owing ? 'on' : ''} onClick={() => setOwing(false)}>{t('all')}</button></div>
+        {shown.map((a) => { const g = get(a); return (
+          <button key={a.id} className="rj-prow" data-testid={'party-' + a.id} onClick={() => setOpen(a.id)}>
+            <span className="rj-who"><Avatar name={a.name} /><span><b>{a.name}</b><small>{[t(a.kind === 'staff' ? 'staff_acc' : a.kind), a.phone].filter(Boolean).join(' · ')}</small></span></span>
+            <b className={g > 0 ? 'neg' : g < 0 ? 'pos' : 'muted'}>{g === 0 ? t('settled') : inr(Math.abs(g).toFixed(2), { decimals: false })}<small>{g > 0 ? t('to_get') : g < 0 ? t('to_give') : ''}</small></b>
+          </button>); })}
+        {!shown.length && <div className="rj-emptyst"><b>{owing && all.length ? '🎉' : '👥'}</b>{owing && all.length ? t('nobody_owes') : t('no_parties_yet')}<button className="rj-btn pri" onClick={() => setForm(true)}>＋ {t('add_party')}</button></div>}
+      </div>
+      {form && <PartyForm onClose={() => setForm(false)} onSaved={() => { setForm(false); ctx.reloadAccounts(); }} />}
+    </div>
   );
 }
