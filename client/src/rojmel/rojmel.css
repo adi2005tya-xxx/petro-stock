@@ -223,3 +223,5 @@
 }
 
 .rj .rj-note{width:100%;margin-top:6px;box-sizing:border-box}
+
+.rj .rj-present{display:flex;justify-content:space-between;align-items:center;font-size:1.1rem}.rj .rj-present b{font-size:1.5rem}

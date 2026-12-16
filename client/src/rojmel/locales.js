@@ -18,7 +18,7 @@ const en = {
   quick: 'Quick entries', other_entry: 'Other entry',
   // day close
   close_day: 'Din band karo', close_title: 'Close the day', expected: 'Cash the books expect', counted: 'Cash counted', difference: 'Difference', short: 'Short', excess: 'Excess', tally_ok: 'Tallies', reason: 'Reason', reason_needed: 'Write why the cash differs',
-  count_total: 'Enter total', count_notes: 'Count notes and coins', submit_count: 'Submit the count', lock_day: 'Lock the day', reopen_day: 'Reopen the day', reopen_reason: 'Why is the day being reopened?', counted_by: 'Counted by {name}', locked_by_on: 'Locked {when}',
+  cash_present: 'Cash present (calculated)', cash_ok_close: 'Cash matches — close day', count_total: 'Enter total', count_notes: 'Count notes and coins', submit_count: 'Submit the count', lock_day: 'Lock the day', reopen_day: 'Reopen the day', reopen_reason: 'Why is the day being reopened?', counted_by: 'Counted by {name}', locked_by_on: 'Locked {when}',
   carry: 'Tomorrow opens with {amount}', pending_block: '{n} entries are waiting for approval', recount: 'The books changed after the count. Count again.', not_counted: 'Count the cash first', owner_locks: 'The owner locks the day after the count.',
   // settings
   settings: 'Settings', business: 'Business', business_name: 'Business name', language: 'Language', approval_limit: 'Approval limit (₹)', approval_help: 'Entries above this by staff or manager wait for approval. Leave empty for no limit.', gst: 'GST on', reminder: 'Day-close reminder time',
@@ -59,7 +59,7 @@ const hi = {
   t_drawings: 'मालिक ने लिया', t_capital_in: 'मालिक ने दिया', t_staff_advance: 'स्टाफ एडवांस', t_generic: 'एंट्री', t_cash_short: 'नकद कम', t_cash_excess: 'नकद ज्यादा', t_journal: 'समायोजन', t_reversal: 'उलटी एंट्री',
   quick: 'जल्दी एंट्री', other_entry: 'दूसरी एंट्री',
   close_day: 'दिन बंद करो', close_title: 'दिन बंद करें', expected: 'खाते के हिसाब से नकद', counted: 'गिना हुआ नकद', difference: 'फर्क', short: 'कम', excess: 'ज्यादा', tally_ok: 'हिसाब मिला', reason: 'कारण', reason_needed: 'नकद में फर्क का कारण लिखें',
-  count_total: 'कुल रकम डालें', count_notes: 'नोट और सिक्के गिनें', submit_count: 'गिनती जमा करें', lock_day: 'दिन लॉक करें', reopen_day: 'दिन फिर खोलें', reopen_reason: 'दिन फिर क्यों खोल रहे हैं?', counted_by: '{name} ने गिना', locked_by_on: 'लॉक: {when}',
+  cash_present: 'नकद मौजूद (हिसाब से)', cash_ok_close: 'नकद सही है — दिन बंद करो', count_total: 'कुल रकम डालें', count_notes: 'नोट और सिक्के गिनें', submit_count: 'गिनती जमा करें', lock_day: 'दिन लॉक करें', reopen_day: 'दिन फिर खोलें', reopen_reason: 'दिन फिर क्यों खोल रहे हैं?', counted_by: '{name} ने गिना', locked_by_on: 'लॉक: {when}',
   carry: 'कल की शुरुआत {amount} से', pending_block: '{n} एंट्री की मंजूरी बाकी है', recount: 'गिनती के बाद हिसाब बदला। फिर से गिनें।', not_counted: 'पहले नकद गिनें', owner_locks: 'गिनती के बाद मालिक दिन लॉक करता है।',
   settings: 'सेटिंग', business: 'कारोबार', business_name: 'दुकान का नाम', language: 'भाषा', approval_limit: 'मंजूरी सीमा (₹)', approval_help: 'स्टाफ या मैनेजर की इससे बड़ी एंट्री मंजूरी का इंतजार करेगी। खाली = कोई सीमा नहीं।', gst: 'जीएसटी चालू', reminder: 'दिन बंद करने का रिमाइंडर',
   people: 'लोग', add_person: 'व्यक्ति जोड़ें', name: 'नाम', phone: 'फोन', role: 'भूमिका', pin: 'पिन (4 से 6 अंक)', active: 'चालू', owner: 'मालिक', manager: 'मैनेजर', staff: 'स्टाफ', ca: 'सीए',
@@ -98,7 +98,7 @@ const mr = {
   t_drawings: 'मालकाने घेतले', t_capital_in: 'मालकाने दिले', t_staff_advance: 'स्टाफ अ‍ॅडव्हान्स', t_generic: 'नोंद', t_cash_short: 'रोख कमी', t_cash_excess: 'रोख जास्त', t_journal: 'समायोजन', t_reversal: 'उलट नोंद',
   quick: 'झटपट नोंदी', other_entry: 'इतर नोंद',
   close_day: 'दिवस बंद करा', close_title: 'दिवस बंद करा', expected: 'हिशोबानुसार रोख', counted: 'मोजलेली रोख', difference: 'फरक', short: 'कमी', excess: 'जास्त', tally_ok: 'हिशोब जुळला', reason: 'कारण', reason_needed: 'रोखेतील फरकाचे कारण लिहा',
-  count_total: 'एकूण रक्कम टाका', count_notes: 'नोटा आणि नाणी मोजा', submit_count: 'मोजणी सादर करा', lock_day: 'दिवस लॉक करा', reopen_day: 'दिवस पुन्हा उघडा', reopen_reason: 'दिवस पुन्हा का उघडताय?', counted_by: '{name} यांनी मोजले', locked_by_on: 'लॉक: {when}',
+  cash_present: 'रोख शिल्लक (हिशोबानुसार)', cash_ok_close: 'रोख बरोबर — दिवस बंद करा', count_total: 'एकूण रक्कम टाका', count_notes: 'नोटा आणि नाणी मोजा', submit_count: 'मोजणी सादर करा', lock_day: 'दिवस लॉक करा', reopen_day: 'दिवस पुन्हा उघडा', reopen_reason: 'दिवस पुन्हा का उघडताय?', counted_by: '{name} यांनी मोजले', locked_by_on: 'लॉक: {when}',
   carry: 'उद्याची सुरुवात {amount} ने', pending_block: '{n} नोंदींची मंजुरी बाकी आहे', recount: 'मोजणीनंतर हिशोब बदलला. पुन्हा मोजा.', not_counted: 'आधी रोख मोजा', owner_locks: 'मोजणीनंतर मालक दिवस लॉक करतो.',
   settings: 'सेटिंग्ज', business: 'व्यवसाय', business_name: 'दुकानाचे नाव', language: 'भाषा', approval_limit: 'मंजुरी मर्यादा (₹)', approval_help: 'स्टाफ किंवा मॅनेजरची यापेक्षा मोठी नोंद मंजुरीची वाट पाहील. रिकामे = मर्यादा नाही.', gst: 'जीएसटी चालू', reminder: 'दिवस बंद करण्याची आठवण',
   people: 'माणसे', add_person: 'व्यक्ती जोडा', name: 'नाव', phone: 'फोन', role: 'भूमिका', pin: 'पिन (4 ते 6 अंक)', active: 'चालू', owner: 'मालक', manager: 'मॅनेजर', staff: 'स्टाफ', ca: 'सीए',

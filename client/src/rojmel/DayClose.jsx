@@ -34,6 +34,7 @@ export default function DayClose({ ctx }) {
         <div><span>− {t('cash_out')}</span><b className="r">{inr(c.cash_out)}</b></div>
         <div className="tot"><span>{t('expected')}</span><b data-testid="expected">{inr(c.expected)}</b></div>
       </div>
+      <div className="rj-card rj-present"><span>💵 {t('cash_present')}</span><b data-testid="cash-present">{inr(c.locked ? (c.close?.counted_cash ?? c.expected) : c.expected)}</b></div>
       {c.pending > 0 && <div className="rj-banner">⏳ {t('pending_block', { n: c.pending })}</div>}
 
       {c.locked ? (
@@ -53,6 +54,7 @@ export default function DayClose({ ctx }) {
           {diff !== null && <div className={'rj-diff ' + (diff === 0 ? 'ok' : diff > 0 ? 'ex' : 'sh')} data-testid="diff">{diff === 0 ? '✓ ' + t('tally_ok') : (diff > 0 ? t('excess') : t('short')) + ': ' + inr(fromPaise(Math.abs(diff)))}</div>}
           {diff !== null && diff !== 0 && <label>{t('reason')}<input data-testid="reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('reason_needed')} /></label>}
           {err && <p className="rj-err" role="alert">{err}</p>}
+          {c.pending === 0 && <button className="rj-btn pri big" data-testid="cash-ok" disabled={busy} onClick={() => run(async () => { await rj('day_submit', {}, { date, counted: c.expected }); if (role === 'owner') await rj('day_lock', {}, { date }); }, t('saved'))}>✓ {t('cash_ok_close')} · {inr(c.expected)}</button>}
           <button className="rj-btn pri big" data-testid="submit-count" disabled={busy || counted == null} onClick={() => run(() => rj('day_submit', {}, { date, counted: mode === 'total' ? total : undefined, denominations: mode === 'notes' ? den : undefined, reason }), t('saved'))}>{t('submit_count')}</button>
           {c.close?.counted_by && <p className="rj-muted">{t('counted_by', { name: '' })} {dateTimeOf(c.close.counted_at)} · {inr(c.close.counted_cash)}</p>}
           {role === 'owner' && c.close?.counted_by && <button className="rj-btn pri big" data-testid="lock-day" disabled={busy} onClick={() => run(() => rj('day_lock', {}, { date }))}>🔒 {t('lock_day')}</button>}
