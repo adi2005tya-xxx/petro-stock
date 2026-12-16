@@ -221,3 +221,5 @@
   .rj-pcol-h,.rj-pcol.jama .rj-pcol-h,.rj-pcol.naam .rj-pcol-h,.rj-pcol-total,.rj-pcol.jama .rj-pcol-total,.rj-pcol.naam .rj-pcol-total{background:#fff!important;color:#000!important;border-bottom:1.5px solid #000}.rj-pcol-total{border-top:1.5px solid #000!important;border-bottom:0}
   .rj-pcol-body .rj-row{background:#fff!important;border-radius:0;border-bottom:1px dotted #999;padding:4px 2px!important}.rj-ico{display:none}.rj-open{background:#f0f0f0!important;border-radius:0}
 }
+
+.rj .rj-note{width:100%;margin-top:6px;box-sizing:border-box}
