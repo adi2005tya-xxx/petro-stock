@@ -28,16 +28,16 @@ const isCash = (l) => toPaise(l.cash) !== 0;
 const live = (l) => !l.reversed_by && !l.reversal_of;
 
 const letter = (l) => (l.mode === 'upi' ? 'U' : l.mode === 'bank' || l.mode === 'cheque' ? 'B' : 'C');
-// a line shows only: type of payment (C cash / U upi / B bank), the name, the amount
+// a line reads: amount, type (C cash / U upi / B bank), description
 function Row({ l, onClick }) {
   const cash = isCash(l);
   return (
     <button className={'rj-row' + (l.reversed_by ? ' void' : '') + (cash ? '' : ' bankline')} onClick={(e) => { e.stopPropagation(); onClick(); }} data-id={l.id} title={tag(l) + (l.note ? ' · ' + l.note : '')}>
+      <span className={'rj-row-right ' + (l.side === 'out' ? 'out' : l.side === 'in' ? 'in' : 'cr')}><span className={'rj-amt-' + (l.side === 'out' ? 'out' : l.side === 'in' ? 'in' : 'cr')}>{inr(l.amount, { symbol: false })}</span></span>
       <span className={'rj-mode ' + letter(l)} aria-label={tag(l)}>{letter(l)}</span>
       <span className="rj-row-main"><b>{l.party || typeLabel(l.type)}</b>
         {l.local && l.sync === 'failed' && <small className="rj-rowerr">{t('not_saved')}: {l.error || t('sync_failed')}</small>}
         {l.local && l.sync !== 'failed' && <small className="rj-rowerr pend">{t('sync_pending')}</small>}</span>
-      <span className="rj-row-right"><span className={'rj-amt-' + (l.side === 'out' ? 'out' : l.side === 'in' ? 'in' : 'cr')}>{inr(l.amount, { symbol: false })}</span></span>
     </button>
   );
 }

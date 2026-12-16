@@ -249,3 +249,5 @@ kbd{font:500 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--line)
 .rj .rj-datepick{flex-direction:row;color:var(--tx);font-size:14px;font-weight:400;gap:8px}.rj .rj-datepick small{color:var(--mut)}
 .rj-ritem,.rj-ritem-main{flex:0 0 auto}.rj-ritem-main{flex:1 1 auto}.rj-ritem{min-height:40px}
 .rj-topnav button{border-radius:0}
+.rj-row .rj-row-right{width:104px;flex:0 0 104px;align-items:flex-end}
+.rj-row .rj-row-main{text-align:left}
