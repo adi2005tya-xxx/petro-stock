@@ -9,7 +9,6 @@ import { rj } from './rapi.js';
 import { TYPES, PARTY_KINDS, NOT_MONEY, MODES, postEntry, RojmelError, toPaise } from '../../shared/rojmelEngine.js';
 
 const coarse = () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch { return false; } };
-const lastMode = () => { try { return localStorage.getItem('rojmel-mode') || 'cash'; } catch { return 'cash'; } };
 const NEWKIND = { credit_sale: 'customer', credit_purchase: 'supplier', expense: 'expense', staff_advance: 'staff' };
 
 // compress a bill photo on the phone before it is stored (a few tens of KB)
@@ -26,7 +25,7 @@ export default function NewEntry({ ctx, preset = {}, inline = false, items = [],
   const [type, setType] = useState(preset.type || 'generic');
   const [dir, setDir] = useState(preset.direction || (TYPES[preset.type || 'generic']?.dir === 'out' ? 'out' : 'in'));
   const [amount, setAmount] = useState(''); const [date, setDate] = useState(preset.date || today);
-  const [mode, setMode] = useState(preset.mode || lastMode()); const [bank, setBank] = useState(''); const [party, setParty] = useState(preset.party_id || '');
+  const [mode, setMode] = useState(preset.mode || 'cash'); const [bank, setBank] = useState(''); const [party, setParty] = useState(preset.party_id || '');
   const [note, setNote] = useState(''); const [more, setMore] = useState(!!preset.mode && preset.mode !== 'cash'); const [photo, setPhoto] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [dupAsk, setDupAsk] = useState(false);
   const amt = useRef(null); const def = TYPES[type]; const [nb, setNb] = useState({ name: '', opening: '', account_no: '', ifsc: '', branch: '', more: false }); const [nbErr, setNbErr] = useState('');
   useEffect(() => { if (!noFocus) amt.current?.focus(); }, []);  // eslint-disable-line react-hooks/exhaustive-deps
@@ -76,7 +75,6 @@ export default function NewEntry({ ctx, preset = {}, inline = false, items = [],
       if (needBank && (contra || (showMode && mode !== 'cash'))) { setErr(t('add_bank_first')); setBusy(false); return; }
       const input = build();
       if (!force && dupe(input)) { setDupAsk(true); setBusy(false); return; }
-      try { localStorage.setItem('rojmel-mode', input.mode); } catch { /* ignore */ }
       await qPut(input);                                                            // stored on the phone FIRST ...
       await flush();                                                                // ... then sent
       const left = (await qAll()).find((x) => x.id === input.id);

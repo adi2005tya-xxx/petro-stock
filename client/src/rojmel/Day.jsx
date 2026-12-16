@@ -120,7 +120,7 @@ export default function Day({ ctx }) {
   const saved = (info) => { setSheet(null); setInline(null); setUndo({ ...info, until: Date.now() + 4000 }); if (info.date !== date) setDate(info.date); load(); loadQ(); loadItems(); };
   const unsynced = queue.length;
   const pinItem = async (i) => { try { await rj('pin_toggle', {}, { type: i.type, party_id: i.party_id, mode: i.mode, direction: i.direction }); loadItems(); } catch (e) { setErr(e.message); } };
-  const shown = (a) => a.filter((l) => !l.reversal_of);
+  const shown = (a) => a.filter((l) => !l.reversal_of && !l.reversed_by);
   const open = (l) => (l.local ? setLocal(l) : setDetail(l));
   const first = ctx.booksStart || me.business.financial_year_start;
 
@@ -195,7 +195,7 @@ export default function Day({ ctx }) {
         </div>
       </div>
 
-      {g.cr.length > 0 && <div className="rj-card rj-credit"><div className="rj-colh"><b>{t('credit_head')}</b></div>{g.cr.map((l) => <Row key={l.id} l={l} pg={folio.get(l.party_id)} onClick={() => open(l)} />)}</div>}
+      {g.cr.length > 0 && <div className="rj-card rj-credit"><div className="rj-colh"><b>{t('credit_head')}</b></div>{g.cr.filter((l) => !l.reversal_of && !l.reversed_by).map((l) => <Row key={l.id} l={l} pg={folio.get(l.party_id)} onClick={() => open(l)} />)}</div>}
       <p className="rj-footline" data-testid="footline">{real.length} {t(real.length === 1 ? 'entry' : 'entries')}{names.length ? ' · ' + names.join(', ') : ''}</p>
       <div className="rj-sign"><span>{t('signature')}: ________________________</span></div>
       {err && <p className="rj-err" role="alert">{err}</p>}
