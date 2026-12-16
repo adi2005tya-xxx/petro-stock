@@ -320,3 +320,11 @@ kbd{font:500 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--line)
 .rj-colform{position:relative;z-index:3}
 .rj-ln .plink{cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color .12s}.rj-ln .plink:hover,.rj-ln .plink:focus-visible{text-decoration-color:currentColor;color:var(--navy);outline:none}
 .rj-closebar{display:flex;justify-content:flex-end;padding-top:6px}
+/* Khata: record an entry on one line */
+.rj-record.line{border:0;padding:0;gap:4px;background:none}
+.rj-recrow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.rj-recrow .rj-recamt{flex:0 0 140px;width:140px;text-align:right}.rj-recrow .rj-recnote{flex:1 1 160px;min-width:120px}
+.rj-seg.rg button.r.on{background:var(--in);color:#fff}.rj-seg.rg button.g.on{background:var(--out);color:#fff}.rj-seg.rg button{min-width:34px;padding:0 10px}
+.rj-datechip{position:relative;display:inline-flex;flex-direction:row;align-items:center;gap:6px;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--mut);font-size:13px;font-weight:400;cursor:pointer;white-space:nowrap}
+.rj-datechip input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.rj-recwhat{font-size:12px;padding-left:2px}.rj-recwhat.r{color:var(--in)}.rj-recwhat.g{color:var(--out)}

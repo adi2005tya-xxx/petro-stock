@@ -50,7 +50,8 @@ function Detail({ id, ctx, onBack }) {
   if (!d) return <div className="rj-card">{err ? <p className="rj-err">{err}</p> : <p className="rj-muted">{t('loading')}</p>}</div>;
   const p = d.party, kind = p.kind;
   // what can be recorded for this party: [type, label, takes a payment mode]
-  const MODES = kind === 'supplier' ? [['supplier_pay', 'paisa_diya', true], ['credit_purchase', 'maal_udhar', false]] : kind === 'staff' ? [['staff_advance', 'advance_given', false], ['collect', 'advance_back', true]] : [['collect', 'paisa_mila', true], ['credit_sale', 'udhar_diya', false]];
+  // first = R (received), second = G (given)
+  const MODES = kind === 'supplier' ? [['credit_purchase', 'maal_udhar', false], ['supplier_pay', 'paisa_diya', true]] : kind === 'staff' ? [['collect', 'advance_back', true], ['staff_advance', 'advance_given', false]] : [['collect', 'paisa_mila', true], ['credit_sale', 'udhar_diya', false]];
   const [type, , takesMode] = MODES[mode];
   const bal = Number(d.balance), get_ = d.direction === 'to_get', give = d.direction === 'to_give';
   const on = (k) => !hide.includes(k);
@@ -74,14 +75,17 @@ function Detail({ id, ctx, onBack }) {
       <div className="rj-picked-h"><Avatar name={p.name} size={72} /><div style={{ flex: 1, minWidth: 0 }}><h3 className="rj-big">{p.name}</h3><small className="rj-muted">{[t(kind === 'staff' ? 'staff_acc' : kind), p.phone].filter(Boolean).join(' · ')}</small></div><button className="rj-btn" onClick={() => setEdit(true)} aria-label={t('edit')}><Icon n="edit" /></button></div>
       <h2 className={'rj-headline ' + (get_ ? 'neg' : give ? 'pos' : '')} data-testid="party-balance">{get_ ? t('you_get') + ' ' : give ? t('you_give') + ' ' : t('settled') + ' '}{inr(Math.abs(bal).toFixed(2))}</h2>
 
-      <form className="rj-record" onSubmit={save}>
-        <b>{t('record_entry')}</b>
-        <div className="rj-seg">{MODES.map(([ty, lab], i) => <button type="button" key={ty} data-testid={'rec-' + ty} className={mode === i ? 'on' : ''} onClick={() => setMode(i)}>{t(lab)}</button>)}</div>
-        <input required inputMode="decimal" data-testid="rec-amount" placeholder={t('amount') + ' ₹'} value={group(amt)} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} />
-        {takesMode && <div className="rj-seg sm">{['cash', 'bank', 'upi', 'cheque'].map((m) => <button type="button" key={m} className={pay === m ? 'on' : ''} onClick={() => setPay(m)}>{t(m)}</button>)}</div>}
-        <div className="rj-two"><input type="date" value={date} max="2100-01-01" onChange={(e) => setDate(e.target.value)} aria-label={t('date')} /><input placeholder={t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+      <form className="rj-record line" onSubmit={save}>
+        <div className="rj-recrow">
+          <div className="rj-seg rg" role="group" aria-label="R / G">{MODES.map(([ty, lab], i) => <button type="button" key={ty} title={t(lab)} data-testid={'rec-' + ty} className={(i === 0 ? 'r' : 'g') + (mode === i ? ' on' : '')} onClick={() => setMode(i)}>{i === 0 ? 'R' : 'G'}</button>)}</div>
+          <input required className="rj-recamt" inputMode="decimal" data-testid="rec-amount" placeholder={t('amount')} value={group(amt)} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ''))} aria-label={t('amount')} />
+          {takesMode && <div className="rj-seg sm" role="group" aria-label="C / U / B">{[['cash', 'C'], ['upi', 'U'], ['bank', 'B']].map(([m, l]) => <button type="button" key={m} title={t(m)} className={pay === m ? 'on' : ''} onClick={() => setPay(m)}>{l}</button>)}</div>}
+          <input className="rj-recnote" placeholder={t('note') + ' (' + t('optional') + ')'} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t('note')} />
+          <label className="rj-datechip" title={t('date')}><Icon n="cal" />{date === today ? t('today') : date}<input type="date" value={date} max="2100-01-01" onChange={(e) => e.target.value && setDate(e.target.value)} aria-label={t('date')} /></label>
+          <button className="rj-btn pri" disabled={busy || !(Number(amt) > 0)} data-testid="rec-save">{t('save')}</button>
+        </div>
+        <small className={'rj-recwhat ' + (mode === 0 ? 'r' : 'g')}>{t(MODES[mode][1])}</small>
         {err && <p className="rj-err" role="alert">{err}</p>}{msg && <p className="rj-ok">{msg}</p>}
-        <button className="rj-btn pri big" disabled={busy || !(Number(amt) > 0)} data-testid="rec-save">{t('save')}</button>
       </form>
 
       {!d.entries.length ? <p className="rj-muted">{t('nothing_yet')}</p> : (

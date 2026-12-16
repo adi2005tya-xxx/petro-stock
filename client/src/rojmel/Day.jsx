@@ -27,7 +27,7 @@ const tag = (l) => (l.mode === 'upi' ? t('upi') : l.mode === 'cheque' ? t('chequ
 const isCash = (l) => toPaise(l.cash) !== 0;
 const live = (l) => !l.reversed_by && !l.reversal_of;
 
-const letter = (l) => (l.mode === 'upi' ? 'U' : l.mode === 'bank' || l.mode === 'cheque' ? 'B' : 'C');
+const letter = (l) => (l.side === 'credit' ? 'Cr' : l.mode === 'upi' ? 'U' : l.mode === 'bank' || l.mode === 'cheque' ? 'B' : 'C');
 const split = (v) => { const [r, p] = inr(v, { symbol: false }).split('.'); return [r, p ?? '00']; };
 const cashSum = (a) => a.filter((l) => live(l) && isCash(l)).reduce((s, l) => s + Math.abs(toPaise(l.cash)), 0);
 
