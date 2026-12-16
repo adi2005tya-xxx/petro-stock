@@ -62,7 +62,7 @@ export default function Day({ ctx }) {
   const [date, setDate] = useState(ctx.openDate || today);
   const [d, setD] = useState(null); const [prevD, setPrevD] = useState(null); const [offline, setOffline] = useState(false); const [err, setErr] = useState('');
   const [queue, setQueue] = useState([]); const [sheet, setSheet] = useState(null); const [inline, setInline] = useState(null); const [detail, setDetail] = useState(null); const [local, setLocal] = useState(null);
-  const [undo, setUndo] = useState(null); const [tick, setTick] = useState(0); const [items, setItems] = useState([]); const [tab, setTab] = useState('in'); const [reopen, setReopen] = useState(null);
+  const [undo, setUndo] = useState(null); const [tick, setTick] = useState(0); const [items, setItems] = useState([]); const [reopen, setReopen] = useState(null);
   const [spreadOn, setSpreadOn] = useState(() => { try { return localStorage.getItem('rojmel-spread') === '1'; } catch { return false; } });
   const spread = spreadOn && xwide;
   const lang = getLang();
@@ -90,12 +90,12 @@ export default function Day({ ctx }) {
   const fresh = (side, preset = {}) => setInline({ side, preset: { type: 'generic', direction: side, ...preset }, n: Date.now() });
   const startAdd = useCallback((side, preset = {}) => {
     if (!canAdd) return;
-    if (wide) fresh(side, preset); else setSheet({ type: 'generic', direction: side, date, ...preset });
-  }, [canAdd, wide, date]);
+    if (wide || phone) fresh(side, preset); else setSheet({ type: 'generic', direction: side, date, ...preset });
+  }, [canAdd, wide, phone, date]);
   const pick = (i) => {
     const dir = i.type === 'generic' ? i.direction : TYPES[i.type]?.dir;
     const p = { type: i.type, direction: i.direction || undefined, party_id: i.party_id || undefined, mode: i.mode };
-    if (wide && (dir === 'in' || dir === 'out') && !TYPES[i.type].cashOnly && i.type !== 'bank_deposit' && i.type !== 'bank_withdraw') fresh(dir, p); else if (canAdd) setSheet({ ...p, date });
+    if ((wide || phone) && (dir === 'in' || dir === 'out') && !TYPES[i.type].cashOnly && i.type !== 'bank_deposit' && i.type !== 'bank_withdraw') fresh(dir, p); else if (canAdd) setSheet({ ...p, date });
   };
 
   // J = new Jama, N = new Naam, / = search
@@ -127,10 +127,10 @@ export default function Day({ ctx }) {
   // plain functions, not components: a component defined here would be re-created on every tick and wipe a half-typed entry
   const renderCol = (dx, x, side, live_) => {
     const isIn = side === 'in'; const rows = shown(isIn ? x.ins : x.outs); const total = isIn ? x.jt : x.nt;
-    const blanks = Math.max(2, 12 - rows.length - 1);
+    const blanks = Math.max(2, (phone ? 6 : 12) - rows.length - 1);
     const [cr_, cp] = split(fromPaise(isIn ? x.op : x.inHand));
     return (
-      <div key={side} className={'rj-sc ' + side + (phone && tab !== side ? ' hidden' : '')} data-testid={live_ ? (isIn ? 'col-jama' : 'col-naam') : undefined}>
+      <div key={side} className={'rj-sc ' + side} data-testid={live_ ? (isIn ? 'col-jama' : 'col-naam') : undefined}>
         <div className="rj-ch"><span>{t('rupees')}</span><span>{t('paise_h')}</span><span>{t('cub')}</span><span>{isIn ? t('jama_head') : t('naam_head')}</span><span className="pgc" title={t('khata_pg')}>{t('pg_short')}</span></div>
         {isIn && (
           <div className="rj-ln op" data-testid={live_ ? 'pichli' : undefined}><span className="rs num">{cr_}</span><span className="ps num">.{cp}</span><span className="ty" /><span className="ds"><Icon n="lock" size={12} /> {t('pichli_short')}{!dx.prev_locked && <small className="rj-warnline">{t('prev_not_closed')}</small>}</span><span className="pgc" /></div>)}
@@ -138,7 +138,7 @@ export default function Day({ ctx }) {
         {!isIn && x.cl && <div className="rj-ln op aaj" data-testid={live_ ? 'aaj' : undefined}><span className="rs num">{cr_}</span><span className="ps num">.{cp}</span><span className="ty" /><span className="ds"><Icon n="lock" size={12} /> {t('aaj_short')}</span><span className="pgc" /></div>}
         {live_ && inline && inline.side === side && <div className="rj-colform"><NewEntry key={inline.n + '-' + date} inline compact ctx={{ ...ctx, lines: d.lines }} preset={{ ...inline.preset, date }} onClose={() => setInline(null)} onSaved={saved} onExpand={(p) => { setInline(null); setSheet({ ...p, date }); }} onSide={(sd) => setInline((x) => ({ ...x, side: sd }))} /></div>}
         {Array.from({ length: inline && live_ && inline.side === side ? Math.max(0, blanks - 4) : blanks }, (_, i) => <Blank key={i} onClick={() => live_ && canAdd && startAdd(side)} />)}
-        {live_ && canAdd && wide && !(inline && inline.side === side) && <button type="button" className="rj-addrow" data-testid={isIn ? 'add-jama' : 'add-naam'} onClick={() => startAdd(side)}><Icon n="plus" /> {isIn ? t('add_jama') : t('add_naam')} <kbd>{isIn ? 'J' : 'N'}</kbd></button>}
+        {live_ && canAdd && !(inline && inline.side === side) && <button type="button" className="rj-addrow" data-testid={isIn ? 'add-jama' : 'add-naam'} onClick={() => startAdd(side)}><Icon n="plus" /> {isIn ? t('add_jama') : t('add_naam')} <kbd>{isIn ? 'J' : 'N'}</kbd></button>}
         <div className="rj-tot" data-testid={live_ ? (isIn ? 'total-jama' : 'total-naam') : undefined}><b className="num">{inr(fromPaise(total))}</b><span>{t('total')}</span></div>
       </div>
     );
@@ -185,7 +185,6 @@ export default function Day({ ctx }) {
       <div className={'rj-daygrid' + (spread ? ' spread' : '')}>
         {wide && !spread && <Recent items={items} onPick={pick} onOther={() => canAdd && setSheet({ type: 'generic', direction: 'in', date })} canPin={role === 'owner'} onPin={pinItem} disabled={!canAdd} />}
         <div className="rj-paperwrap">
-          {phone && <div className="rj-ptabs" role="tablist"><button role="tab" className={'jama' + (tab === 'in' ? ' on' : '')} data-testid="tab-jama" onClick={() => setTab('in')}>JAMA <b>{inr(fromPaise(g.jt), { decimals: false })}</b></button><button role="tab" className={'naam' + (tab === 'out' ? ' on' : '')} data-testid="tab-naam" onClick={() => setTab('out')}>NAAM <b>{inr(fromPaise(g.nt), { decimals: false })}</b></button></div>}
           <div className={'rj-pages' + (spread ? ' two' : '')}>
             {spread && (gp ? renderPage(prevD, gp, prevDt, false) : <section className="rj-page old"><p className="rj-muted rj-empty">{t('loading')}</p></section>)}
             {renderPage(d, g, date, true)}
@@ -200,7 +199,6 @@ export default function Day({ ctx }) {
       <div className="rj-sign"><span>{t('signature')}: ________________________</span></div>
       {err && <p className="rj-err" role="alert">{err}</p>}
 
-      {phone && canAdd && <button className="rj-fab noprint" data-testid="fab" aria-label={t('new_entry')} onClick={() => startAdd(tab)}>{<Icon n="plus" size={24} />}</button>}
       {sheet && <NewEntry ctx={{ ...ctx, lines: d.lines }} preset={sheet} items={items} onClose={() => setSheet(null)} onSaved={saved} />}
       {detail && <Detail id={detail.id} line={detail} role={role} hasPin={me.business.has_delete_pin} reloadMe={ctx.reloadMe} onClose={() => setDetail(null)} onChanged={() => { load(); loadItems(); }} />}
       {reopen !== null && (

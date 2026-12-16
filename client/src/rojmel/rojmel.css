@@ -340,3 +340,14 @@ kbd{font:500 11px Inter,sans-serif;color:var(--mut);border:1px solid var(--line)
 .rj-photobtn{position:relative;display:flex;flex-direction:row;align-items:center;justify-content:center;width:72px;height:72px;border-radius:50%;border:1px dashed var(--line);background:var(--hover);cursor:pointer;overflow:hidden;color:var(--mut)}
 .rj-photobtn img{width:100%;height:100%;object-fit:cover}.rj-photobtn input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .rj-partynote{display:block;margin-top:2px}
+/* phone: the same sheet as the desktop, Jama above Naam, the same inline add rows */
+@media(max-width:639px){
+  .rj-page{--c:70px 30px 28px minmax(0,1fr) 34px}.rj-ch .pgc,.rj-ln .pgc{display:block}.rj-tot span{grid-column:3/6}
+  .rj-sc.hidden{display:flex}.rj-sc.out{border-top:3px solid var(--out);border-left:0;border-top-color:var(--out)}
+  .rj-sheet2{grid-template-columns:1fr}.rj-sc.in{border-bottom:2px solid #b9b3a1}
+  .rj-tot{position:static}
+  .rj-ln .rs{font-size:14px}.rj-ln .ds{font-size:13px}
+  .rj-inline.compact .rj-inline-row{flex-wrap:wrap}.rj-inline.compact .rj-inline-party{order:5;flex:1 1 100%}.rj-inline.compact .rj-amtbox.flat{flex:1 1 90px}
+  .rj{padding-bottom:76px}
+}
+@media(max-width:639px){.rj-addrow kbd{display:none}}
