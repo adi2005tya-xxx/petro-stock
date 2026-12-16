@@ -1,258 +1,215 @@
 import crypto from 'crypto';
-import { query } from './db.js';
-import { hashPw, checkPw } from './users.js';
+import { tx } from './db.js';
+import { checkPw, hashPw } from './users.js';
+import { initRojmel } from './rojmel/schema.js';
+import * as S from './rojmel/service.js';
+import { HttpError } from './rojmel/service.js';
+import { isDate, TYPES } from '../../shared/rojmelEngine.js';
 
-// Rojmel = a daily cash book + party ledger. It is a separate product: its own accounts, its own tables (rojmel_*),
-// its own sign-in and tokens. It shares nothing with the petrol-pump data. (Served from /api/health?rojmel=1 to stay within the function limit.)
+// Rojmel: a daily cash book (rojmel) and party ledger (khata) on a double-entry book. A separate product with its own tables (rj_*) and sign-in.
+// It is served from /api/health?rojmel=1 only because the Vercel project is at its function limit.
 
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS rojmel_accounts (
-  id SERIAL PRIMARY KEY,
-  username TEXT NOT NULL,
-  name TEXT NOT NULL,
-  business TEXT,
-  pass TEXT NOT NULL,
-  opening_cash NUMERIC(14,2) NOT NULL DEFAULT 0,
-  opening_bank NUMERIC(14,2) NOT NULL DEFAULT 0,
-  books_from DATE,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS rojmel_accounts_user_idx ON rojmel_accounts (lower(username));
-CREATE TABLE IF NOT EXISTS rojmel_parties (
-  id SERIAL PRIMARY KEY,
-  account_id INT NOT NULL REFERENCES rojmel_accounts(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  phone TEXT,
-  kind TEXT NOT NULL DEFAULT 'customer',
-  opening NUMERIC(14,2) NOT NULL DEFAULT 0,
-  note TEXT,
-  archived BOOLEAN NOT NULL DEFAULT false,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE UNIQUE INDEX IF NOT EXISTS rojmel_parties_name_idx ON rojmel_parties (account_id, lower(name));
-CREATE TABLE IF NOT EXISTS rojmel_entries (
-  id SERIAL PRIMARY KEY,
-  account_id INT NOT NULL REFERENCES rojmel_accounts(id) ON DELETE CASCADE,
-  entry_date DATE NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('in','out','given','taken')),
-  amount NUMERIC(14,2) NOT NULL CHECK (amount > 0),
-  mode TEXT NOT NULL DEFAULT 'cash',
-  head TEXT,
-  party_id INT REFERENCES rojmel_parties(id),
-  note TEXT,
-  voided BOOLEAN NOT NULL DEFAULT false,
-  void_reason TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ
-);
-CREATE INDEX IF NOT EXISTS rojmel_entries_day_idx ON rojmel_entries (account_id, entry_date);
-CREATE INDEX IF NOT EXISTS rojmel_entries_party_idx ON rojmel_entries (party_id);
-`;
-let ready;
-const init = () => (ready ||= query(SCHEMA).catch((e) => { ready = null; throw e; }));
-
-// kinds: in = money received (Jama), out = money paid (Naame), given = goods/credit given (party owes us), taken = credit taken (we owe party)
-// a party's balance is positive when they owe us:  given and out-to-party raise it, in-from-party and taken lower it
-// Sign-in is switched off for now: everybody opens the one shared book. Set ROJMEL_LOGIN=1 in Vercel to turn it back on.
-const LOGIN_REQUIRED = () => process.env.ROJMEL_LOGIN === '1';
-async function sharedBook() {
-  const r = await query("SELECT id FROM rojmel_accounts WHERE username='_book'");
-  if (r.rows.length) return r.rows[0].id;
-  const n = await query("INSERT INTO rojmel_accounts (username, name, business, pass, books_from) VALUES ('_book','My book','Rojmel','-',$1) ON CONFLICT DO NOTHING RETURNING id", [today()]);
-  return n.rows.length ? n.rows[0].id : (await query("SELECT id FROM rojmel_accounts WHERE username='_book'")).rows[0].id;
-}
-const KINDS = ['in', 'out', 'given', 'taken'], MODES = ['cash', 'bank'];
-export const HEADS = ['Sales', 'Purchase', 'Expenses', 'Salary', 'Rent', 'Electricity', 'Transport', 'Bank deposit', 'Bank withdrawal', 'Personal', 'Loan', 'Other'];
-
-const secret = () => (process.env.SESSION_SECRET || crypto.createHash('sha256').update(String(process.env.DATABASE_URL) + '|rojmel').digest('hex')) + '|rojmel';
+const LOGIN_REQUIRED = () => process.env.ROJMEL_LOGIN === '1';       // off for now: people pick who they are; on: phone + PIN
+const secret = () => (process.env.SESSION_SECRET || crypto.createHash('sha256').update(String(process.env.DATABASE_URL) + '|rojmel2').digest('hex')) + '|rojmel2';
 const mac = (d) => crypto.createHmac('sha256', secret()).update(d).digest('base64url');
-const signTok = (acc) => { const p = Buffer.from(JSON.stringify({ rj: acc, exp: Date.now() + 60 * 24 * 3600 * 1000 })).toString('base64url'); return p + '.' + mac(p); };
+const signTok = (u) => { const p = Buffer.from(JSON.stringify({ u, exp: Date.now() + 30 * 24 * 3600 * 1000 })).toString('base64url'); return p + '.' + mac(p); };
 function readTok(req) {
   const [p, m] = String(req.headers.authorization || '').replace('Bearer ', '').split('.');
   if (!p || !m) return null; const g = mac(p); if (m.length !== g.length || !crypto.timingSafeEqual(Buffer.from(m), Buffer.from(g))) return null;
-  try { const d = JSON.parse(Buffer.from(p, 'base64url').toString()); return d.exp > Date.now() && d.rj ? d.rj : null; } catch { return null; }
+  try { const d = JSON.parse(Buffer.from(p, 'base64url').toString()); return d.exp > Date.now() && d.u ? d.u : null; } catch { return null; }
 }
+// best-effort brute-force guard (per server instance): 6 wrong PINs in 10 minutes lock that phone for 10 minutes
+const fails = new Map();
+const guard = (key) => { const f = fails.get(key); return f && f.n >= 6 && Date.now() - f.t < 600e3; };
+const fail = (key) => { const f = fails.get(key); fails.set(key, { n: f && Date.now() - f.t < 600e3 ? f.n + 1 : 1, t: Date.now() }); };
 
-const num = (v) => Math.round(Number(v) * 100) / 100;
-const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
-const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !isNaN(new Date(d + 'T00:00:00Z'));
-const clean = (t, n = 120) => String(t ?? '').trim().slice(0, n) || null;
-const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
-const cleanUser = (u) => String(u || '').toLowerCase().replace(/[^a-z0-9._-]/g, '').slice(0, 30);
+const inAdmin = (fn) => tx(async (q) => { await q("SELECT set_config('app.admin', '1', true)"); return fn(q); });
+const inBiz = (biz, fn) => tx(async (q) => { await q("SELECT set_config('app.biz', $1, true)", [String(biz)]); return fn(q); });
+const hdr = (req, k) => String(req.headers[k] || req.headers[k.toLowerCase()] || '');
 
-// +amount for cash/bank movement of an entry (credit entries do not touch cash)
-const moves = (kind) => (kind === 'in' ? 1 : kind === 'out' ? -1 : 0);
-const partyDelta = (kind) => (kind === 'given' || kind === 'out' ? 1 : -1);
+const ALL = ['owner', 'manager', 'staff', 'ca'], OM = ['owner', 'manager'], WRITERS = ['owner', 'manager', 'staff'];
+// who may do what (checked on the server for every call)
+const GET_ROLES = { me: ALL, day: ALL, accounts: ALL, voucher: ALL, close: OM, audit: ['owner'], users: ['owner'] };
+const POST_ROLES = { add: WRITERS, sync: WRITERS, reverse: WRITERS, decide: OM, day_submit: OM, day_lock: ['owner'], day_reopen: ['owner'], settings: ['owner'], user_add: ['owner'], user_update: ['owner'], account_add: WRITERS, account_edit: OM };
 
-async function balances(acc, before) {              // cash and bank in hand at the start of `before`
-  const a = (await query('SELECT opening_cash::float8 AS c, opening_bank::float8 AS b, books_from FROM rojmel_accounts WHERE id=$1', [acc])).rows[0];
-  const r = await query(
-    `SELECT mode, COALESCE(SUM(CASE WHEN kind='in' THEN amount WHEN kind='out' THEN -amount ELSE 0 END),0)::float8 AS s
-       FROM rojmel_entries WHERE account_id=$1 AND NOT voided AND kind IN ('in','out') AND entry_date < $2::date GROUP BY mode`, [acc, before]);
-  const s = Object.fromEntries(r.rows.map((x) => [x.mode, x.s]));
-  return { cash: num(a.c + (s.cash || 0)), bank: num(a.b + (s.bank || 0)) };
-}
-
-const ENTRY_SQL = `SELECT e.id, to_char(e.entry_date,'YYYY-MM-DD') AS date, e.kind, e.amount::float8 AS amount, e.mode, e.head, e.party_id, p.name AS party, e.note, e.voided, e.void_reason, e.created_at
-                     FROM rojmel_entries e LEFT JOIN rojmel_parties p ON p.id = e.party_id`;
-
-async function partyList(acc, archived = false) {
-  const r = await query(
-    `SELECT p.id, p.name, p.phone, p.kind, p.note, p.archived, p.opening::float8 AS opening,
-            (p.opening + COALESCE(SUM(CASE WHEN e.voided THEN 0 WHEN e.kind IN ('given','out') THEN e.amount ELSE -e.amount END),0))::float8 AS balance,
-            to_char(MAX(CASE WHEN e.voided THEN NULL ELSE e.entry_date END),'YYYY-MM-DD') AS last
-       FROM rojmel_parties p LEFT JOIN rojmel_entries e ON e.party_id = p.id
-      WHERE p.account_id=$1 AND ($2 OR NOT p.archived) GROUP BY p.id ORDER BY lower(p.name)`, [acc, archived]);
-  return r.rows.map((p) => ({ ...p, balance: num(p.balance) }));
-}
-
-function checkEntry(b) {
-  const kind = String(b.kind || ''), mode = String(b.mode || 'cash'), amount = num(b.amount);
-  if (!KINDS.includes(kind)) return { error: 'Choose Received, Paid, Credit given or Credit taken' };
-  if (!(amount > 0) || amount > 1e10) return { error: 'Enter an amount above zero' };
-  if (!isDate(b.date)) return { error: 'Pick a valid date' };
-  const m = kind === 'in' || kind === 'out' ? (MODES.includes(mode) ? mode : null) : 'cash';
-  if (!m) return { error: 'Mode must be Cash or Bank' };
-  const pid = b.party_id ? Number(b.party_id) : null;
-  if ((kind === 'given' || kind === 'taken') && !pid) return { error: 'Credit entries need a party' };
-  return { v: { kind, amount, mode: m, date: b.date, head: clean(b.head, 40), party_id: pid, note: clean(b.note, 200) } };
+async function who(req) {
+  let uid = null;
+  if (LOGIN_REQUIRED()) uid = readTok(req); else uid = Number(hdr(req, 'x-rojmel-user')) || null;
+  const biz = Number(hdr(req, 'x-rojmel-business')) || null;
+  if (!uid || !biz) throw new HttpError(401, LOGIN_REQUIRED() ? 'Please sign in' : 'Choose who is using the book', 'auth');
+  const m = await inAdmin(async (q) => (await q(`SELECT m.role, u.name FROM rj_memberships m JOIN rj_users u ON u.id=m.user_id WHERE m.user_id=$1 AND m.business_id=$2 AND m.active`, [uid, biz])).rows[0]);
+  if (!m) throw new HttpError(403, 'You do not belong to this book', 'auth');
+  return { user_id: uid, biz, role: m.role, name: m.name };
 }
 
 export default async function rojmel(req, res) {
   try {
-    await init();
-    const q = req.query || {}, b = req.body || {};
-    const act = req.method === 'GET' ? String(q.view || '') : String(b.action || '');
+    await initRojmel();
+    const get = req.method === 'GET', q0 = req.query || {}, b = req.body || {};
+    const act = get ? String(q0.view || '') : String(b.action || '');
 
-    // ---- open: is anybody registered, register, sign in
-    if (req.method === 'GET' && act === 'status') return res.json({ heads: HEADS, today: today(), login_required: LOGIN_REQUIRED() });
-    if ((act === 'register' || act === 'login') && !LOGIN_REQUIRED()) return bad(res, 'Sign-in is switched off');
-    if (act === 'register') {
-      const username = cleanUser(b.username), name = clean(b.name, 60), pw = String(b.password || '');
-      if (!username || username.length < 3) return bad(res, 'Username needs at least 3 letters or digits');
-      if (!name) return bad(res, 'Enter your name');
-      if (pw.length < 6) return bad(res, 'Password needs at least 6 characters');
-      const ex = await query('SELECT 1 FROM rojmel_accounts WHERE lower(username)=$1', [username]);
-      if (ex.rows.length) return bad(res, 'That username is taken. Pick another one.', 409);
-      const r = await query('INSERT INTO rojmel_accounts (username, name, business, pass, books_from) VALUES ($1,$2,$3,$4,$5) RETURNING id, name, business',
-        [username, name, clean(b.business, 80), hashPw(pw), today()]);
-      return res.json({ token: signTok(r.rows[0].id), name: r.rows[0].name, business: r.rows[0].business });
+    // ---------- open (no identity yet)
+    if (get && act === 'status') return res.json({ today: S.todayIST(), login_required: LOGIN_REQUIRED(), types: S.BUSINESS_TYPES });
+    if (get && act === 'bootstrap') {
+      if (LOGIN_REQUIRED()) return res.json({ businesses: [] });
+      const rows = await inAdmin(async (q) => (await q(`SELECT b.id, b.name, b.type, b.language, m.role, m.user_id, u.name AS user FROM rj_businesses b JOIN rj_memberships m ON m.business_id=b.id AND m.active JOIN rj_users u ON u.id=m.user_id ORDER BY b.id, u.name`)).rows);
+      const map = new Map(); for (const r of rows) { if (!map.has(r.id)) map.set(r.id, { id: r.id, name: r.name, type: r.type, language: r.language, users: [] }); map.get(r.id).users.push({ id: r.user_id, name: r.user, role: r.role }); }
+      return res.json({ businesses: [...map.values()] });
     }
+    if (act === 'create_business') return res.json(await createBusiness(b));
     if (act === 'login') {
-      const r = await query('SELECT id, name, business, pass FROM rojmel_accounts WHERE lower(username)=$1', [cleanUser(b.username)]);
-      if (!r.rows.length || !checkPw(b.password, r.rows[0].pass)) return bad(res, 'Wrong username or password', 401);
-      return res.json({ token: signTok(r.rows[0].id), name: r.rows[0].name, business: r.rows[0].business });
+      if (!LOGIN_REQUIRED()) throw new HttpError(400, 'Sign-in is switched off');
+      const ph = String(b.phone || '').replace(/\D/g, '').slice(-10), key = ph + '|' + (req.headers['x-forwarded-for'] || '');
+      if (guard(key)) throw new HttpError(429, 'Too many wrong PINs. Try again in 10 minutes.', 'rate');
+      const out = await inAdmin(async (q) => {
+        const u = (await q('SELECT id, name, pin_hash FROM rj_users WHERE phone=$1', [ph])).rows[0];
+        if (!u || !u.pin_hash || !checkPw(String(b.pin || ''), u.pin_hash)) return null;
+        const ms = (await q(`SELECT m.business_id AS id, bz.name, m.role FROM rj_memberships m JOIN rj_businesses bz ON bz.id=m.business_id WHERE m.user_id=$1 AND m.active`, [u.id])).rows;
+        return { token: signTok(u.id), user: { id: u.id, name: u.name }, businesses: ms };
+      });
+      if (!out) { fail(key); throw new HttpError(401, 'Wrong phone number or PIN', 'auth'); }
+      fails.delete(key); return res.json(out);
     }
 
-    // ---- everything below needs the book owner's token
-    const acc = LOGIN_REQUIRED() ? readTok(req) : await sharedBook();
-    if (!acc) return bad(res, 'Please sign in', 401);
-    const me = (await query('SELECT id, name, business, opening_cash::float8 AS opening_cash, opening_bank::float8 AS opening_bank, to_char(books_from,\'YYYY-MM-DD\') AS books_from FROM rojmel_accounts WHERE id=$1', [acc])).rows[0];
-    if (!me) return bad(res, 'Please sign in', 401);
+    // ---------- everything else: who is asking, and may they
+    const a = await who(req);
+    const need = (get ? GET_ROLES : POST_ROLES)[act];
+    if (!need) throw new HttpError(400, 'Unknown request');
+    if (!need.includes(a.role)) throw new HttpError(403, 'Your role cannot do this', 'forbidden');
+    const run = (fn) => inBiz(a.biz, (q) => fn(q));
 
-    if (req.method === 'GET') {
-      if (act === 'me') return res.json({ me, heads: HEADS });
-
-      // one day of the cash book: opening, the entries, closing
+    if (get) {
+      if (act === 'me') return res.json(await run(async (q) => {
+        const biz = await S.getBusiness(q, a.biz), accounts = await S.accountList(q, a.biz, { balances: a.role !== 'staff' });
+        const all = biz.settings.quick && biz.settings.quick.length ? biz.settings.quick : S.quickFor(biz.type), quick = all.filter((x) => !x.roles || !x.roles.length || x.roles.includes(a.role));
+        return { user: { id: a.user_id, name: a.name, role: a.role }, business: { ...biz, settings: undefined }, quick, quick_all: a.role === 'owner' ? all : undefined, accounts, books_start: biz.settings.books_start || null, today: S.todayIST() };
+      }));
+      if (act === 'accounts') return res.json({ accounts: await run((q) => S.accountList(q, a.biz, { balances: a.role !== 'staff' })) });
       if (act === 'day') {
-        const date = isDate(q.date) ? q.date : today();
-        const open = await balances(acc, date);
-        const rows = (await query(ENTRY_SQL + ' WHERE e.account_id=$1 AND e.entry_date=$2::date ORDER BY e.id', [acc, date])).rows;
-        const live = rows.filter((e) => !e.voided);
-        const sum = (f) => num(live.filter(f).reduce((s, e) => s + e.amount, 0));
-        const t = { in_cash: sum((e) => e.kind === 'in' && e.mode === 'cash'), out_cash: sum((e) => e.kind === 'out' && e.mode === 'cash'),
-          in_bank: sum((e) => e.kind === 'in' && e.mode === 'bank'), out_bank: sum((e) => e.kind === 'out' && e.mode === 'bank'),
-          given: sum((e) => e.kind === 'given'), taken: sum((e) => e.kind === 'taken') };
-        return res.json({ date, opening: open, closing: { cash: num(open.cash + t.in_cash - t.out_cash), bank: num(open.bank + t.in_bank - t.out_bank) }, totals: t, entries: rows });
+        const date = isDate(q0.date) ? q0.date : S.todayIST();
+        if (a.role === 'staff' && date !== S.todayIST()) throw new HttpError(403, 'You can see today\'s rojmel only', 'forbidden');
+        return res.json(await run(async (q) => S.dayView(q, a.biz, date, await S.loadCtx(q, a.biz))));
       }
-
-      if (act === 'parties') return res.json({ parties: await partyList(acc, q.archived === '1') });
-
-      // a party's statement: opening, each entry with the running balance
-      if (act === 'statement') {
-        const pid = Number(q.party);
-        const p = (await query('SELECT id, name, phone, kind, note, opening::float8 AS opening, archived FROM rojmel_parties WHERE id=$1 AND account_id=$2', [pid, acc])).rows[0];
-        if (!p) return bad(res, 'Party not found', 404);
-        const rows = (await query(ENTRY_SQL + ' WHERE e.account_id=$1 AND e.party_id=$2 ORDER BY e.entry_date, e.id', [acc, pid])).rows;
-        let bal = p.opening;
-        const lines = rows.map((e) => { if (!e.voided) bal = num(bal + partyDelta(e.kind) * e.amount); return { ...e, balance: bal }; });
-        return res.json({ party: p, opening: p.opening, balance: num(bal), entries: lines });
+      if (act === 'voucher') return res.json(await run((q) => voucherDetail(q, a, String(q0.id || ''))));
+      if (act === 'close') {
+        const date = isDate(q0.date) ? q0.date : S.todayIST();
+        return res.json(await run(async (q) => { const d = await S.dayView(q, a.biz, date, await S.loadCtx(q, a.biz)); return { date, opening: d.opening, expected: d.closing, cash_in: d.totals.cash_in, cash_out: d.totals.cash_out, locked: d.locked, close: d.close, pending: d.pending }; }));
       }
-
-      // totals for a period: by head, by day, and who owes what
-      if (act === 'summary') {
-        const to = isDate(q.to) ? q.to : today(), from = isDate(q.from) ? q.from : to.slice(0, 8) + '01';
-        const open = await balances(acc, from), close = await balances(acc, new Date(new Date(to + 'T00:00:00Z').getTime() + 86400e3).toISOString().slice(0, 10));
-        const byHead = (await query(
-          `SELECT COALESCE(head,'No head') AS head, kind, SUM(amount)::float8 AS amount, count(*)::int AS n FROM rojmel_entries
-            WHERE account_id=$1 AND NOT voided AND entry_date BETWEEN $2::date AND $3::date AND kind IN ('in','out') GROUP BY 1,2 ORDER BY 3 DESC`, [acc, from, to])).rows;
-        const byDay = (await query(
-          `SELECT to_char(entry_date,'YYYY-MM-DD') AS date, COALESCE(SUM(CASE WHEN kind='in' THEN amount END),0)::float8 AS received, COALESCE(SUM(CASE WHEN kind='out' THEN amount END),0)::float8 AS paid
-             FROM rojmel_entries WHERE account_id=$1 AND NOT voided AND entry_date BETWEEN $2::date AND $3::date AND kind IN ('in','out') GROUP BY 1 ORDER BY 1`, [acc, from, to])).rows;
-        const parties = await partyList(acc);
-        const toGet = num(parties.filter((p) => p.balance > 0).reduce((s, p) => s + p.balance, 0)), toGive = num(-parties.filter((p) => p.balance < 0).reduce((s, p) => s + p.balance, 0));
-        const received = num(byHead.filter((h) => h.kind === 'in').reduce((s, h) => s + h.amount, 0)), paid = num(byHead.filter((h) => h.kind === 'out').reduce((s, h) => s + h.amount, 0));
-        return res.json({ from, to, opening: open, closing: close, received, paid, byHead, byDay, toGet, toGive });
-      }
-
-      // every entry of a period, for export
-      if (act === 'export') {
-        const to = isDate(q.to) ? q.to : today(), from = isDate(q.from) ? q.from : to.slice(0, 8) + '01';
-        const rows = (await query(ENTRY_SQL + ' WHERE e.account_id=$1 AND e.entry_date BETWEEN $2::date AND $3::date ORDER BY e.entry_date, e.id', [acc, from, to])).rows;
-        return res.json({ from, to, entries: rows });
-      }
-      return bad(res, 'Unknown request');
+      if (act === 'audit') return res.json({ log: await run(async (q) => (await q(`SELECT l.id, l.action, l.voucher_id, l.reason, l.after, to_char(l.at,'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at, u.name AS by FROM rj_audit_log l LEFT JOIN rj_users u ON u.id=l.user_id WHERE l.business_id=$1 ORDER BY l.id DESC LIMIT 200`, [a.biz])).rows) });
+      if (act === 'users') return res.json({ users: await run(async (q) => (await q(`SELECT u.id, u.name, u.phone, m.role, m.active, (u.pin_hash IS NOT NULL) AS has_pin FROM rj_memberships m JOIN rj_users u ON u.id=m.user_id WHERE m.business_id=$1 ORDER BY m.role, u.name`, [a.biz])).rows) });
     }
 
-    if (req.method !== 'POST') return bad(res, 'Method not allowed', 405);
-
-    // ---- entries
-    if (act === 'add' || act === 'edit') {
-      const c = checkEntry(b); if (c.error) return bad(res, c.error);
-      const v = c.v;
-      if (v.party_id) { const ok = await query('SELECT 1 FROM rojmel_parties WHERE id=$1 AND account_id=$2', [v.party_id, acc]); if (!ok.rows.length) return bad(res, 'Party not found', 404); }
-      if (act === 'add') {
-        const r = await query('INSERT INTO rojmel_entries (account_id, entry_date, kind, amount, mode, head, party_id, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
-          [acc, v.date, v.kind, v.amount, v.mode, v.head, v.party_id, v.note]);
-        return res.json({ ok: true, id: r.rows[0].id });
-      }
-      const r = await query('UPDATE rojmel_entries SET entry_date=$3, kind=$4, amount=$5, mode=$6, head=$7, party_id=$8, note=$9, updated_at=now() WHERE id=$1 AND account_id=$2 AND NOT voided RETURNING id',
-        [Number(b.id), acc, v.date, v.kind, v.amount, v.mode, v.head, v.party_id, v.note]);
-      return r.rows.length ? res.json({ ok: true }) : bad(res, 'Entry not found or already cancelled', 404);
-    }
-    if (act === 'void') {                       // entries are never deleted: cancelling keeps the trail
-      const r = await query('UPDATE rojmel_entries SET voided=true, void_reason=$3, updated_at=now() WHERE id=$1 AND account_id=$2 AND NOT voided RETURNING id', [Number(b.id), acc, clean(b.reason, 120)]);
-      return r.rows.length ? res.json({ ok: true }) : bad(res, 'Entry not found or already cancelled', 404);
-    }
-    if (act === 'restore') {
-      const r = await query('UPDATE rojmel_entries SET voided=false, void_reason=NULL, updated_at=now() WHERE id=$1 AND account_id=$2 AND voided RETURNING id', [Number(b.id), acc]);
-      return r.rows.length ? res.json({ ok: true }) : bad(res, 'Entry not found', 404);
-    }
-
-    // ---- parties (the ledger accounts)
-    if (act === 'party_add' || act === 'party_edit') {
-      const name = clean(b.name, 60); if (!name) return bad(res, 'Enter the party name');
-      const kind = ['customer', 'supplier', 'other'].includes(b.kind) ? b.kind : 'customer';
-      const opening = b.opening === '' || b.opening == null ? 0 : num(b.opening); if (isNaN(opening)) return bad(res, 'Opening balance must be a number');
-      try {
-        if (act === 'party_add') {
-          const r = await query('INSERT INTO rojmel_parties (account_id, name, phone, kind, opening, note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id', [acc, name, clean(b.phone, 20), kind, opening, clean(b.note, 120)]);
-          return res.json({ ok: true, id: r.rows[0].id });
+    // ---------- writes
+    if (act === 'add' || act === 'sync') {
+      const items = act === 'add' ? [b] : (Array.isArray(b.items) ? b.items.slice(0, 200) : []);
+      const quick = (await run(async (q) => (await S.getBusiness(q, a.biz)).settings.quick)) || [];
+      const results = [];
+      for (const it of items) {                           // each entry is its own transaction: one refused entry never blocks the others
+        try {
+          const btn = it.button_id && quick.find((x) => x.id === it.button_id);
+          if (btn?.roles?.length && !btn.roles.includes(a.role)) throw new HttpError(403, 'Your role cannot use this button', 'forbidden');
+          const r = await run((q) => S.postVoucher(q, a.biz, a, it));
+          results.push({ client_id: it.id || null, ...r });
+        } catch (e) {
+          if (act === 'add') throw e;
+          results.push({ client_id: it.id || null, id: it.id || null, status: 'refused', error: e.message, code: e.code || 'error' });
         }
-        const r = await query('UPDATE rojmel_parties SET name=$3, phone=$4, kind=$5, opening=$6, note=$7, archived=$8 WHERE id=$1 AND account_id=$2 RETURNING id',
-          [Number(b.id), acc, name, clean(b.phone, 20), kind, opening, clean(b.note, 120), !!b.archived]);
-        return r.rows.length ? res.json({ ok: true }) : bad(res, 'Party not found', 404);
-      } catch (e) { if (/rojmel_parties_name_idx|duplicate/.test(String(e.message))) return bad(res, 'A party with this name already exists', 409); throw e; }
+      }
+      return res.json(act === 'add' ? results[0] : { results });
     }
+    if (act === 'reverse') return res.json(await run(async (q) => {
+      const d = (await q("SELECT created_by, created_at > now() - interval '90 seconds' AS fresh FROM rj_vouchers WHERE id=$1", [String(b.id || '')])).rows[0]; if (!d) throw new HttpError(404, 'Entry not found');
+      // staff may only take back their own entry in the first minute and a half ("Undo"); the owner and manager reverse any open entry
+      if (a.role === 'staff' && !(d.created_by === a.user_id && d.fresh)) throw new HttpError(403, 'Ask the manager or owner to reverse this entry', 'forbidden');
+      return S.reverseVoucher(q, a.biz, a, String(b.id), b.reason || (a.role === 'staff' ? 'Undo' : ''));
+    }));
+    if (act === 'decide') return res.json(await run(async (q) => { await S.decide(q, a.biz, a, String(b.id || ''), !!b.approve, b.note); return { ok: true }; }));
+    if (act === 'day_submit') return res.json(await run((q) => S.submitClose(q, a.biz, a, b)));
+    if (act === 'day_lock') { if (!isDate(b.date)) throw new HttpError(400, 'Pick a valid date'); return res.json(await run((q) => S.lockDay(q, a.biz, a, b.date))); }
+    if (act === 'day_reopen') { if (!isDate(b.date)) throw new HttpError(400, 'Pick a valid date'); await run((q) => S.reopenDay(q, a.biz, a, b.date, b.reason)); return res.json({ ok: true }); }
+    if (act === 'account_add') return res.json({ id: await run((q) => S.createAccount(q, a.biz, b, !!b.force)) });
+    if (act === 'account_edit') return res.json(await run((q) => editAccount(q, a, b)));
+    if (act === 'user_add') return res.json({ id: await run((q) => S.addUser(q, a.biz, b)) });
+    if (act === 'user_update') return res.json(await run((q) => updateUser(q, a, b)));
+    if (act === 'settings') return res.json(await run((q) => saveSettings(q, a, b)));
+    throw new HttpError(400, 'Unknown request');
+  } catch (e) {
+    const status = e.status || 500;
+    return res.status(status).json({ error: status === 500 ? String(e.message || e).slice(0, 300) : e.message, code: e.code || 'error' });
+  }
+}
 
-    // ---- the book's own settings: name and the cash/bank you start with
-    if (act === 'settings') {
-      const oc = num(b.opening_cash ?? 0), ob = num(b.opening_bank ?? 0);
-      if (isNaN(oc) || isNaN(ob)) return bad(res, 'Opening balances must be numbers');
-      if (b.books_from && !isDate(b.books_from)) return bad(res, 'Pick a valid start date');
-      await query('UPDATE rojmel_accounts SET business=$2, opening_cash=$3, opening_bank=$4, books_from=COALESCE($5::date, books_from) WHERE id=$1', [acc, clean(b.business, 80), oc, ob, b.books_from || null]);
-      return res.json({ ok: true });
-    }
-    return bad(res, 'Unknown request');
-  } catch (e) { return res.status(500).json({ error: String(e.message || e).slice(0, 300) }); }
+const fyStart = (d) => { const y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return (m >= 4 ? y : y - 1) + '-04-01'; };
+async function createBusiness(b) {
+  const name = S.clean(b.name, 80); if (!name) throw new HttpError(400, 'Enter the business name');
+  const type = S.BUSINESS_TYPES.includes(b.type) ? b.type : 'other';
+  const language = ['en', 'hi', 'mr'].includes(b.language) ? b.language : 'en';
+  const start = isDate(b.start_date) ? b.start_date : S.todayIST();
+  const o = b.owner || {}, ph = String(o.phone || '').replace(/\D/g, '').slice(-10);
+  if (!S.clean(o.name, 60)) throw new HttpError(400, 'Enter the owner\'s name');
+  if (LOGIN_REQUIRED() && ph.length !== 10) throw new HttpError(400, 'Enter the owner\'s 10-digit phone number');
+  if (LOGIN_REQUIRED() && !/^\d{4,6}$/.test(String(o.pin || ''))) throw new HttpError(400, 'The PIN is 4 to 6 digits');
+  const money = (v, what) => { try { const s = String(v ?? '').trim(); if (!s) return '0'; const p = S.P(s); if (p < 0) throw 0; return (p / 100).toFixed(2); } catch { throw new HttpError(400, what + ' must be a number'); } };
+  const banks = (Array.isArray(b.banks) ? b.banks : []).filter((x) => S.clean(x.name, 60)).map((x) => ({ name: S.clean(x.name, 60), balance: money(x.balance, 'Bank balance') }));
+  const parties = (Array.isArray(b.parties) ? b.parties : []).filter((x) => S.clean(x.name, 60)).map((x) => ({ name: S.clean(x.name, 60), kind: x.kind, balance: money(x.balance, 'Party balance'), phone: x.phone }));
+  const cash = money(b.cash, 'Cash in hand');
+  const names = [...banks, ...parties].map((x) => x.name.toLowerCase()); if (new Set(names).size !== names.length) throw new HttpError(400, 'Two accounts have the same name');
+  return inAdmin(async (q) => {
+    const bz = (await q(`INSERT INTO rj_businesses (name, type, language, financial_year_start, settings) VALUES ($1,$2,$3,$4,$5) RETURNING id`, [name, type, language, fyStart(start), JSON.stringify({ books_start: start })])).rows[0].id;
+    await S.seedBusiness(q, bz, { type, start_date: start, cash, banks, parties });
+    const uid = await S.addUser(q, bz, { name: o.name, phone: ph || ('9' + String(Date.now()).slice(-9)), role: 'owner', pin: o.pin });
+    await S.audit(q, bz, uid, 'business_created', null, null, { name, type });
+    return { business_id: bz, user_id: uid, token: LOGIN_REQUIRED() ? signTok(uid) : null };
+  });
+}
+
+async function voucherDetail(q, a, id) {
+  const v = (await q(`SELECT v.id, to_char(v.date,'YYYY-MM-DD') AS date, v.kind, v.type, v.narration, v.mode, v.bill_no, v.photo_url, v.reversed_of, v.reversal_reason, v.created_at, u.name AS by, ap.status AS approval,
+      (SELECT r.id FROM rj_vouchers r WHERE r.reversed_of = v.id) AS reversed_by FROM rj_vouchers v LEFT JOIN rj_users u ON u.id=v.created_by LEFT JOIN rj_approvals ap ON ap.voucher_id=v.id WHERE v.id=$1 AND v.business_id=$2`, [id, a.biz])).rows[0];
+  if (!v) throw new HttpError(404, 'Entry not found');
+  if (a.role === 'staff' && v.date !== S.todayIST()) throw new HttpError(403, 'You can see today\'s entries only', 'forbidden');
+  const entries = (await q(`SELECT a.name, a.kind, e.debit::text AS debit, e.credit::text AS credit FROM rj_entries e JOIN rj_accounts a ON a.id=e.account_id WHERE e.voucher_id=$1 ORDER BY e.id`, [id])).rows;
+  const history = (await q(`SELECT l.action, l.reason, to_char(l.at,'YYYY-MM-DD"T"HH24:MI:SS"Z"') AS at, u.name AS by FROM rj_audit_log l LEFT JOIN rj_users u ON u.id=l.user_id WHERE l.business_id=$1 AND l.voucher_id=$2 ORDER BY l.id`, [a.biz, id])).rows;
+  const st = await S.dayState(q, a.biz, v.date);
+  return { voucher: v, entries, history, locked: st.locked };
+}
+
+async function editAccount(q, a, b) {
+  const id = Number(b.id); const cur = (await q('SELECT id, system_key, kind FROM rj_accounts WHERE id=$1 AND business_id=$2', [id, a.biz])).rows[0];
+  if (!cur) throw new HttpError(404, 'Account not found');
+  const name = S.clean(b.name, 60); if (!name) throw new HttpError(400, 'Enter a name');
+  if (cur.system_key && b.active === false) throw new HttpError(400, 'This account is needed by the book and cannot be hidden');
+  try { await q('UPDATE rj_accounts SET name=$3, phone=$4, credit_limit=$5, is_active=$6 WHERE id=$1 AND business_id=$2', [id, a.biz, name, S.clean(b.phone, 20), b.credit_limit || null, b.active !== false]); }
+  catch (e) { if (/rj_accounts_name_idx|duplicate/.test(String(e.message))) throw new HttpError(409, 'An account with this name already exists', 'duplicate'); throw e; }
+  await S.audit(q, a.biz, a.user_id, 'account_edit', null, null, { id, name, active: b.active !== false });
+  return { ok: true };
+}
+async function updateUser(q, a, b) {
+  const uid = Number(b.user_id), m = (await q('SELECT role, active FROM rj_memberships WHERE user_id=$1 AND business_id=$2', [uid, a.biz])).rows[0];
+  if (!m) throw new HttpError(404, 'User not found');
+  const role = b.role || m.role, active = b.active === undefined ? m.active : !!b.active;
+  if (!S.ROLES.includes(role)) throw new HttpError(400, 'Choose a role');
+  const owners = (await q(`SELECT COUNT(*)::int AS n FROM rj_memberships WHERE business_id=$1 AND role='owner' AND active AND user_id<>$2`, [a.biz, uid])).rows[0].n;
+  if (!owners && (role !== 'owner' || !active)) throw new HttpError(400, 'The book needs at least one active owner');
+  await q('UPDATE rj_memberships SET role=$3, active=$4 WHERE user_id=$1 AND business_id=$2', [uid, a.biz, role, active]);
+  if (b.pin) { if (!/^\d{4,6}$/.test(String(b.pin))) throw new HttpError(400, 'The PIN is 4 to 6 digits'); await q('UPDATE rj_users SET pin_hash=$2 WHERE id=$1', [uid, hashPw(b.pin)]); }
+  await S.audit(q, a.biz, a.user_id, 'user_update', null, { role: m.role, active: m.active }, { user: uid, role, active });
+  return { ok: true };
+}
+async function saveSettings(q, a, b) {
+  const cur = await S.getBusiness(q, a.biz);
+  const lang = ['en', 'hi', 'mr'].includes(b.language) ? b.language : cur.language;
+  let limit = null; if (b.approval_limit !== undefined && b.approval_limit !== '' && b.approval_limit !== null) { try { const p = S.P(b.approval_limit); if (p < 0) throw 0; limit = (p / 100).toFixed(2); } catch { throw new HttpError(400, 'The approval limit must be a number'); } }
+  const quick = Array.isArray(b.quick) ? b.quick.slice(0, 20).map((x, i) => {
+    if (!x || typeof x !== 'object') throw new HttpError(400, 'Bad quick button');
+    if (!x.custom) { if (!TYPES[x.type] || TYPES[x.type].system || TYPES[x.type].ca) throw new HttpError(400, 'Unknown quick button'); return { id: x.type, type: x.type, roles: Array.isArray(x.roles) ? x.roles.filter((r) => S.ROLES.includes(r)) : [] }; }
+    const name = S.clean(x.name, 24); if (!name) throw new HttpError(400, 'Name the quick button');
+    if (!['in', 'out'].includes(x.direction)) throw new HttpError(400, 'Choose Aaya or Gaya for the button');
+    return { id: x.id && /^c_/.test(x.id) ? x.id : 'c_' + Date.now().toString(36) + i, custom: true, type: 'generic', name, icon: S.clean(x.icon, 4) || '＋', direction: x.direction, account_id: x.account_id ? Number(x.account_id) : null, roles: Array.isArray(x.roles) ? x.roles.filter((r) => S.ROLES.includes(r)) : [] };
+  }) : cur.settings.quick;
+  const settings = { ...cur.settings, ...(quick ? { quick } : {}) };
+  await q(`UPDATE rj_businesses SET name=$2, language=$3, approval_limit=$4, gst_enabled=$5, day_close_reminder_time=$6, settings=$7 WHERE id=$1`,
+    [a.biz, S.clean(b.name, 80) || cur.name, lang, limit, !!b.gst_enabled, S.clean(b.day_close_reminder_time, 5), JSON.stringify(settings)]);
+  await S.audit(q, a.biz, a.user_id, 'settings', null, { approval_limit: cur.approval_limit }, { approval_limit: limit, language: lang });
+  return { ok: true };
 }

@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "test:rojmel": "node --test \"tests/rojmel/*.test.mjs\""
   },
   "dependencies": {
     "jspdf": "^4.2.1",
@@ -14,6 +15,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.4.0"
   }

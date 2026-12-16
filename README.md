@@ -73,10 +73,12 @@ Opening Tally shows a card for every shift still to tally (collapsed); tap one t
 
 ## Rojmel (`/rojmel`): daily cash book and ledger
 
-A separate product that only shares this repo and Vercel project with the pump app. It has its own accounts (`rojmel_accounts`), tables (`rojmel_*`), sign-in and tokens, and uses no pump data.
+A separate product that shares only this repo and the Vercel project with the pump app. Own tables (`rj_*`), own sign-in, no pump data. Built on a double-entry book: every entry is a balanced voucher, and balances are always computed from the entries.
 
-- **Rojmel tab**: one day at a time. Opening cash, Jama (received) and Naame (paid), closing cash. Cash and Bank/UPI are kept apart. The next day opens with the previous day's closing.
-- **Ledger tab**: parties (customers, suppliers) with a statement and running balance. Entry types: Received, Paid, Credit given (party owes you), Credit taken (you owe the party). Credit entries never touch cash.
-- **Report tab**: period summary, by head, day by day, who owes what, CSV export for Excel.
-- Entries are never deleted: cancelling keeps them visible and out of the totals, and they can be restored.
-- API: `/api/health?rojmel=1&view=...` (code in `api/_lib/rojmel.js`; it rides on the health function because of the Vercel function limit).
+- **Phases 1 and 2 are built**: books and posting engine, onboarding wizard, new entry, quick buttons, day view (phone and wide), day close with count / lock / reopen, reversals, audit log, roles, approvals, offline queue with sync, PWA, Hindi / Marathi / English. Not built yet: party khata screen, bank statement matching, reports, CA layer, notifications, recurring entries (see the build prompt phases 3 to 5).
+- **Engine**: `shared/rojmelEngine.js` (pure, used by the API and the app). Money is integer paise inside, never floats.
+- **Rules in the database** (`api/_lib/rojmel/schema.js`): vouchers balance (deferred trigger), posted rows can never be updated or deleted, locked days and periods refuse new vouchers, row-level security on `business_id`. RLS only bites when the database role has no BYPASSRLS (the Supabase `postgres` role does), so every query also filters by business in the API.
+- **Sign-in is off for now** (people pick who they are). Set `ROJMEL_LOGIN=1` in Vercel for phone + PIN sign-in with a lock-out after repeated wrong PINs.
+- **API**: `/api/health?rojmel=1&view=...` (rides on the health function because of the function limit). Code in `api/_lib/rojmel.js` and `api/_lib/rojmel/`.
+- **Tests**: `npm run test:rojmel` (engine unit tests, and the API against a real Postgres via PGlite: 50 mixed entries against a hand calculation, locks, reversals, approvals, sync, isolation between books, PIN login).
+- The first version's tables (`rojmel_*`) are no longer used and can be dropped by hand.

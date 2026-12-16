@@ -1,82 +1,79 @@
 import { useCallback, useEffect, useState } from 'react';
-import { rj, getAuth, setAuth, clearAuth } from './rapi.js';
-import Book from './Book.jsx';
-import Ledger from './Ledger.jsx';
-import Report from './Report.jsx';
+import { rj, getSession, setSession, clearSession, NetError } from './rapi.js';
+import { t, setLang, useLang, getLang } from './i18n.js';
+import { LANGS } from './locales.js';
+import { startAutoSync } from './queue.js';
+import Wizard from './Wizard.jsx';
+import Day from './Day.jsx';
+import DayClose from './DayClose.jsx';
+import Settings from './Settings.jsx';
 import './rojmel.css';
 
-// /rojmel: a daily cash book and party ledger. A separate product: own accounts, own data, own sign-in.
-function Auth({ onIn }) {
-  const [mode, setMode] = useState('login'); const [f, setF] = useState({ name: '', business: '', username: '', password: '' }); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  async function go() {
-    setErr(''); setBusy(true);
-    try { const r = await rj(mode === 'login' ? 'login' : 'register', {}, f); setAuth({ token: r.token, name: r.name, business: r.business }); onIn(); }
-    catch (e) { setErr(e.message); } finally { setBusy(false); }
-  }
+// /rojmel: a daily cash book (rojmel) and party ledger on a double-entry book. A separate product: own tables, own sign-in.
+function Landing({ status, onSession, onNew }) {
+  const [books, setBooks] = useState(null); const [pick, setPick] = useState(null); const [f, setF] = useState({ phone: '', pin: '' }); const [err, setErr] = useState('');
+  useEffect(() => { if (!status.login_required) rj('bootstrap').then((x) => setBooks(x.businesses)).catch((e) => setErr(e.message)); }, [status]);
+  if (!status.login_required && books && !books.length) return <Wizard today={status.today} onDone={onSession} />;
+  const login = async () => { setErr(''); try { const r = await rj('login', {}, f); const b = r.businesses[0]; if (!b) return setErr('No book found'); setSession({ token: r.token, user: r.user.id, biz: b.id }); onSession(); } catch (e) { setErr(e.message); } };
   return (
-    <div className="rj rj-auth">
-      <div className="rj-card rj-authcard" onKeyDown={(e) => e.key === 'Enter' && go()}>
-        <div className="rj-logo">₹</div>
-        <h1>Rojmel</h1><p className="rj-muted">Daily cash book and ledger</p>
-        <div className="rj-seg sm"><button className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>Sign in</button><button className={mode === 'register' ? 'on' : ''} onClick={() => setMode('register')}>Create my book</button></div>
-        {mode === 'register' && <><label>Your name<input value={f.name} onChange={(e) => set('name', e.target.value)} /></label><label>Business name (optional)<input value={f.business} onChange={(e) => set('business', e.target.value)} /></label></>}
-        <label>Username<input autoCapitalize="none" autoComplete="username" value={f.username} onChange={(e) => set('username', e.target.value)} /></label>
-        <label>Password<input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={f.password} onChange={(e) => set('password', e.target.value)} /></label>
-        {err && <p className="rj-err">{err}</p>}
-        <button className="rj-btn pri big" disabled={busy} onClick={go}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create book'}</button>
-      </div>
-    </div>
+    <div className="rj rj-auth"><div className="rj-card rj-authcard">
+      <div className="rj-logo">₹</div><h1>{t('app')}</h1>
+      {status.login_required ? <div onKeyDown={(e) => e.key === 'Enter' && login()}>
+        <label>{t('phone')}<input inputMode="tel" autoComplete="username" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
+        <label>{t('pin')}<input type="password" inputMode="numeric" autoComplete="current-password" value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value })} /></label>
+        <button className="rj-btn pri big" onClick={login}>{t('login')}</button></div>
+        : !books ? <p className="rj-muted">{t('loading')}</p>
+        : !pick ? <>{books.length > 1 && <p className="rj-muted">{t('pick_book')}</p>}{books.map((b) => <button key={b.id} className="rj-opt" data-testid={'book-' + b.id} onClick={() => (books.length === 1 && b.users.length === 1 ? (setSession({ biz: b.id, user: b.users[0].id }), onSession()) : setPick(b))}><b>{b.name}</b></button>)}</>
+        : <><p className="rj-muted">{t('pick_who')}</p>{pick.users.map((u) => <button key={u.id} className="rj-opt" data-testid={'user-' + u.id} onClick={() => { setSession({ biz: pick.id, user: u.id }); onSession(); }}><b>{u.name}</b><small>{t(u.role)}</small></button>)}<button className="rj-link" onClick={() => setPick(null)}>{t('back')}</button></>}
+      {err && <p className="rj-err">{err}</p>}
+      {!status.login_required && books && books.length > 0 && <button className="rj-link" data-testid="new-book" onClick={onNew}>＋ {t('new_book')}</button>}
+      {status.login_required && <button className="rj-link" onClick={onNew}>＋ {t('new_book')}</button>}
+      {!status.login_required && <p className="rj-hint">{t('session_note')}</p>}
+    </div></div>
   );
 }
-
-function Settings({ me, reload }) {
-  const [f, setF] = useState({ business: me.business || '', opening_cash: String(me.opening_cash || ''), opening_bank: String(me.opening_bank || '') });
-  const [msg, setMsg] = useState('');
-  const set = (k, v) => setF((x) => ({ ...x, [k]: v }));
-  async function save() { try { await rj('settings', {}, { ...f, opening_cash: f.opening_cash || 0, opening_bank: f.opening_bank || 0 }); setMsg('Saved'); reload(); } catch (e) { setMsg(e.message); } }
-  return (
-    <div className="rj-card">
-      <h3>Book settings</h3>
-      <label>Business name<input value={f.business} onChange={(e) => set('business', e.target.value)} /></label>
-      <div className="rj-two"><label>Cash in hand at the start<input inputMode="decimal" value={f.opening_cash} onChange={(e) => set('opening_cash', e.target.value.replace(/[^0-9.-]/g, ''))} /></label>
-        <label>Bank balance at the start<input inputMode="decimal" value={f.opening_bank} onChange={(e) => set('opening_bank', e.target.value.replace(/[^0-9.-]/g, ''))} /></label></div>
-      <p className="rj-hint">These are your starting balances. Every day's opening cash is worked out from them and the entries before it.</p>
-      <div className="rj-actions"><button className="rj-btn pri" onClick={save}>Save</button></div>
-      {msg && <p className={msg === 'Saved' ? 'rj-ok' : 'rj-err'}>{msg}</p>}
-      <hr />
-      {getAuth() && <><p className="rj-muted">Signed in as <b>{me.name}</b></p>
-      <button className="rj-btn danger" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button></>}
-    </div>
-  );
-}
-
-const TABS = [['book', 'Rojmel', '📒'], ['ledger', 'Ledger', '👥'], ['report', 'Report', '📊'], ['set', 'Settings', '⚙️']];
 
 export default function RojmelApp() {
-  const [auth, setA] = useState(getAuth());
-  const [need, setNeed] = useState(null);                 // does this deployment ask for a sign-in? (switched off for now)
-  const [tab, setTab] = useState('book');
-  const [me, setMe] = useState(null); const [heads, setHeads] = useState([]); const [parties, setParties] = useState([]); const [today, setToday] = useState(null);
-  const reloadParties = useCallback(() => rj('parties').then((x) => setParties(x.parties)).catch(() => {}), []);
-  const reloadMe = useCallback(() => rj('me').then((x) => { setMe(x.me); setHeads(x.heads); }), []);
+  useLang();
+  const [status, setStatus] = useState(null); const [session, setS] = useState(getSession()); const [me, setMe] = useState(null); const [accounts, setAccounts] = useState([]); const [wizard, setWizard] = useState(false);
+  const [tab, setTab] = useState('book'); const [boot, setBoot] = useState('');
   useEffect(() => { document.title = 'Rojmel'; }, []);
-  useEffect(() => { rj('status').then((x) => { setToday(x.today); setNeed(!!x.login_required); }).catch(() => setNeed(false)); }, []);
-  useEffect(() => { if (need === null || (need && !auth)) return; reloadMe().catch(() => {}); reloadParties(); }, [need, auth, reloadMe, reloadParties]);
-  if (need === null) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className="rj-muted">Loading…</p></div></div>;
-  if (need && !auth) return <Auth onIn={() => setA(getAuth())} />;
-  if (!me || !today) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className="rj-muted">Loading your book…</p></div></div>;
-  const ctx = { today, heads, parties, reloadParties };
+  useEffect(() => {                                              // installable app: manifest + service worker (own scope, the pump app is untouched)
+    try {
+      if (!document.querySelector('link[rel=manifest][data-rojmel]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = '/rojmel-manifest.webmanifest'; l.dataset.rojmel = '1'; document.head.appendChild(l); }
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/rojmel-sw.js', { scope: '/rojmel' }).catch(() => {});
+    } catch { /* not supported */ }
+  }, []);
+  useEffect(() => { rj('status').then(setStatus).catch((e) => setBoot(e instanceof NetError ? 'offline' : e.message)); }, []);
+  const reloadMe = useCallback(() => rj('me').then((x) => { setMe(x); setLang(x.business.language); setAccounts(x.accounts); }), []);
+  const reloadAccounts = useCallback(() => rj('accounts').then((x) => setAccounts(x.accounts)), []);
+  useEffect(() => {
+    if (!session) return undefined;
+    reloadMe().catch((e) => { if (e.status === 401 || e.status === 403) { clearSession(); setS(null); } else setBoot(e.message); });
+    return startAutoSync();
+  }, [session, reloadMe]);
+  const onSession = () => { setS(getSession()); setWizard(false); setMe(null); setTab('book'); };
+
+  if (boot && !status) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className="rj-err">{boot === 'offline' ? t('offline') : boot}</p></div></div>;
+  if (!status) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className="rj-muted">{t('loading')}</p></div></div>;
+  if (wizard) return <Wizard today={status.today} loginRequired={status.login_required} onDone={onSession} onCancel={() => setWizard(false)} />;
+  if (!session) return <Landing status={status} onSession={onSession} onNew={() => setWizard(true)} />;
+  if (!me) return <div className="rj"><div className="rj-card" style={{ margin: 24 }}><p className={boot ? 'rj-err' : 'rj-muted'}>{boot || t('loading')}</p></div></div>;
+
+  const role = me.user.role;
+  const ctx = { session, role, me, business: me.business, accounts, quick: me.quick, quickAll: me.quick_all || me.quick, today: me.today, reloadAccounts, reloadMe };
+  const tabs = [['book', 'tab_rojmel', '📒'], ...(role === 'owner' || role === 'manager' ? [['close', 'tab_close', '🔒']] : []), ...(role === 'owner' ? [['set', 'tab_settings', '⚙️']] : [])];
   return (
     <div className="rj">
-      <header className="rj-bar"><b>{me.business || 'Rojmel'}</b><small>{getAuth() ? me.name : ''}</small></header>
+      <header className="rj-bar"><div><b>{me.business.name}</b><small>{me.user.name} · {t(role)}</small></div>
+        <div className="rj-barr"><select aria-label={t('language')} value={getLang()} onChange={(e) => setLang(e.target.value)}>{Object.entries(LANGS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <button className="rj-link light" data-testid="switch-user" onClick={() => { clearSession(); setS(null); setMe(null); }}>{status.login_required ? t('logout') : t('sign_out')}</button></div></header>
       <main className="rj-main">
-        {tab === 'book' && <Book ctx={ctx} />}
-        {tab === 'ledger' && <Ledger ctx={ctx} />}
-        {tab === 'report' && <Report ctx={ctx} />}
-        {tab === 'set' && <Settings me={me} reload={reloadMe} />}
+        {tab === 'book' && <Day ctx={ctx} />}
+        {tab === 'close' && <DayClose ctx={ctx} />}
+        {tab === 'set' && <Settings ctx={ctx} />}
       </main>
-      <nav className="rj-tabs">{TABS.map(([k, l, i]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span aria-hidden="true">{i}</span>{l}</button>)}</nav>
+      {tabs.length > 1 && <nav className="rj-tabs">{tabs.map(([k, l, i]) => <button key={k} data-testid={'tab-' + k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span aria-hidden="true">{i}</span>{t(l)}</button>)}</nav>}
     </div>
   );
 }

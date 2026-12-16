@@ -10,14 +10,27 @@ export function dbConfig(url = process.env.DATABASE_URL) {
   return { user: dec(m[1]), password: dec(m[2]), host: m[3], port: Number(m[4] || 5432), database: m[5] || 'postgres' };
 }
 
-const real = (text, params) => {
+const getPool = () => {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set in Vercel');
   const cfg = dbConfig();
   if (!cfg) throw new Error('DATABASE_URL is not in the form postgresql://user:password@host:port/database');
-  pool ||= new pg.Pool({ ...cfg, ssl: { rejectUnauthorized: false }, max: 1 });
-  return pool.query(text, params);
+  return (pool ||= new pg.Pool({ ...cfg, ssl: { rejectUnauthorized: false }, max: 1 }));
 };
+const real = (text, params) => getPool().query(text, params);
 export const query = (text, params) => (globalThis.__queryOverride || real)(text, params);   // override is used by tests only
+
+// One transaction on ONE connection: fn gets a query function bound to it (used by Rojmel, which needs BEGIN ... COMMIT and per-transaction settings).
+export async function tx(fn) {
+  if (globalThis.__queryOverride) {                       // tests: a single in-process database, used one request at a time
+    await query('BEGIN');
+    try { const r = await fn((t, p) => query(t, p)); await query('COMMIT'); return r; }
+    catch (e) { await query('ROLLBACK').catch(() => {}); throw e; }
+  }
+  const c = await getPool().connect();
+  try { await c.query('BEGIN'); const r = await fn((t, p) => c.query(t, p)); await c.query('COMMIT'); return r; }
+  catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; }
+  finally { c.release(); }
+}
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS customers (
