@@ -18,7 +18,7 @@ const netSale = (p, f) => Math.round(((p.fuel_totals[f].amount || 0) - ((p.debt 
 
 // cash the owner took from creditors: kept out of the manager's list
 const ownerPay = (e) => e.kind === 'payment' && e.by_role === 'owner';
-const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Fuel load', 'Salesperson', 'Credit', 'Other sales', 'Report'];
+const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Fuel load', 'Salesperson', 'Credit', 'Other sales', 'Next workers', 'Report'];
 
 // The first step that still needs work (so "Continue" opens where you left off)
 function firstIncomplete(d) {
@@ -117,10 +117,14 @@ function NextCrew({ data, act, workers }) {
 /* ------------------------------------------------------------------ */
 function Wizard({ data, setData, role, onExit, goTab }) {
   const id = data.shift.id;
-  const [step, setStep] = useState(() => (data.shift.summary ? 7 : firstIncomplete(data)));
+  const [step, setStep] = useState(() => (data.shift.summary ? 8 : firstIncomplete(data)));
   const [err, setErr] = useState('');
   const [workers, setWorkers] = useState([]);
-  const [meterReady, setMeterReady] = useState(false);
+  const [meterState, setMeterState] = useState({ ready: false, saved: false });      // typed values: ready as soon as they are typed, saved once the server has them
+  const [dipState, setDipState] = useState({ ready: false, saved: false });
+  const [waiting, setWaiting] = useState(false);
+  const sameState = (a, b) => a.ready === b.ready && a.saved === b.saved;
+  const setMeter = (v) => setMeterState((p) => (sameState(p, v) ? p : v)), setDip = (v) => setDipState((p) => (sameState(p, v) ? p : v));
   const [problems, setProblems] = useState([]);
   const [locking, setLocking] = useState(false);
   const [barSlot, setBarSlot] = useState(null);
@@ -145,22 +149,27 @@ function Wizard({ data, setData, role, onExit, goTab }) {
 
   const stepRef = useRef(step); stepRef.current = step;
   const okRef = useRef(false);
-  const ok = [
-    data.shift.prices_confirmed,
-    data.dips.every((x) => x.litres != null && x.opening_litres != null),
-    meterReady,
-    loads.length === 0,
-    data.meters.every((m) => m.worker_id),
-    data.entries.every((e) => e.confirmed || ownerPay(e)),
-    true, true][step];
   const nc = data.shift.next_crew || {}, crewSet = data.meters.every((m) => nc[m.nozzle_id]);       // the next shift's people are set (they default to the current ones)
-  const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Confirm the fuel load', 'Choose salesperson', 'Confirm entries', '', ''][step];
+  const dipsSaved = data.dips.every((x) => x.litres != null && x.opening_litres != null);
+  const crewDone = data.meters.every((m) => m.worker_id), entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
+  // `ready` lights the Next button the moment the last value is typed; `ok` is true once everything is saved, and only then does the step change
+  const ready = [data.shift.prices_confirmed, dipState.ready || dipsSaved, meterState.ready, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
+  const ok = [data.shift.prices_confirmed, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
+  const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Confirm the fuel load', 'Choose salesperson', 'Confirm entries', '', 'Choose the next workers', ''][step];
 
   okRef.current = ok;
   // The keyboard's → / Enter key: go to the next step as soon as this step is complete (it waits a moment for the last value to be saved).
   function advance() {
     const from = stepRef.current; let n = 0;
     const t = setInterval(() => { n++; if (stepRef.current !== from) return clearInterval(t); if (okRef.current) { clearInterval(t); setStep(nxt(from)); } else if (n > 15) clearInterval(t); }, 200);
+  }
+  // Next: goes at once when everything is saved; if the last value is still being saved it waits a moment for it
+  async function go() {
+    const from = stepRef.current;
+    if (okRef.current) return setStep(nxt(from));
+    setWaiting(true);
+    for (let i = 0; i < 24; i++) { await new Promise((r) => setTimeout(r, 150)); if (stepRef.current !== from) break; if (okRef.current) { setStep(nxt(from)); break; } }
+    setWaiting(false);
   }
   async function lock() {
     setLocking(true); setErr(''); setProblems([]);
@@ -177,24 +186,24 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       <div className="wizwrap">
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
-      {step === 1 && <DipStep data={data} act={act} onAdvance={advance} />}
-      {step === 2 && <MeterStep data={data} act={act} onReady={setMeterReady} onAdvance={advance} />}
+      {step === 1 && <DipStep data={data} act={act} onAdvance={advance} onReady={setDip} />}
+      {step === 2 && <MeterStep data={data} act={act} onReady={setMeter} onAdvance={advance} />}
       {step === 3 && <LoadStep data={data} act={act} suggestions={loads} onNoLoad={(tank) => setNoLoad((x) => [...x, tank])} />}
       {step === 4 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
       {step === 5 && <DebtStep data={data} act={act} role={role} reload={reload} />}
       {step === 6 && <ExtrasStep data={data} act={act} workers={workers} />}
-      {step === 7 && (<>
-        <NextCrew data={data} act={act} workers={workers} />
+      {step === 7 && <NextCrew data={data} act={act} workers={workers} />}
+      {step === 8 && (<>
         <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
       </>)}
-      {step < 7 && (
+      {step < 8 && (
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <small className="wizhint">Press Enter or → to continue</small>
-          <button className="primary" disabled={!ok} onClick={() => setStep(nxt(step))}>{ok ? 'Next →' : hint}</button>
+          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? 'Next →' : hint}</button>
         </div>)}
-      {step === 7 && <div className="wizbar"><button onClick={() => setStep(prv(7))}>← Back</button><button className="primary" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
+      {step === 8 && <div className="wizbar"><button onClick={() => setStep(prv(8))}>← Back</button><button className="primary ready" data-testid="close-shift-final" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
       </div>
     </>
   );
@@ -213,18 +222,20 @@ function Closed({ data, setData, role, onExit }) {
     try { setData(await api('shifts', { method: 'POST', body: { action: 'unlock', id: sh.id, reason } })); } catch (e) { setMsg(e.message); }
   }
   const act = async (body) => { try { const d = await api('shifts', { method: 'POST', body: { id: sh.id, ...body } }); setData(d); return d; } catch (e) { setMsg(e.message); return null; } };
+  const [showReport, setShowReport] = useState(false);
   return (
     <>
-      <div className="card okcard">
+      <div className="card okcard" data-testid="shift-submitted">
         <div className="okmark"><Icon name="check" size={42} /></div>
-        <h2>Shift closed</h2>
+        <h2>Shift submitted successfully</h2>
         <p style={{ margin: 0 }}><b>Shift {sh.shift_no}</b> · {fmtDate(sh.shift_date)}</p>
-        {F.pdf && <button className="primary big" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download PDF report'}</button>}
-        <div className="row okrow"><button onClick={edit}>Edit</button><button onClick={onExit}>Done</button></div>
+        {F.pdf && <button className="primary big" disabled={pdfBusy} data-testid="download-pdf" onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download PDF report'}</button>}
         {msg && <p className="err">{msg}</p>}
       </div>
-      <ShiftReport s={s} tally={data.tally} />
       {F.whatsapp && <Statements data={data} act={act} />}
+      <div className="row okrow"><button onClick={edit}>Edit</button><button className="primary" onClick={onExit}>Done</button></div>
+      <button className="ghost" onClick={() => setShowReport(!showReport)}>{showReport ? 'Hide report' : 'View report'}</button>
+      {showReport && <ShiftReport s={s} tally={data.tally} />}
     </>
   );
 }

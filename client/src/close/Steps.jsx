@@ -37,12 +37,14 @@ export function PriceStep({ data, act, onDone }) {
 }
 
 /* ---------- 2. Dip: just the dip, and the stock it means ---------- */
-function DipCard({ tank, data, act, chart, index, total, inputRef, onAdvance }) {
+function DipCard({ tank, data, act, chart, index, total, inputRef, onAdvance, onLocal }) {
   const d = data.dips.find((x) => x.tank === tank.id) || {};
   const [dip, setDip] = useState(d.dip != null ? String(d.dip) : '');
   useEffect(() => { if (Number(dip) !== d.dip) setDip(d.dip != null ? String(d.dip) : ''); }, [d.dip]);
   const info = dip !== '' ? describeDip(chart, dip) : null;
   const stock = info && !info.error ? info.litres : d.litres;
+  // the next button knows as soon as a valid dip is typed (no need to click outside); `saved` says the server has it too
+  useEffect(() => { onLocal?.(tank.id, { valid: !!info && !info.error, saved: !!info && !info.error && Number(dip) === d.dip && info.litres === d.litres }); });
   useEffect(() => {                         // saves by itself shortly after a valid dip is typed (no need to tap away)
     if (!info || info.error || (Number(dip) === d.dip && info.litres === d.litres)) return undefined;
     const t = setTimeout(() => act({ action: 'dip', tank: tank.id, dip: Number(dip), litres: info.litres, source: 'chart' }), 250);
@@ -58,12 +60,16 @@ function DipCard({ tank, data, act, chart, index, total, inputRef, onAdvance }) 
   );
 }
 
-export function DipStep({ data, act, onAdvance }) {
+export function DipStep({ data, act, onAdvance, onReady }) {
   const [charts, setCharts] = useState({});
+  const [loc, setLoc] = useState({});
+  const onLocal = (id, v) => setLoc((p) => (p[id] && p[id].valid === v.valid && p[id].saved === v.saved ? p : { ...p, [id]: v }));
+  const opened = data.dips.every((x) => x.opening_litres != null);
+  useEffect(() => { onReady?.({ ready: opened && TANKS.every((t) => loc[t.id]?.valid), saved: opened && TANKS.every((t) => loc[t.id]?.saved) }); });
   const refs = useRef([]);
   useEffect(() => { api('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
   const next = (i) => { if (i < TANKS.length - 1) refs.current[i + 1]?.focus(); else { refs.current[i]?.blur(); onAdvance?.(); } };     // → on the keyboard: next dip, then next step
-  return <div className="dipgrid">{TANKS.map((t, i) => <DipCard key={t.id} tank={t} data={data} act={act} index={i} total={TANKS.length} inputRef={(el) => (refs.current[i] = el)} onAdvance={next}
+  return <div className="dipgrid">{TANKS.map((t, i) => <DipCard key={t.id} tank={t} data={data} act={act} onLocal={onLocal} index={i} total={TANKS.length} inputRef={(el) => (refs.current[i] = el)} onAdvance={next}
     chart={(charts[t.id] || []).length >= 2 ? charts[t.id] : DEFAULT_DIP_CHART} />)}</div>;
 }
 
@@ -72,7 +78,7 @@ const LABELS = 'nozzle-labels-v1';
 const getLabels = () => { try { return JSON.parse(localStorage.getItem(LABELS)) || {}; } catch { return {}; } };
 const setLabel = (label, id) => { try { localStorage.setItem(LABELS, JSON.stringify({ ...getLabels(), [label]: id })); } catch { /* ignore */ } };
 
-function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, inputRef, onEnter }) {
+function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, inputRef, onEnter, onLocal }) {
   const BIG_JUMP_LITRES = useSettings().calc.big_jump;
   const [cl, setCl] = useState(m.closing ?? '');
   useEffect(() => { setCl(m.closing ?? ''); }, [m.closing]);
@@ -80,6 +86,8 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   const lower = litres !== null && litres < 0;
   const unusual = litres !== null && litres >= 0 && (litres > BIG_JUMP_LITRES || (prevLitres != null && prevLitres > 0 && litres > prevLitres * 3 + 200));
   const save = () => { if (closing !== m.closing && (closing !== null || m.closing != null)) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
+  useEffect(() => { onLocal?.(n.id, closing); }, [cl]);                                                      // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (closing === null || closing === m.closing) return undefined; const t = setTimeout(save, 450); return () => clearTimeout(t); }, [cl]);      // saves by itself shortly after typing: no need to click outside   // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={'mrow ' + n.fuel}>
       <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.label}</b>
@@ -103,9 +111,16 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
   const m = (id) => data.meters.find((x) => x.nozzle_id === id) || {};
   const doneCount = NOZZLES.filter((n) => m(n.id).closing != null).length;
 
-  const unusual = (id) => { const x = m(id); if (x.closing == null || x.opening == null) return false; const l = x.closing - x.opening; const p = data.prev_litres?.[id];
+  const [loc, setLoc] = useState({});           // what is typed in each closing box right now (before it is saved)
+  const onLocal = (id, v) => setLoc((p) => (p[id] === v ? p : { ...p, [id]: v }));
+  const closingOf = (id) => (loc[id] !== undefined ? loc[id] : m(id).closing);
+  const unusual = (id) => { const x = m(id), c = closingOf(id); if (c == null || x.opening == null) return false; const l = c - x.opening; const p = data.prev_litres?.[id];
     return l >= 0 && (l > BIG_JUMP_LITRES || (p != null && p > 0 && l > p * 3 + 200)); };
-  useEffect(() => { onReady(NOZZLES.every((n) => { const x = m(n.id); return x.opening != null && x.closing != null && x.closing >= x.opening && (!unusual(n.id) || acks[n.id]); })); });
+  useEffect(() => {
+    const ready = NOZZLES.every((n) => { const x = m(n.id), c = closingOf(n.id); return x.opening != null && c != null && c >= x.opening && (!unusual(n.id) || acks[n.id]); });
+    const saved = NOZZLES.every((n) => loc[n.id] === undefined || loc[n.id] === m(n.id).closing || (loc[n.id] === null && m(n.id).closing == null));
+    onReady({ ready, saved });
+  });
 
   const saveClosing = (id, reading, label) => { setAcks((a) => ({ ...a, [id]: false })); if (label) setLabel(label, id); return act({ action: 'meter', nozzle_id: id, closing: Number(reading), source: 'scan' }); };
 
@@ -127,7 +142,7 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
           : <button className="scanstart" onClick={() => setScanning(true)}><Icon name="camera" size={34} /><b>{doneCount === NOZZLES.length ? 'Scan again' : 'Scan meters'}</b></button>}
       </div>
       <div className="card readings">
-        {NOZZLES.map((n, i) => <MeterRow key={n.id} index={i} total={NOZZLES.length} inputRef={(el) => (refs.current[i] = el)} onEnter={nextRow} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
+        {NOZZLES.map((n, i) => <MeterRow key={n.id} index={i} total={NOZZLES.length} inputRef={(el) => (refs.current[i] = el)} onEnter={nextRow} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} onLocal={onLocal} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
       </div>
       {pick && (
         <div className="modal"><div className="modalcard"><h3>Which meter?</h3>
@@ -143,6 +158,11 @@ export function CrewStep({ data, act, workers, goWorkers }) {
   const sp = workers.filter((w) => w.active && w.role !== 'other');
   const free = () => NOZZLES.filter((n) => !(data.meters.find((x) => x.nozzle_id === n.id) || {}).worker_id);
   async function choose(id, wid) {                           // the person picked also covers every meter that has nobody yet
+    const cur = data.meters.find((x) => x.nozzle_id === id) || {};
+    if (cur.worker_id && String(cur.worker_id) !== String(wid)) {          // somebody was already given: ask before changing
+      const to = (sp.find((w) => String(w.id) === String(wid)) || {}).name || 'nobody';
+      if (!window.confirm(`${(NOZZLES.find((n) => n.id === id) || {}).label}: change the salesperson from ${cur.worker || 'the current person'} to ${to}?`)) return;
+    }
     await act({ action: 'meter', nozzle_id: id, worker_id: wid || null });
     if (wid) for (const n of free()) if (n.id !== id) await act({ action: 'meter', nozzle_id: n.id, worker_id: wid });
   }
@@ -165,7 +185,10 @@ export function DebtStep({ data, act, role, reload }) {
   const [msg, setMsg] = useState('');
   const addRef = useRef();
   useEffect(() => { if (add) setTimeout(() => addRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }, [add]);
-  const entries = data.entries.filter((e) => !(e.kind === 'payment' && e.by_role === 'owner')), open = entries.filter((e) => !e.confirmed);      // the owner's cash intake does not show to the manager
+  const entries = data.entries.filter((e) => !(e.kind === 'payment' && e.by_role === 'owner')), open = entries.filter((e) => !e.confirmed);
+  const onDuty = new Set(data.meters.map((m) => String(m.worker || '').trim().toLowerCase()).filter(Boolean));
+  const offDuty = (e) => e.by_role === 'sales' && onDuty.size > 0 && !!e.by_name && !onDuty.has(String(e.by_name).trim().toLowerCase());       // added by a salesperson who is not on this shift
+  const offCount = entries.filter(offDuty).length;      // the owner's cash intake does not show to the manager
   const conf = entries.filter((e) => e.confirmed && e.kind === 'debt');
   const tot = (f) => conf.filter((e) => e.fuel === f).reduce((s, e) => s + e.amount, 0);
   async function voidIt(e) { const reason = window.prompt(`Delete this ${e.kind} of ${fmtR(e.amount)} for ${e.name}? Reason:`); if (!reason) return;
@@ -180,6 +203,7 @@ export function DebtStep({ data, act, role, reload }) {
     <>
       <div className="card">
         <div className="step"><h3>Credit</h3>{open.length > 0 && <button className="primary" onClick={() => act({ action: 'confirm', all: true })}>Confirm all ({open.length})</button>}</div>
+        {offCount > 0 && <div className="warnbox" data-testid="offduty-note">⚠ {offCount} entr{offCount === 1 ? 'y was' : 'ies were'} added by someone who is not on duty this shift. Check {offCount === 1 ? 'it' : 'them'} before confirming.</div>}
         {!entries.length && <div className="empty"><b>🧾</b>No entries</div>}
         {msg && <p className="err">{msg}</p>}
         {entries.map((e) => edit && edit.id === e.id ? (
@@ -191,9 +215,9 @@ export function DebtStep({ data, act, role, reload }) {
             <div className="row"><button onClick={() => { setEdit(null); setMsg(''); }}>Cancel</button><button className="primary" disabled={!(num(edit.amount) > 0)} onClick={saveEdit}>Confirm edit</button></div>
           </div>
         ) : (
-          <div key={e.id} className={'entryrow2' + (e.confirmed ? ' done' : '')}>
+          <div key={e.id} className={'entryrow2' + (e.confirmed ? ' done' : '') + (offDuty(e) ? ' offduty' : '')} data-offduty={offDuty(e) ? '1' : undefined}>
             <div className="er-top"><b className="er-name">{e.name}</b><b className={'er-amt ' + (e.kind === 'debt' ? 'neg' : 'pos')}>{e.kind === 'debt' ? '' : '− '}{fmtR(e.amount)}</b></div>
-            <div className="er-meta"><span className={'tag ' + e.kind}>{e.kind === 'debt' ? 'Credit' : 'Paid ' + e.method}</span>{e.fuel && <Fuel f={e.fuel} />}{e.edited && <span className="tag">edited</span>}
+            <div className="er-meta"><span className={'tag ' + e.kind}>{e.kind === 'debt' ? 'Credit' : 'Paid ' + e.method}</span>{e.fuel && <Fuel f={e.fuel} />}{e.edited && <span className="tag">edited</span>}{offDuty(e) && <span className="tag warnt">not on duty</span>}
               <small>{e.litres ? fmtL(e.litres) + ' L · ' : ''}{time(e.created_at)} · {e.by_name || ROLE_LABEL[e.by_role] || e.by_role}</small></div>
             {e.note && <small className="er-note">“{e.note}”</small>}
             <div className="er-act">

@@ -992,3 +992,14 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
   :root[data-fuel=Diesel]{--brand:#fb923c;--brand-700:#fdba74;--brand-50:#2d1a0c;--brand-100:#4a2a10;--brand-2:#f97316;--bar-1:#9a3412;--bar-2:#c2410c}
 }
 .seg button.fuelbtn[data-f=Petrol]{--fc:var(--diesel)}.seg button.fuelbtn[data-f=Diesel]{--fc:var(--petrol)}
+
+/* closing a shift: bigger Next, a glow when it is ready, credit entered by someone who is not on duty */
+.wizbar .primary{padding:17px 10px;font-size:18px}.wizbar .primary:disabled{font-size:16px}
+.wizbar .primary.ready{animation:wizready 1.6s ease-out 1}
+@keyframes wizready{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--brand) 55%,transparent)}100%{box-shadow:0 0 0 16px transparent}}
+@media (prefers-reduced-motion:reduce){.wizbar .primary.ready{animation:none}}
+.entryrow2.offduty{border:2px solid var(--warn,#d97706);background:color-mix(in srgb,#f59e0b 12%,var(--surface));border-radius:14px}
+.tag.warnt{background:#f59e0b;color:#fff;font-weight:700}
+/* Back and Next always sit at the bottom of the screen, even when the step is short */
+.wizwrap{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 200px)}
+.wizwrap .wizbar{margin-top:auto}
