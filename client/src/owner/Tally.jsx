@@ -8,10 +8,11 @@ import { leftLogo } from '../../shared/brand.js';
 import { FUEL_CODE } from '../config.js';
 import { WorkerBlock, AnotherPerson } from './Collect.jsx';
 import { ShiftTag } from '../components.jsx';
+import RangeDownload from './RangeDownload.jsx';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const sumOf = (w) => Math.round(w.collections.reduce((a, c) => a + c.total, 0) * 100) / 100;
-const STATE = { closed: 'closed · needs count', running: 'running', upcoming: 'next', tallied: 'done' };
+const STATE = { closed: 'closed by the manager · waiting for you', tallied: 'confirmed' };
 
 const CHEV = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
@@ -73,10 +74,10 @@ function ShiftBody({ s, reload, onEdit }) {
                   <div className="tw-line net"><span>Net</span><b className={allIn ? signClass(totalGot - totalNeed) : ''}>{allIn ? fmtSigned(totalGot - totalNeed) : `${s.workers.length - have.length} left`}</b></div>
                 </div>)}
             </div>
-            {closed && <button className="primary big" disabled={busy || !allIn} onClick={async () => { if (await act('tally_confirm')) window.scrollTo({ top: 0 }); }}>{busy ? 'Saving…' : allIn ? 'Confirm tally ✓' : 'Collect from everyone first'}</button>}
+            {closed && <button className="primary big" disabled={busy || !allIn} onClick={async () => { if (await act('tally_confirm')) window.scrollTo({ top: 0 }); }}>{busy ? 'Saving…' : allIn ? 'Confirm this shift ✓' : 'Collect from everyone first'}</button>}
             {done && (<>
-              <small className="muted">Tallied by {s.tallied_by || 'owner'} on {when(s.tallied_at)}. Any shortage stays with the worker for this shift only.</small>
-              <button disabled={busy} onClick={() => window.confirm('Reopen this tally to change the cash collected?') && act('tally_reopen')}>Reopen to change</button>
+              <small className="muted">Confirmed by {s.tallied_by || 'owner'} on {when(s.tallied_at)}. The manager can no longer change this shift. Any shortage stays with the worker for this shift only.</small>
+              <button disabled={busy} onClick={() => window.confirm('Reopen this shift to change the cash collected?') && act('tally_reopen')}>Reopen to change</button>
             </>)}
           </div>
         </div>
@@ -116,35 +117,45 @@ function ShiftCard({ s, open, onToggle, reload, onEdit }) {
 }
 
 export default function Tally({ initialId, onChanged, goEdit }) {
-  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState(''); const [doneMsg, setDoneMsg] = useState('');
-  const loadP = () => api('shifts?pending=1').then((x) => { setP(x); setErr(''); return x; }).catch((e) => { setErr(e.message); return null; });
-  useEffect(() => { loadP().then((x) => { if (!x) return; const pick = initialId && x.shifts.find((s) => s.id === initialId); setSel(pick ? pick.key : null); }); }, []);      // nothing opens by itself: the shifts to tally are all in view   // eslint-disable-line react-hooks/exhaustive-deps
+  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState(''); const [doneMsg, setDoneMsg] = useState(''); const [more, setMore] = useState(10);
+  const loadP = (n = more) => api('shifts?pending=1&done=' + n).then((x) => { setP(x); setErr(''); return x; }).catch((e) => { setErr(e.message); return null; });
+  useEffect(() => { loadP().then((x) => { if (!x) return; const all = [...x.pending, ...x.done]; const pick = initialId && all.find((s) => s.id === initialId); setSel(pick ? pick.key : null); }); }, []);      // nothing opens by itself   // eslint-disable-line react-hooks/exhaustive-deps
   if (!p) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   const reload = async () => { const x = await loadP(); onChanged?.(); return x; };
   const toggle = (k) => setSel((c) => (c === k ? null : k));
-  // at the end: complete every tally that has all its collections in
-  const closedShifts = p.pending.filter((x) => x.status === 'closed');
-  const ready = closedShifts.filter((x) => x.workers.length > 0 && x.workers.every((w) => w.collections.length > 0));
+  // Latest = shifts the manager has closed that the owner has not confirmed yet. The running and the next shift do not belong here.
+  const latest = p.pending.filter((x) => x.status === 'closed');
+  const ready = latest.filter((x) => x.workers.length > 0 && x.workers.every((w) => w.collections.length > 0));
   async function completeAll() {
-    if (!window.confirm(`Complete the tally of ${ready.length} shift${ready.length === 1 ? '' : 's'}?\n\n` + ready.map((x) => `${x.date} · Shift ${x.no}`).join('\n'))) return;
+    if (!window.confirm(`Confirm ${ready.length} shift${ready.length === 1 ? '' : 's'}?\n\n` + ready.map((x) => `${x.date} · Shift ${x.no}`).join('\n') + '\n\nThe manager can no longer change them.')) return;
     setErr('');
     let n = 0;
     for (const x of ready) { try { await api('shifts', { method: 'POST', body: { action: 'tally_confirm', id: x.id } }); n++; } catch (e) { setErr(`${x.date} · Shift ${x.no}: ${e.message}`); break; } }
-    setSel(null); await reload(); if (n) setDoneMsg(`${n} tall${n === 1 ? 'y' : 'ies'} completed.`);
+    setSel(null); await reload(); if (n) setDoneMsg(`${n} shift${n === 1 ? '' : 's'} confirmed.`);
   }
+  const older = async () => { const n = more + 20; setMore(n); await loadP(n); };
   return (
     <div className="shiftlist">
-      <div className="step tallytitle"><h3 style={{ margin: 0 }}>Tally</h3><span className="badge warn">{p.pending.filter((s) => s.status === 'closed').length} to count</span></div>
+      <div className="step tallytitle"><h3 style={{ margin: 0 }}>Shifts</h3></div>
       {err && <div className="warnbox bad">{err}</div>}
-      {p.pending.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} onEdit={goEdit} />)}
-      {closedShifts.length > 0 && (
+
+      <div className="step tallytitle"><h4 style={{ margin: 0 }}>Latest</h4>{latest.length > 0 && <span className="badge warn">{latest.length} to confirm</span>}</div>
+      <small className="muted">A shift appears here as soon as the manager closes it. Collect the cash from each person, then confirm. After you confirm, the manager cannot change it. You can still correct it yourself.</small>
+      {latest.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} onEdit={goEdit} />)}
+      {!latest.length && <div className="card empty" data-testid="latest-empty"><b>✓</b>Nothing waiting. The next shift shows here when the manager closes it.</div>}
+      {latest.length > 0 && (
         <div className="completeall">
-          <button className="primary big" disabled={!ready.length} onClick={completeAll}>{ready.length ? `Complete tally — all ${ready.length} ready shift${ready.length === 1 ? '' : 's'}` : 'Complete tally (collect from everyone first)'}</button>
-          {closedShifts.length > ready.length && <small className="muted">{closedShifts.length - ready.length} shift{closedShifts.length - ready.length === 1 ? ' still needs' : 's still need'} collections from everyone before it can be completed.</small>}
+          <button className="primary big" disabled={!ready.length} onClick={completeAll}>{ready.length ? `Confirm all ${ready.length} ready shift${ready.length === 1 ? '' : 's'}` : 'Collect from everyone first'}</button>
+          {latest.length > ready.length && <small className="muted">{latest.length - ready.length} shift{latest.length - ready.length === 1 ? ' still needs' : 's still need'} collections from everyone before it can be confirmed.</small>}
         </div>)}
       {doneMsg && <div className="warnbox">{doneMsg}</div>}
-      {p.done.length > 0 && <small className="muted donehead">Completed</small>}
+
+      <div className="step tallytitle" style={{ marginTop: 10 }}><h4 style={{ margin: 0 }}>Completed</h4><span className="badge">{p.done_total ?? p.done.length}</span></div>
+      <small className="muted">Every confirmed shift is saved here. Open one to see the report, correct it or download it.</small>
+      <RangeDownload />
       <div className="donelist">{p.done.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} onEdit={goEdit} />)}</div>
+      {p.done_total > p.done.length && <button className="big" onClick={older}>{`Show older shifts (${p.done_total - p.done.length} more)`}</button>}
+      {!p.done.length && <p className="muted" style={{ margin: 0 }}>No confirmed shifts yet.</p>}
     </div>
   );
 }

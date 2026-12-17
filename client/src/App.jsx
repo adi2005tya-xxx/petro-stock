@@ -54,7 +54,7 @@ export default function App() {
   if (!auth) return <Login onLogin={setAuth} />;
   const role = auth.role;
   const owner = role === 'owner';
-  const tabs = owner ? [['home', 'Home', 'pump'], ['tally', 'Tally', 'clipboard'], ['hist', 'History', 'history'], ['att', 'Attendance', 'calendar'], ['cust', 'Customers', 'users'], ['link', 'Settings', 'link']] : [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar']] : [['att', 'My attendance', 'calendar']])];
+  const tabs = owner ? [['home', 'Home', 'pump'], ['tally', 'Shifts', 'clipboard'], ['hist', 'History', 'history'], ['att', 'Attendance', 'calendar'], ['cust', 'Customers', 'users'], ['link', 'Settings', 'link']] : [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar']] : [['att', 'My attendance', 'calendar']])];
   return (
     <div className={owner ? 'ownerview' : undefined}>
       <header className={'appbar' + (owner ? ' ownerbar' : '') + (closing ? ' closing' : ' branded')}>
