@@ -64,7 +64,7 @@ function ShiftCard({ s, open, onToggle, reload, onEdit }) {
 }
 
 export default function Tally({ initialId, onChanged, goEdit }) {
-  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState(''); const [doneMsg, setDoneMsg] = useState(''); const [more, setMore] = useState(10);
+  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState(''); const [more, setMore] = useState(10);
   const loadP = (n = more) => api('shifts?pending=1&done=' + n).then((x) => { setP(x); setErr(''); return x; }).catch((e) => { setErr(e.message); return null; });
   useEffect(() => { loadP().then((x) => { if (!x) return; const all = [...x.pending, ...x.done]; const pick = initialId && all.find((s) => s.id === initialId); setSel(pick ? pick.key : null); }); }, []);      // nothing opens by itself   // eslint-disable-line react-hooks/exhaustive-deps
   if (!p) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
@@ -72,14 +72,6 @@ export default function Tally({ initialId, onChanged, goEdit }) {
   const toggle = (k) => setSel((c) => (c === k ? null : k));
   // Latest = shifts the manager has closed that the owner has not confirmed yet. The running and the next shift do not belong here.
   const latest = p.pending.filter((x) => x.status === 'closed');
-  const ready = latest;
-  async function completeAll() {
-    if (!window.confirm(`Confirm ${ready.length} shift${ready.length === 1 ? '' : 's'}?\n\n` + ready.map((x) => `${x.date} · Shift ${x.no}`).join('\n') + '\n\nThe manager can no longer change them.')) return;
-    setErr('');
-    let n = 0;
-    for (const x of ready) { try { await api('shifts', { method: 'POST', body: { action: 'tally_confirm', id: x.id, skip_cash: true } }); n++; } catch (e) { setErr(`${x.date} · Shift ${x.no}: ${e.message}`); break; } }
-    setSel(null); await reload(); if (n) setDoneMsg(`${n} shift${n === 1 ? '' : 's'} confirmed.`);
-  }
   const older = async () => { const n = more + 20; setMore(n); await loadP(n); };
   return (
     <div className="shiftlist">
@@ -90,11 +82,6 @@ export default function Tally({ initialId, onChanged, goEdit }) {
       <small className="muted">A shift appears here as soon as the manager closes it. Check the report and confirm it. After you confirm, the manager cannot change it. You can still correct it yourself.</small>
       {latest.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} onEdit={goEdit} />)}
       {!latest.length && <div className="card empty" data-testid="latest-empty"><b>✓</b>Nothing waiting. The next shift shows here when the manager closes it.</div>}
-      {latest.length > 0 && (
-        <div className="completeall">
-          <button className="primary big" disabled={!ready.length} onClick={completeAll}>`Confirm all ${ready.length} shift${ready.length === 1 ? '' : 's'}`</button>
-        </div>)}
-      {doneMsg && <div className="warnbox">{doneMsg}</div>}
 
       <div className="step tallytitle" style={{ marginTop: 10 }}><h4 style={{ margin: 0 }}>Completed</h4><span className="badge">{p.done_total ?? p.done.length}</span></div>
       <small className="muted">Every confirmed shift is saved here. Open one to see the report, edit it or download it.</small>
