@@ -161,7 +161,8 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     <>
       {barSlot && createPortal(
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
-          <div className="stepper">{STEPS.map((t, i) => (i === 5 && !F.extras ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span></button>))}</div></div>, barSlot)}
+          <div className="stepper">{STEPS.map((t, i) => (i === 5 && !F.extras ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
+      <div className="wizwrap">
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
       {step === 1 && <DipStep data={data} act={act} onAdvance={advance} />}
@@ -177,9 +178,11 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       {step < 6 && (
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
+          <small className="wizhint">Press Enter or → to continue</small>
           <button className="primary" disabled={!ok} onClick={() => setStep(nxt(step))}>{ok ? 'Next →' : hint}</button>
         </div>)}
       {step === 6 && <div className="wizbar"><button onClick={() => setStep(prv(6))}>← Back</button><button className="primary" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
+      </div>
     </>
   );
 }

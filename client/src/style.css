@@ -956,3 +956,22 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .runstrip{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* ===== closing a shift on a wide screen: a centred column, labelled steps, side-by-side cards ===== */
+.dl{display:none}.wizhint{display:none}
+@media(min-width:1024px){
+  .wizwrap{max-width:1020px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+  .barsteps .stepper{max-width:1020px;margin:0 auto;gap:8px}
+  .barsteps .dot{display:flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 10px;border-radius:12px;white-space:nowrap}
+  .barsteps .dot span{flex:none;width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.28);font-size:12px}
+  .barsteps .dot.on span{background:var(--brand);color:#fff}
+  .barsteps .dot .dl{display:inline;font-style:normal;font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+  .pricegrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .pricegrid .ratecard{flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;padding:20px 22px;min-height:130px}
+  .pricegrid .ratecard b{font-size:40px;letter-spacing:-.02em;line-height:1}.pricegrid .ratecard b small{font-size:15px;font-weight:600;color:var(--muted)}
+  .pricegrid .ratecard input{width:100%;font-size:30px;padding:12px 14px}
+  .dipgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .wizwrap .wizbar{bottom:16px;padding:12px 14px;gap:14px;align-items:center}
+  .wizwrap .wizbar button{flex:0 0 auto;min-width:140px;padding:13px 22px}.wizwrap .wizbar .primary{flex:1;max-width:340px;margin-left:auto}
+  .wizhint{display:inline;flex:1;color:var(--muted);font-weight:600;text-align:right}
+}

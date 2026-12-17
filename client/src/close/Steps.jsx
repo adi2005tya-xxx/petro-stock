@@ -22,9 +22,9 @@ export function PriceStep({ data, act, onDone }) {
   return (
     <div className="card">
       <div className="step"><h3>Prices</h3>{shift.prices_confirmed && <span className="badge ok">✓ Confirmed</span>}</div>
-      {FUELS.map((f) => (
+      <div className="pricegrid">{FUELS.map((f) => (
         <div key={f} className={'ratecard ' + f}><Fuel f={f} />
-          {edit ? <input type="number" inputMode="decimal" step="0.01" value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}
+          {edit ? <input type="number" inputMode="decimal" step="0.01" value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}</div>
       {shift.price_changed && !edit && <span className="badge warn">Price changed this shift</span>}
       {!edit ? (
         <div className="row">
@@ -63,8 +63,8 @@ export function DipStep({ data, act, onAdvance }) {
   const refs = useRef([]);
   useEffect(() => { api('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
   const next = (i) => { if (i < TANKS.length - 1) refs.current[i + 1]?.focus(); else { refs.current[i]?.blur(); onAdvance?.(); } };     // → on the keyboard: next dip, then next step
-  return <>{TANKS.map((t, i) => <DipCard key={t.id} tank={t} data={data} act={act} index={i} total={TANKS.length} inputRef={(el) => (refs.current[i] = el)} onAdvance={next}
-    chart={(charts[t.id] || []).length >= 2 ? charts[t.id] : DEFAULT_DIP_CHART} />)}</>;
+  return <div className="dipgrid">{TANKS.map((t, i) => <DipCard key={t.id} tank={t} data={data} act={act} index={i} total={TANKS.length} inputRef={(el) => (refs.current[i] = el)} onAdvance={next}
+    chart={(charts[t.id] || []).length >= 2 ? charts[t.id] : DEFAULT_DIP_CHART} />)}</div>;
 }
 
 /* ---------- 3. Meter readings ---------- */
