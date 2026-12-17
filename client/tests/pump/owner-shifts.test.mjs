@@ -43,3 +43,20 @@ test('after the owner confirms, the manager can no longer unlock the shift', asy
   const r = await call('ledger', 'POST', {}, { action: 'unlock', id, reason: 'fix' });
   assert.equal(r.s, 409); assert.match(r.d.error, /already tallied|reopen/i);
 });
+
+test('the owner confirms a shift without counting cash; a confirmed shift is locked for the manager but the owner can still edit it', async () => {
+  const id = (await db.query(`SELECT id FROM shifts WHERE shift_date='2026-12-12' AND shift_no=1`)).rows[0].id;          // closed by the manager, not confirmed
+  const strict = await call('owner', 'POST', {}, { action: 'tally_confirm', id }); assert.equal(strict.s, 400);          // the old way still asks for the cash
+  const ok = await call('owner', 'POST', {}, { action: 'tally_confirm', id, skip_cash: true }); assert.equal(ok.s, 200, JSON.stringify(ok.d));
+  const row = (await db.query('SELECT tallied_at, tallied_by FROM shifts WHERE id=$1', [id])).rows[0]; assert.ok(row.tallied_at); assert.ok(row.tallied_by);
+  const r = (await call('owner', 'GET', { pending: '1', done: '50' })).d;
+  assert.equal(r.pending.filter((s) => s.status === 'closed').length, 0); assert.ok(r.done.some((s) => s.key === '2026-12-12#1'));
+  assert.equal(r.done[0].sales, 1000);                                                                                  // the card can show the sales total
+  assert.equal((await call('ledger', 'POST', {}, { action: 'unlock', id, reason: 'manager tries' })).s, 409);           // locked for the manager
+  // an older shift (a later one exists): the manager is refused, the owner may edit
+  const old = (await db.query(`SELECT id FROM shifts WHERE shift_date='2026-12-10' AND shift_no=1`)).rows[0].id;
+  await call('owner', 'POST', {}, { action: 'tally_reopen', id: old });
+  const m = await call('ledger', 'POST', {}, { action: 'unlock', id: old, reason: 'manager tries' }); assert.equal(m.s, 409); assert.match(m.d.error, /most recent|owner/i);
+  const o = await call('owner', 'POST', {}, { action: 'unlock', id: old, reason: 'owner corrects a wrong reading' }); assert.equal(o.s, 200, JSON.stringify(o.d));
+  assert.equal((await db.query('SELECT status FROM shifts WHERE id=$1', [old])).rows[0].status, 'draft');
+});

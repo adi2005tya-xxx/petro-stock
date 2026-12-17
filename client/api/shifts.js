@@ -61,7 +61,7 @@ export default async function handler(req, res) {
         }
         const doneN = Math.min(Math.max(parseInt(req.query.done, 10) || 10, 1), 200);
         const doneTotal = (await query(`SELECT count(*)::int AS n FROM shifts WHERE status='locked' AND tallied_at IS NOT NULL`)).rows[0].n;
-        const closedInfo = (w) => ({ locked_at: w.locked_at, locked_by: w.locked_by, tallied_at: w.tallied_at, tallied_by: w.tallied_by, crew: ((w.summary && w.summary.meters) || []).map((m) => ({ nozzle_id: m.nozzle_id, fuel: m.fuel, name: m.worker || null })) });
+        const closedInfo = (w) => ({ sales: w.summary && w.summary.totals ? w.summary.totals.sales : null, locked_at: w.locked_at, locked_by: w.locked_by, tallied_at: w.tallied_at, tallied_by: w.tallied_by, crew: ((w.summary && w.summary.meters) || []).map((m) => ({ nozzle_id: m.nozzle_id, fuel: m.fuel, name: m.worker || null })) });
         const out = [];
         // completed shifts (faded, below the pending ones)
         for (const w of (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, summary, locked_at, locked_by, tallied_at, tallied_by FROM (SELECT * FROM shifts WHERE status='locked' AND tallied_at IS NOT NULL ORDER BY shift_date DESC, shift_no DESC LIMIT ${doneN}) x ORDER BY shift_date DESC, shift_no DESC`)).rows) {
@@ -179,7 +179,7 @@ export default async function handler(req, res) {
         if (action === 'tally_confirm') {
           const cur = await loadTally(id, (await query('SELECT summary FROM shifts WHERE id=$1', [id])).rows[0].summary);
           const missing = cur.rows.filter((r) => r.handed == null).map((r) => r.name);
-          if (missing.length) return fail(res, 'Enter the cash for: ' + missing.join(', '));
+          if (missing.length && !b.skip_cash) return fail(res, 'Enter the cash for: ' + missing.join(', '));      // the owner's page confirms a shift without counting cash (skip_cash)
           for (const r of cur.rows) await query(`INSERT INTO shift_tally (shift_id, worker_id, worker_name, needed, handed) VALUES ($1,$2,$3,$4,$5)
             ON CONFLICT (shift_id, worker_name) DO UPDATE SET handed=EXCLUDED.handed, needed=EXCLUDED.needed`, [id, r.worker_id, r.name, r.needed, r.handed]);      // what the instalments add up to, kept for the history
           await query('UPDATE shifts SET tallied_at=now(), tallied_by=$2 WHERE id=$1', [id, user.name || 'Owner']);
@@ -195,7 +195,7 @@ export default async function handler(req, res) {
       const reason = String(b.reason || '').trim();
       if (reason.length < 3) return fail(res, 'Give a reason for editing a closed shift');
       const newer = (await query(`SELECT id FROM shifts WHERE (shift_date, shift_no) > ($1::date, $2) LIMIT 1`, [sh.shift_date, sh.shift_no])).rows[0];
-      if (newer) return fail(res, 'Only the most recent shift can be edited (a later shift already exists)', 409);
+      if (newer && user.role !== 'owner') return fail(res, 'Only the most recent shift can be edited (a later shift already exists). Ask the owner.', 409);      // the owner may correct any saved shift
       const old = (await query('SELECT summary FROM shifts WHERE id=$1', [id])).rows[0].summary;
       await query(`UPDATE shifts SET status='draft', locked_at=NULL, locked_by=NULL WHERE id=$1`, [id]);
       await query('DELETE FROM shift_tally WHERE shift_id=$1', [id]);                     // the amounts change when the shift is edited
