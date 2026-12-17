@@ -230,3 +230,35 @@ export function ExtrasStep({ data, act, workers }) {
     </div>
   );
 }
+
+/* ---------- Fuel load: asked only when a tank's stock rose more than the sales explain ---------- */
+const LOAD_CHOICES = [3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000];
+export function LoadStep({ data, act, suggestions, onNoLoad }) {
+  const [qty, setQty] = useState({}); const [busy, setBusy] = useState('');
+  const tank = (id) => TANKS.find((t) => t.id === id) || { label: id, fuel: '' };
+  const yes = async (t, q) => { setBusy(t.tank); await act({ action: 'add_receipt', tank: t.tank, litres: q, note: 'tanker load' }); setBusy(''); };
+  return (
+    <>
+      <div className="card">
+        <div className="step"><h3>Was there a fuel load?</h3></div>
+        <small className="muted">The stock went up by more than the sales explain, so a tanker may have unloaded. Loads come in multiples of 3 kL. Confirm the quantity, or say there was none.</small>
+      </div>
+      <div className="dipgrid">
+        {suggestions.map((t) => { const q = qty[t.tank] ?? t.suggested; return (
+          <div key={t.tank} className={'card tankcard ' + t.fuel} data-testid={'load-' + t.tank}>
+            <div className="step"><h3>{t.label}</h3><Fuel f={t.fuel} /></div>
+            <p style={{ margin: 0 }}>Stock rose by about <b>{fmtL(Math.round(t.rise))} litres</b> beyond the sales. Was a load of <b>{fmtL(q)} litres</b> received?</p>
+            <div className="loadchips">{LOAD_CHOICES.map((v) => <button type="button" key={v} className={q === v ? 'on' : ''} onClick={() => setQty({ ...qty, [t.tank]: v })}>{v / 1000} kL</button>)}</div>
+            <input inputMode="numeric" placeholder="or type the litres" value={LOAD_CHOICES.includes(q) ? '' : q} onChange={(e) => setQty({ ...qty, [t.tank]: Math.max(0, Math.floor(Number(e.target.value.replace(/\D/g, '')) || 0)) })} />
+            <div className="row"><button type="button" onClick={() => onNoLoad(t.tank)}>No load</button><button type="button" className="primary" disabled={busy === t.tank || !(q > 0)} data-testid={'load-yes-' + t.tank} onClick={() => yes(t, q)}>{busy === t.tank ? 'Saving…' : `Yes, ${fmtL(q)} L received ✓`}</button></div>
+          </div>); })}
+      </div>
+      {(data.receipts || []).length > 0 && (
+        <div className="card">
+          <b>Received this shift</b>
+          {data.receipts.map((r) => <div key={r.id} className="rowbtn" style={{ cursor: 'default' }}><span>{tank(r.tank).label} <Fuel f={tank(r.tank).fuel} /></span><b>{fmtL(r.litres)} L <button type="button" className="mini" aria-label="Remove this load" onClick={() => act({ action: 'del_receipt', receipt_id: r.id })}>✕</button></b></div>)}
+        </div>)}
+      {suggestions.length === 0 && <div className="card empty"><b>✓</b>Loads are recorded. Press Next.</div>}
+    </>
+  );
+}

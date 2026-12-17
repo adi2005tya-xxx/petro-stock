@@ -4,7 +4,8 @@ import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
 import { NOZZLES, TANKS, SHIFT_NAMES } from '../config.js';
-import { PriceStep, DipStep, MeterStep, CrewStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
+import { PriceStep, DipStep, MeterStep, LoadStep, CrewStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
+import { loadSuggestions } from '../close/load.js';
 import ShiftReport from '../close/Report.jsx';
 import Statements from '../close/Statements.jsx';
 import { downloadShiftPdf } from '../close/pdf.js';
@@ -12,18 +13,22 @@ import { fmtDate, fmtR } from '../close/fmt.js';
 import { useSettings, pumpName } from '../settings.js';
 import { leftLogo } from '../../shared/brand.js';
 
+// net sale of one fuel in a closed shift: what was sold minus what went on credit
+const netSale = (p, f) => Math.round(((p.fuel_totals[f].amount || 0) - ((p.debt && p.debt[f] && p.debt[f].amount) || 0)) * 100) / 100;
+
 // cash the owner took from creditors: kept out of the manager's list
 const ownerPay = (e) => e.kind === 'payment' && e.by_role === 'owner';
-const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Salesperson', 'Credit', 'Other sales', 'Report'];
+const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Fuel load', 'Salesperson', 'Credit', 'Other sales', 'Report'];
 
 // The first step that still needs work (so "Continue" opens where you left off)
 function firstIncomplete(d) {
   if (!d.shift.prices_confirmed) return 0;
   if (d.dips.some((x) => x.litres == null || x.opening_litres == null)) return 1;
   if (d.meters.some((m) => m.opening == null || m.closing == null)) return 2;
-  if (d.meters.some((m) => !m.worker_id)) return 3;
-  if (d.entries.some((e) => !e.confirmed && !ownerPay(e))) return 4;
-  return 6;
+  if (loadSuggestions(d).length) return 3;
+  if (d.meters.some((m) => !m.worker_id)) return 4;
+  if (d.entries.some((e) => !e.confirmed && !ownerPay(e))) return 5;
+  return 7;
 }
 
 // autoContinue + backTab: the owner opens a report for editing; the draft opens straight away and leaving returns to the Tally tab
@@ -77,7 +82,8 @@ export default function Close({ role, goTab, autoContinue, backTab }) {
         {!past.length && <div className="empty"><b>📒</b>Closed shifts will be saved here.</div>}
         {past.map((p) => (
           <button key={p.id} className="rowbtn" onClick={() => open(p.id)}>
-            <span>{fmtDate(p.shift_date)}<small>Shift {p.shift_no}{p.totals ? ` · credit ${fmtR(p.totals.debt)}` : ''}</small></span><b>{p.totals ? fmtR(p.totals.sales) : ''}</b></button>))}
+            <span>{fmtDate(p.shift_date)}<small>Shift {p.shift_no}{p.totals ? ` · total ${fmtR(p.totals.sales)} · credit ${fmtR(p.totals.debt)}` : ''}</small></span>
+            <span className="netsale">{['Petrol', 'Diesel'].map((f) => (p.fuel_totals && p.fuel_totals[f] ? <span key={f} className={'ns ' + f}><i>{f}</i><b>{fmtR(netSale(p, f))}</b></span> : null))}</span></button>))}
       </div>
     </>
   );
@@ -111,7 +117,7 @@ function NextCrew({ data, act, workers }) {
 /* ------------------------------------------------------------------ */
 function Wizard({ data, setData, role, onExit, goTab }) {
   const id = data.shift.id;
-  const [step, setStep] = useState(() => (data.shift.summary ? 6 : firstIncomplete(data)));
+  const [step, setStep] = useState(() => (data.shift.summary ? 7 : firstIncomplete(data)));
   const [err, setErr] = useState('');
   const [workers, setWorkers] = useState([]);
   const [meterReady, setMeterReady] = useState(false);
@@ -121,7 +127,12 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   useEffect(() => setBarSlot(document.getElementById('bar-extra')), []);
   useEffect(() => { window.dispatchEvent(new CustomEvent('closing', { detail: true })); return () => window.dispatchEvent(new CustomEvent('closing', { detail: false })); }, []);
   const F = useSettings().features;
-  const nxt = (s) => (s + 1 === 5 && !F.extras ? 6 : s + 1), prv = (s) => (s - 1 === 5 && !F.extras ? 4 : s - 1);   // "Other sales" can be switched off
+  // "Fuel load" only appears when a tank's stock rose more than the sales explain; "Other sales" can be switched off
+  const [noLoad, setNoLoad] = useState([]);
+  const loads = loadSuggestions(data).filter((t) => !noLoad.includes(t.tank));
+  const skipped = (i) => (i === 3 && loads.length === 0 && stepRef.current !== 3) || (i === 6 && !F.extras);
+  const nxt = (s) => { let n = s + 1; while (n < STEPS.length - 1 && skipped(n)) n++; return n; };
+  const prv = (s) => { let n = s - 1; while (n > 0 && skipped(n)) n--; return n; };
 
   useEffect(() => { api('workers').then((d) => setWorkers(d.workers)).catch(() => {}); }, []);
   const act = async (body) => {
@@ -138,11 +149,12 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     data.shift.prices_confirmed,
     data.dips.every((x) => x.litres != null && x.opening_litres != null),
     meterReady,
+    loads.length === 0,
     data.meters.every((m) => m.worker_id),
     data.entries.every((e) => e.confirmed || ownerPay(e)),
     true, true][step];
   const nc = data.shift.next_crew || {}, crewSet = data.meters.every((m) => nc[m.nozzle_id]);       // the next shift's people are set (they default to the current ones)
-  const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Choose salesperson', 'Confirm entries', '', ''][step];
+  const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Confirm the fuel load', 'Choose salesperson', 'Confirm entries', '', ''][step];
 
   okRef.current = ok;
   // The keyboard's → / Enter key: go to the next step as soon as this step is complete (it waits a moment for the last value to be saved).
@@ -161,27 +173,28 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     <>
       {barSlot && createPortal(
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
-          <div className="stepper">{STEPS.map((t, i) => (i === 5 && !F.extras ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
+          <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
       <div className="wizwrap">
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
       {step === 1 && <DipStep data={data} act={act} onAdvance={advance} />}
       {step === 2 && <MeterStep data={data} act={act} onReady={setMeterReady} onAdvance={advance} />}
-      {step === 3 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
-      {step === 4 && <DebtStep data={data} act={act} role={role} reload={reload} />}
-      {step === 5 && <ExtrasStep data={data} act={act} workers={workers} />}
-      {step === 6 && (<>
+      {step === 3 && <LoadStep data={data} act={act} suggestions={loads} onNoLoad={(tank) => setNoLoad((x) => [...x, tank])} />}
+      {step === 4 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
+      {step === 5 && <DebtStep data={data} act={act} role={role} reload={reload} />}
+      {step === 6 && <ExtrasStep data={data} act={act} workers={workers} />}
+      {step === 7 && (<>
         <NextCrew data={data} act={act} workers={workers} />
         <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
       </>)}
-      {step < 6 && (
+      {step < 7 && (
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <small className="wizhint">Press Enter or → to continue</small>
           <button className="primary" disabled={!ok} onClick={() => setStep(nxt(step))}>{ok ? 'Next →' : hint}</button>
         </div>)}
-      {step === 6 && <div className="wizbar"><button onClick={() => setStep(prv(6))}>← Back</button><button className="primary" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
+      {step === 7 && <div className="wizbar"><button onClick={() => setStep(prv(7))}>← Back</button><button className="primary" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
       </div>
     </>
   );

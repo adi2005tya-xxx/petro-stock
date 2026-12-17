@@ -96,7 +96,7 @@ export default async function handler(req, res) {
       }
       if (req.query.id) { const d = await loadShift(Number(req.query.id)); return d ? res.json(d) : fail(res, 'Shift not found', 404); }
       const draft = (await query(`SELECT id FROM shifts WHERE status='draft' ORDER BY id DESC LIMIT 1`)).rows[0];
-      const past = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, locked_by, tallied_at, summary->'totals' AS totals, summary->'fuelTotals' AS fuel_totals
+      const past = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, locked_by, tallied_at, summary->'totals' AS totals, summary->'fuelTotals' AS fuel_totals, summary->'debt' AS debt
         FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 120`)).rows;
       return res.json({ draft: draft ? await loadShift(draft.id) : null, next: await nextInfo(), past });
     }

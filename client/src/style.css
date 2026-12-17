@@ -975,3 +975,6 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
   .wizwrap .wizbar button{flex:0 0 auto;min-width:140px;padding:13px 22px}.wizwrap .wizbar .primary{flex:1;max-width:340px;margin-left:auto}
   .wizhint{display:inline;flex:1;color:var(--muted);font-weight:600;text-align:right}
 }
+.loadchips{display:flex;flex-wrap:wrap;gap:6px}.loadchips button{padding:8px 12px;border-radius:999px;font-size:14px}.loadchips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.netsale{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.netsale .ns{display:flex;gap:8px;align-items:baseline}
+.netsale .ns i{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}.netsale .ns.Petrol i{color:var(--petrol)}.netsale .ns.Diesel i{color:var(--diesel)}.netsale .ns b{font-size:17px}
