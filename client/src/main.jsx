@@ -11,6 +11,8 @@ const isAdmin = seg === 'admin';
 const isRojmel = seg === 'rojmel';
 export const PUMP_CODE = !isAdmin && !isRojmel && /^[a-z0-9._-]+$/.test(seg) ? seg : '';
 if (PUMP_CODE) { try { localStorage.setItem('pump-code', PUMP_CODE); } catch { /* ignore */ } }
+// A number box must never change because the mouse wheel or trackpad scrolled over it: leave the box as soon as the wheel turns on it (the page then scrolls as usual)
+document.addEventListener('wheel', (e) => { const el = document.activeElement; if (el && el.tagName === 'INPUT' && el.type === 'number' && (el === e.target || el.contains(e.target))) el.blur(); }, { passive: true });
 // if one screen ever fails, show a message with a way back instead of a blank page
 class Guard extends React.Component {
   constructor(p) { super(p); this.state = { err: null }; }

@@ -951,3 +951,8 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .payline .seg.small{flex:0 0 auto;width:auto;min-width:170px}.payline .seg.small button{flex:1}
 .payline .primary{flex:0 0 auto;padding:13px 20px}
 .pinline{padding:8px 12px;border-radius:999px;font-size:14px}.pinline.on{background:color-mix(in srgb,var(--brand) 14%,var(--surface));border-color:color-mix(in srgb,var(--brand) 50%,var(--line))}
+
+/* number boxes: no up/down arrows */
+input[type=number]{-moz-appearance:textfield;appearance:textfield}
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.runstrip{flex-direction:row;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
