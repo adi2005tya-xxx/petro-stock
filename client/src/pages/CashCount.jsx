@@ -17,7 +17,7 @@ export default function CashCount({ role }) {
   const [who, setWho] = useState(''); const [other, setOther] = useState('');          // who: '' | 'w:<id>' | 'other'
   const [n, setN] = useState({}); const [coins, setCoins] = useState(''); const [note, setNote] = useState('');
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pend, setPend] = useState(cashPending());
-  const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [open, setOpen] = useState({});
+  const [adding, setAdding] = useState(false); const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [open, setOpen] = useState({});
   const refs = useRef([]);
 
   const loadRecs = () => api('shifts?cashcount=list' + (owner ? `&from=${from}&to=${to}&name=${encodeURIComponent(q)}` : '')).then((r) => setRecs(r.records)).catch(() => {});
@@ -62,66 +62,78 @@ export default function CashCount({ role }) {
   const groups = []; for (const r of recs || []) { let g = groups[groups.length - 1]; if (!g || g.day !== r.day) { g = { day: r.day, rows: [] }; groups.push(g); } g.rows.push(r); }
   return (
     <div className="cashcount">
-      <div className="card">
-        <h3>Cash count</h3>
-        {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
-        <label className="lbl">Given by
-          <select value={who} onChange={(e) => setWho(e.target.value)} data-testid="cc-who">
-            <option value="">Choose…</option>
-            {dutyWorkers.length > 0 && <optgroup label="On duty today">{dutyWorkers.map((w) => <option key={'d' + w.id} value={'w:' + w.id}>{w.name}</option>)}</optgroup>}
-            <optgroup label="All workers">{(dutyWorkers.length ? restWorkers : names).map((w) => <option key={w.id} value={'w:' + w.id}>{w.name}</option>)}</optgroup>
-            <option value="other">Other…</option>
-          </select></label>
-        {who === 'other' && <input data-testid="cc-other" maxLength={40} placeholder="Name (max 40 letters)" value={other} onChange={(e) => setOther(e.target.value)} autoFocus />}
-
-        <div className="ccrows">
-          {ROWS.map((d, i) => (
-            <div key={d} className="ccrow">
-              <b className="ccd">₹{d}</b>
-              <button type="button" aria-label={`one less ${d}`} onClick={() => setCount(d, count(d) - 1)}>−</button>
-              <input ref={(el) => (refs.current[i] = el)} data-testid={'cc-' + d} inputMode="numeric" placeholder="0" value={n[d] ? n[d] : ''} onFocus={(e) => e.target.select()} onChange={(e) => setCount(d, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); nextRow(i); } }} />
-              <button type="button" aria-label={`one more ${d}`} onClick={() => setCount(d, count(d) + 1)}>+</button>
-              <span className="cct">{count(d) ? rs(d * count(d)) : ''}</span>
-            </div>))}
-          <div className="ccrow">
-            <b className="ccd">Coins ₹</b>
-            <input ref={(el) => (refs.current[ROWS.length] = el)} className="cccoins" data-testid="cc-coins" inputMode="decimal" placeholder="amount" value={coins} onFocus={(e) => e.target.select()} onChange={(e) => setCoins(e.target.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1'))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); nextRow(ROWS.length); } }} />
-            <span className="cct">{coinAmt ? rs(coinAmt) : ''}</span>
-          </div>
-        </div>
-        <div className="cctotal"><span>Total</span><b data-testid="cc-total">{rs(total)}</b></div>
-        <input id="cc-note" data-testid="cc-note" maxLength={100} placeholder="Note (optional, max 100 letters)" value={note} onChange={(e) => setNote(e.target.value)} />
-        {err && <p className="err" role="alert">{err}</p>}
-        {msg && <p className="ccok" role="status" data-testid="cc-msg">✓ {msg}</p>}
-        <button className="primary big" data-testid="cc-save" disabled={!canSave} onClick={save}>{busy ? 'Saving…' : total > 0 ? `Save ${rs(total)}` : 'Save'}</button>
+      <div className="cchead">
+        <div><h3 style={{ margin: 0 }}>Cash count</h3><small className="muted">{owner ? 'Every count that was saved' : "Your counts of today"}</small></div>
+        <button type="button" className="ccplus" data-testid="cc-add" aria-label="Add a cash count" title="Add a cash count" onClick={() => { setAdding(true); setMsg(''); setErr(''); }}>＋</button>
       </div>
+      {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
+      {msg && !adding && <p className="ccok" role="status">✓ {msg}</p>}
 
-      <div className="card">
-        <div className="step"><h3>{owner ? 'All counts' : "Today's counts"}</h3></div>
-        {owner && (
-          <div className="row ccfilter">
-            <label className="lbl">From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label className="lbl">To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
-            <label className="lbl" style={{ flex: 2 }}>Name<input placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} /></label>
-          </div>)}
-        {recs === null && <p className="muted">Loading…</p>}
-        {recs && !recs.length && <p className="muted">No counts yet.</p>}
-        {groups.map((g) => (
-          <div key={g.day} className="ccday">
-            <div className="ccdayhead"><b>{dayText(g.day)}</b><span>{rs(g.rows.filter((r) => !r.cancelled_at).reduce((a, r) => a + r.total, 0))}</span></div>
+      {owner && (
+        <div className="row ccfilter">
+          <label className="lbl">From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
+          <label className="lbl">To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+          <label className="lbl" style={{ flex: 2 }}>Name<input placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        </div>)}
+      {recs === null && <p className="muted">Loading…</p>}
+      {recs && !recs.length && <div className="card empty" data-testid="cc-empty"><b>💵</b>No cash counts yet.<button className="primary" onClick={() => setAdding(true)}>＋ Add the first count</button></div>}
+      {groups.map((g) => (
+        <section key={g.day} className="ccday">
+          <div className="ccdayhead"><b>{dayText(g.day)}</b><span>Day total {rs(g.rows.filter((r) => !r.cancelled_at).reduce((a, r) => a + r.total, 0))}</span></div>
+          <div className="cccards">
             {g.rows.map((r) => (
-              <div key={r.id} className={'ccrec' + (r.cancelled_at ? ' void' : '')} data-testid="cc-rec">
-                <div className="ccrec-top"><span>{clock(r.created_at)} · <b>{r.given_by_name}</b></span><b className="ccrec-amt">{rs(r.total)}</b></div>
+              <article key={r.id} className={'cccard' + (r.cancelled_at ? ' void' : '')} data-testid="cc-rec">
+                <div className="cc-when">{dayText(r.day)} · {clock(r.created_at)}</div>
+                <h4 className="cc-name">{r.given_by_name}</h4>
+                <div className="cc-spec">
+                  {ROWS.filter((d) => r.denominations[d]).map((d) => <div key={d}><span>₹{d} × {r.denominations[d]}</span><b>{rs(d * r.denominations[d])}</b></div>)}
+                  {r.denominations.coins ? <div><span>Coins</span><b>{rs(r.denominations.coins)}</b></div> : null}
+                </div>
+                <div className="cc-total"><span>Total</span><b className="ccrec-amt">{rs(r.total)}</b></div>
                 <small className="muted">counted by {r.counted_by_name || '—'}{r.note ? ` · “${r.note}”` : ''}</small>
                 {r.cancelled_at && <small className="err">Cancelled by {r.cancelled_by}: {r.cancel_reason}</small>}
-                <div className="ccrec-act">
-                  <button type="button" className="mini" onClick={() => setOpen({ ...open, [r.id]: !open[r.id] })}>{open[r.id] ? 'Hide notes' : 'Notes'}</button>
-                  {r.can_cancel && <button type="button" className="mini" onClick={() => cancel(r)}>Cancel</button>}
-                </div>
-                {open[r.id] && <table className="cctbl"><tbody>{ROWS.filter((d) => r.denominations[d]).map((d) => <tr key={d}><td>₹{d}</td><td>× {r.denominations[d]}</td><td>{rs(d * r.denominations[d])}</td></tr>)}{r.denominations.coins ? <tr><td>Coins</td><td /><td>{rs(r.denominations.coins)}</td></tr> : null}</tbody></table>}
-              </div>))}
-          </div>))}
-      </div>
+                {r.can_cancel && <button type="button" className="mini" onClick={() => cancel(r)}>Cancel this count</button>}
+              </article>))}
+          </div>
+        </section>))}
+
+      {adding && (
+        <div className="modal ccmodal" onClick={(e) => { if (e.target === e.currentTarget) setAdding(false); }}>
+          <div className="ccsheet" role="dialog" aria-label="Add a cash count">
+            <div className="step"><h3>New cash count</h3><button type="button" className="mini" data-testid="cc-close" onClick={() => setAdding(false)}>Close</button></div>
+        {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
+                <label className="lbl">Given by
+              <select value={who} onChange={(e) => setWho(e.target.value)} data-testid="cc-who">
+                <option value="">Choose…</option>
+                {dutyWorkers.length > 0 && <optgroup label="On duty today">{dutyWorkers.map((w) => <option key={'d' + w.id} value={'w:' + w.id}>{w.name}</option>)}</optgroup>}
+                <optgroup label="All workers">{(dutyWorkers.length ? restWorkers : names).map((w) => <option key={w.id} value={'w:' + w.id}>{w.name}</option>)}</optgroup>
+                <option value="other">Other…</option>
+              </select></label>
+            {who === 'other' && <input data-testid="cc-other" maxLength={40} placeholder="Name (max 40 letters)" value={other} onChange={(e) => setOther(e.target.value)} autoFocus />}
+
+            <div className="ccrows">
+              {ROWS.map((d, i) => (
+                <div key={d} className="ccrow">
+                  <b className="ccd">₹{d}</b>
+                  <button type="button" aria-label={`one less ${d}`} onClick={() => setCount(d, count(d) - 1)}>−</button>
+                  <input ref={(el) => (refs.current[i] = el)} data-testid={'cc-' + d} inputMode="numeric" placeholder="0" value={n[d] ? n[d] : ''} onFocus={(e) => e.target.select()} onChange={(e) => setCount(d, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); nextRow(i); } }} />
+                  <button type="button" aria-label={`one more ${d}`} onClick={() => setCount(d, count(d) + 1)}>+</button>
+                  <span className="cct">{count(d) ? rs(d * count(d)) : ''}</span>
+                </div>))}
+              <div className="ccrow">
+                <b className="ccd">Coins ₹</b>
+                <input ref={(el) => (refs.current[ROWS.length] = el)} className="cccoins" data-testid="cc-coins" inputMode="decimal" placeholder="amount" value={coins} onFocus={(e) => e.target.select()} onChange={(e) => setCoins(e.target.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1'))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); nextRow(ROWS.length); } }} />
+                <span className="cct">{coinAmt ? rs(coinAmt) : ''}</span>
+              </div>
+            </div>
+            <div className="cctotal"><span>Total</span><b data-testid="cc-total">{rs(total)}</b></div>
+            <input id="cc-note" data-testid="cc-note" maxLength={100} placeholder="Note (optional, max 100 letters)" value={note} onChange={(e) => setNote(e.target.value)} />
+            {err && <p className="err" role="alert">{err}</p>}
+            {msg && <p className="ccok" role="status" data-testid="cc-msg">✓ {msg}</p>}
+            <button className="primary big" data-testid="cc-save" disabled={!canSave} onClick={save}>{busy ? 'Saving…' : total > 0 ? `Save ${rs(total)}` : 'Save'}</button>
+      
+          </div>
+        </div>)}
     </div>
   );
 }
