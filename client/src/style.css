@@ -945,3 +945,9 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .remind-t{display:flex;justify-content:space-between;align-items:center}.remind-x{border:0;background:none;padding:2px 8px;font-size:15px}
 .remind-l{display:flex;flex-wrap:wrap;gap:8px}.remind-l button{padding:7px 12px;border-radius:999px;font-size:14px}.remind-l b{color:var(--danger);margin-left:4px}
 @media(max-width:480px){.ccards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* record payment on one line: amount | cash / online | note | save */
+.payline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.payline .pay-amt{flex:1 1 130px;min-width:110px}.payline .pay-note{flex:3 1 180px;min-width:140px}
+.payline .seg.small{flex:0 0 auto;width:auto;min-width:170px}.payline .seg.small button{flex:1}
+.payline .primary{flex:0 0 auto;padding:13px 20px}
+.pinline{padding:8px 12px;border-radius:999px;font-size:14px}.pinline.on{background:color-mix(in srgb,var(--brand) 14%,var(--surface));border-color:color-mix(in srgb,var(--brand) 50%,var(--line))}

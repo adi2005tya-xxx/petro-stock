@@ -71,6 +71,9 @@ function Detail({ c, role, onBack }) {
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
   const [photo, setPhoto] = useState(null);
+  const [pinned, setPinned] = useState(!!c.pinned);
+  const canPin = role === 'owner' || role === 'ledger';
+  async function togglePin() { const next = !pinned; setPinned(next); try { await api('customers', { method: 'PATCH', body: { id: c.id, pinned: next } }); } catch (x) { setPinned(!next); setMsg(x.message); } }
   // columns the owner chose to hide in the ledger table (kept on this device)
   const [hide, setHide] = useState(() => { try { const h = JSON.parse(localStorage.getItem('ledger-hide-v1')); return Array.isArray(h) ? h : []; } catch { return []; } });
   const [pick, setPick] = useState(false);
@@ -90,16 +93,21 @@ function Detail({ c, role, onBack }) {
   }
   return (
     <div className="card">
-      <button className="ghost" onClick={onBack}>← Back</button>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <button className="ghost" onClick={onBack}>← Back</button>
+        {canPin && <button type="button" className={'pinline' + (pinned ? ' on' : '')} aria-pressed={pinned} data-testid="pin-detail" onClick={togglePin} title="Pinned customers are shown as a reminder whenever the credit section opens">📌 {pinned ? 'Pinned' : 'Pin this customer'}</button>}
+      </div>
       <div className="picked"><PhotoAvatar c={photo ? { ...c, photo } : c} size={76} onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }} /><div style={{ flex: 1, minWidth: 0 }}><h3>{c.name}</h3><small className="muted">{c.phone}</small></div></div>
       {data && <h2 className={data.balance > 0 ? 'neg' : ''}>{data.balance > 0 ? 'Owes ' : data.balance < 0 ? 'Advance ' : ''}{inr(Math.abs(data.balance))}</h2>}
       {role === 'owner' && (
         <form className="card inner" onSubmit={pay}>
           <b>Record payment</b>
-          <input required type="number" inputMode="decimal" min="1" step="0.01" placeholder="Amount received ₹" value={amt} onChange={(e) => setAmt(e.target.value)} />
-          <div className="seg small">{['cash', 'online'].map((m) => <button type="button" key={m} className={method === m ? 'on' : ''} onClick={() => setMethod(m)}>{m === 'cash' ? 'Cash' : 'Online'}</button>)}</div>
-          <input placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-          <button className="primary big" disabled={!(+amt > 0)}>Save payment</button>
+          <div className="payline">
+            <input required className="pay-amt" type="text" inputMode="decimal" autoComplete="off" placeholder="Amount ₹" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1'))} />
+            <div className="seg small">{['cash', 'online'].map((m) => <button type="button" key={m} className={method === m ? 'on' : ''} onClick={() => setMethod(m)}>{m === 'cash' ? 'Cash' : 'Online'}</button>)}</div>
+            <input className="pay-note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <button className="primary" disabled={!(+amt > 0)}>Save payment</button>
+          </div>
         </form>)}
       {msg && <p className="err">{msg}</p>}
       {data && (() => {
