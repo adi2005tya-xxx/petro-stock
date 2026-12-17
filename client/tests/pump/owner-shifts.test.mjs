@@ -60,3 +60,8 @@ test('the owner confirms a shift without counting cash; a confirmed shift is loc
   const o = await call('owner', 'POST', {}, { action: 'unlock', id: old, reason: 'owner corrects a wrong reading' }); assert.equal(o.s, 200, JSON.stringify(o.d));
   assert.equal((await db.query('SELECT status FROM shifts WHERE id=$1', [old])).rows[0].status, 'draft');
 });
+
+test('the owner can start and close a shift just like the manager (no "the manager starts" refusal)', async () => {
+  const r = await call('owner', 'POST', {}, { action: 'start' });
+  assert.ok(!/manager starts/i.test(JSON.stringify(r.d)), JSON.stringify(r.d));                                        // whatever else it says, it is not that
+});

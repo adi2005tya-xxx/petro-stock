@@ -105,7 +105,6 @@ export default async function handler(req, res) {
     const b = req.body || {}, action = b.action, id = Number(b.id);
     const isTally = String(action || '').startsWith('tally_');
     if (isTally && user.role !== 'owner') return fail(res, 'Only the owner can count the cash', 403);
-    if (user.role === 'owner' && action === 'start') return fail(res, 'The manager starts new shifts. The owner can edit an existing report.', 403);      // the owner may correct a report (reopen it, edit, close it again)
     const audit = (shiftId, act, reason, snapshot) => query('INSERT INTO shift_audit (shift_id, role, action, reason, snapshot) VALUES ($1,$2,$3,$4,$5::jsonb)', [shiftId, user.role, act, reason || null, snapshot ? JSON.stringify(snapshot) : null]);
 
     if (action === 'tally_collect_add') {                              // the owner collects cash from someone (can happen several times in a shift)

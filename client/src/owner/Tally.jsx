@@ -72,7 +72,6 @@ export default function Tally({ initialId, onChanged, goEdit }) {
   const toggle = (k) => setSel((c) => (c === k ? null : k));
   // Latest = shifts the manager has closed that the owner has not confirmed yet. The running and the next shift do not belong here.
   const latest = p.pending.filter((x) => x.status === 'closed');
-  const running = p.pending.find((x) => x.status === 'running');                    // the owner can close the shift that the manager started
   const ready = latest;
   async function completeAll() {
     if (!window.confirm(`Confirm ${ready.length} shift${ready.length === 1 ? '' : 's'}?\n\n` + ready.map((x) => `${x.date} · Shift ${x.no}`).join('\n') + '\n\nThe manager can no longer change them.')) return;
@@ -86,11 +85,6 @@ export default function Tally({ initialId, onChanged, goEdit }) {
     <div className="shiftlist">
       <div className="step tallytitle"><h3 style={{ margin: 0 }}>Shifts</h3></div>
       {err && <div className="warnbox bad">{err}</div>}
-      {running && running.draft && (
-        <div className="card inner runstrip" data-testid="running-shift">
-          <span><b>{running.date} · Shift {running.no}</b> <small className="muted">is running</small></span>
-          <button className="primary" data-testid="close-shift" onClick={() => goEdit()}>Close the shift</button>
-        </div>)}
 
       <div className="step tallytitle"><h4 style={{ margin: 0 }}>Latest</h4>{latest.length > 0 && <span className="badge warn">{latest.length} to confirm</span>}</div>
       <small className="muted">A shift appears here as soon as the manager closes it. Check the report and confirm it. After you confirm, the manager cannot change it. You can still correct it yourself.</small>
