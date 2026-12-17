@@ -929,3 +929,19 @@ table.ltbl{border-collapse:collapse;width:100%;min-width:820px;font-size:13.5px}
 .tcrow i{font-style:normal;font-weight:400}
 @media (min-width:900px){.teamcal .calc.tc{min-height:96px}.tcrow{font-size:13px}}
 .tn{display:inline-block;margin:0 3px}
+
+/* credit section: customers as cards, the highest debt first; pinned customers are reminded on opening */
+.ccards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:10px}
+.ccard{position:relative;border:1.5px solid var(--line);border-radius:16px;background:var(--surface)}
+.ccard.top{border-color:color-mix(in srgb,var(--danger) 45%,var(--line))}.ccard.pinned{background:color-mix(in srgb,var(--brand) 6%,var(--surface))}
+.ccard-main{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;border:0;background:none;padding:16px 10px 12px;border-radius:16px;text-align:center}
+.ccard-main .nm{font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:6px}
+.ccard-main .tot{font-size:20px;font-weight:800;letter-spacing:-.02em}.ccard-main .tot.neg{color:var(--danger)}
+.ccard-main small{color:var(--muted);font-weight:600}
+.crank{position:absolute;top:8px;left:10px;font-style:normal;font-size:12px;font-weight:800;color:var(--danger);background:color-mix(in srgb,var(--danger) 10%,var(--surface));border-radius:999px;padding:1px 8px}
+.pinbtn{position:absolute;top:6px;right:6px;width:34px;height:34px;padding:0;border:0;background:none;border-radius:50%;font-size:16px;opacity:.35;filter:grayscale(1)}
+.pinbtn:hover{opacity:.8}.pinbtn.on{opacity:1;filter:none;background:color-mix(in srgb,var(--brand) 14%,var(--surface))}
+.remind{border:1.5px solid color-mix(in srgb,var(--brand) 40%,var(--line));background:color-mix(in srgb,var(--brand) 8%,var(--surface));border-radius:16px;padding:10px 12px;margin-bottom:12px;display:flex;flex-direction:column;gap:8px}
+.remind-t{display:flex;justify-content:space-between;align-items:center}.remind-x{border:0;background:none;padding:2px 8px;font-size:15px}
+.remind-l{display:flex;flex-wrap:wrap;gap:8px}.remind-l button{padding:7px 12px;border-radius:999px;font-size:14px}.remind-l b{color:var(--danger);margin-left:4px}
+@media(max-width:480px){.ccards{grid-template-columns:repeat(2,minmax(0,1fr))}}

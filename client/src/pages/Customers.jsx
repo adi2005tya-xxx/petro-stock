@@ -13,15 +13,30 @@ export default function Customers({ role }) {
   const [owing, setOwing] = useState(true);
   const [open, setOpen] = useState(null);               // selected customer
   const [err, setErr] = useState('');
+  const [hideRemind, setHideRemind] = useState(false);
+  const canPin = role === 'owner' || role === 'ledger';
   const load = () => { api('customers').then((d) => setList(d.customers)).catch((e) => setErr(e.message)); api('summary').then(setSum).catch(() => {}); };
   useEffect(load, []);
   useBackStep(!!open, () => { setOpen(null); load(); });          // phone Back from a customer = back to the list
+  async function pin(c, e) {
+    e.stopPropagation();
+    setList((l) => l.map((x) => (x.id === c.id ? { ...x, pinned: !c.pinned } : x)));
+    try { await api('customers', { method: 'PATCH', body: { id: c.id, pinned: !c.pinned } }); } catch (x) { setErr(x.message); load(); }
+  }
 
   if (open) return <Detail c={open} role={role} onBack={() => { setOpen(null); load(); }} />;
-  const shown = list.filter((c) => (!owing || c.balance > 0) && (c.name + (c.phone || '')).toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => b.balance - a.balance);
+  // the people who owe the most come first
+  const byDebt = [...list].sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
+  const shown = byDebt.filter((c) => (!owing || c.balance > 0) && (c.name + (c.phone || '')).toLowerCase().includes(q.toLowerCase()));
+  const rank = new Map(byDebt.filter((c) => c.balance > 0).slice(0, 3).map((c, i) => [c.id, i + 1]));
+  const reminders = list.filter((c) => c.pinned && c.balance > 0).sort((a, b) => b.balance - a.balance);
   return (
     <div>
+      {reminders.length > 0 && !hideRemind && (
+        <div className="remind" role="status" data-testid="pin-reminder">
+          <span className="remind-t"><b>📌 Reminder</b><button type="button" className="remind-x" aria-label="Dismiss" onClick={() => setHideRemind(true)}>✕</button></span>
+          <span className="remind-l">{reminders.map((c) => <button key={c.id} type="button" onClick={() => setOpen(c)}>{c.name} <b>{inr(c.balance)}</b></button>)}</span>
+        </div>)}
       {sum && (
         <div className="tiles">
           <div className="card tile debt"><small>Debt today</small><b>{inr(sum.debt_today)}</b><small>{sum.debt_litres_today} L</small></div>
@@ -32,10 +47,17 @@ export default function Customers({ role }) {
         <input className="search" placeholder="Search customer" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="seg small"><button className={owing ? 'on' : ''} onClick={() => setOwing(true)}>Owing</button><button className={!owing ? 'on' : ''} onClick={() => setOwing(false)}>All</button></div>
         {err && <p className="err">{err}</p>}
-        {shown.map((c) => (
-          <button key={c.id} className="rowbtn" onClick={() => setOpen(c)}>
-            <span className="who"><Avatar c={c} size={48} /><span>{c.name}<small>{c.phone || ''}</small></span></span><b className={c.balance > 0 ? 'neg' : ''}>{inr(c.balance)}</b>
-          </button>))}
+        {shown.length > 0 && <div className="ccards">{shown.map((c) => (
+          <div key={c.id} className={'ccard' + (c.pinned ? ' pinned' : '') + (rank.has(c.id) ? ' top' : '')} data-testid={'cust-' + c.id}>
+            <button type="button" className="ccard-main" onClick={() => setOpen(c)}>
+              {rank.has(c.id) && <i className="crank" title="Highest debt">#{rank.get(c.id)}</i>}
+              <Avatar c={c} size={64} />
+              <b className="nm">{c.name}</b>
+              <span className={'tot' + (c.balance > 0 ? ' neg' : '')}>{c.balance > 0 ? inr(c.balance) : 'Settled'}</span>
+              <small>{c.balance > 0 ? 'To collect' : (c.phone || '')}</small>
+            </button>
+            {canPin && <button type="button" className={'pinbtn' + (c.pinned ? ' on' : '')} aria-pressed={!!c.pinned} aria-label={c.pinned ? `Unpin ${c.name}` : `Pin ${c.name}`} title={c.pinned ? 'Pinned: you are reminded when this section opens' : 'Pin to be reminded'} data-testid={'pin-' + c.id} onClick={(e) => pin(c, e)}>📌</button>}
+          </div>))}</div>}
         {!shown.length && <div className="empty"><b>{owing ? '🎉' : '👥'}</b>{owing ? 'Nobody owes money.' : 'No customers yet.'}</div>}
       </div>
     </div>

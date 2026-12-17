@@ -11,7 +11,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       // most-used customers first (last 30 days), so the quick-pick buttons are the right ones
       const r = await query(`
-        SELECT c.id, c.name, c.phone, c.photo,
+        SELECT c.id, c.name, c.phone, c.photo, c.pinned,
           COALESCE(SUM(CASE WHEN l.voided THEN 0 WHEN l.kind='debt' THEN l.amount ELSE -l.amount END),0)::float8 AS balance,
           COUNT(l.id) FILTER (WHERE NOT l.voided AND l.created_at > now() - interval '30 days')::int AS recent,
           MAX(l.created_at) AS last_at
@@ -32,6 +32,11 @@ export default async function handler(req, res) {
         if (e.code === '23505') return res.status(409).json({ error: 'A customer with this name already exists' });
         throw e;
       }
+    }
+    if (req.method === 'PATCH' && typeof (req.body || {}).pinned === 'boolean') {        // pin a customer: the owner is reminded of pinned customers whenever the credit section opens
+      if (!['owner', 'ledger'].includes(user.role)) return res.status(403).json({ error: 'Only the owner or the ledger manager can pin' });
+      const r = await query('UPDATE customers SET pinned=$2 WHERE id=$1 RETURNING id', [Number((req.body || {}).id), (req.body || {}).pinned]);
+      return r.rows[0] ? res.json({ ok: true }) : res.status(404).json({ error: 'Customer not found' });
     }
     if (req.method === 'PATCH') {                              // set or replace a customer's photo
       const { id, photo } = req.body || {};
