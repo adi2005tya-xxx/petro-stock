@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, inr, inrShort, queueEntry, flushPending, pendingCount } from '../api.js';
 import { useRates } from '../rates.js';
+import { debtPrefs } from './debtPrefs.js';
 import { useBackStep } from '../nav.js';
 import { Avatar, PhotoAvatar, Icon, SignOut } from '../components.jsx';
 
@@ -17,7 +18,7 @@ export default function AddDebt({ role, onSaved }) {
   const [q, setQ] = useState('');
   const [cust, setCust] = useState(null);
   const [kind, setKind] = useState('debt');                  // debt | payment
-  const [fuel, setFuel] = useState(ls('last-fuel', 'Petrol'));
+  const [fuel, setFuel] = useState('Petrol');                 // Petrol and rupees unless this customer's last 5 credits were all the same
   const [mode, setMode] = useState('amount');                // amount | litres
   const [val, setVal] = useState('');
   const [note, setNote] = useState('');
@@ -63,6 +64,7 @@ export default function AddDebt({ role, onSaved }) {
     setVal(val === '0' ? k : val + k);
   }
   function pick(c) {
+    const p = debtPrefs(c.last5); setFuel(p.fuel); setMode(p.mode);
     setCust(c); setQ(''); setVal(''); setMsg('');
     setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   }
@@ -76,14 +78,13 @@ export default function AddDebt({ role, onSaved }) {
     if (!cust || !(amount > 0)) return;
     setBusy(true); setMsg('');
     const entry = {
-      customer_id: cust.id, kind, client_id: uuid(), amount,
+      customer_id: cust.id, kind, client_id: uuid(), amount, entered_in: kind === 'debt' ? mode : null,
       fuel: kind === 'debt' ? fuel : null, litres: kind === 'debt' ? litres : null, rate: kind === 'debt' ? rate : null,
       method: kind === 'payment' ? (role === 'ledger' ? method : 'online') : null,
       note: note.trim() || null,
     };
     try {
       const r = await api('ledger', { method: 'POST', body: entry });
-      lsSet('last-fuel', fuel);
       if (onSaved) { onSaved(r.entry); setBusy(false); return; }          // inside the shift close: just refresh the list (no success screen, no undo)
       navigator.vibrate?.(80);
       setSaved({ id: r.entry.id, name: cust.name, kind, amount, balance: r.balance });

@@ -14,7 +14,8 @@ export default async function handler(req, res) {
         SELECT c.id, c.name, c.phone, c.photo, c.pinned,
           COALESCE(SUM(CASE WHEN l.voided THEN 0 WHEN l.kind='debt' THEN l.amount ELSE -l.amount END),0)::float8 AS balance,
           COUNT(l.id) FILTER (WHERE NOT l.voided AND l.created_at > now() - interval '30 days')::int AS recent,
-          MAX(l.created_at) AS last_at
+          MAX(l.created_at) AS last_at,
+          (SELECT COALESCE(json_agg(json_build_object('fuel', x.fuel, 'in', x.entered_in)), '[]'::json) FROM (SELECT fuel, entered_in FROM ledger WHERE customer_id = c.id AND kind = 'debt' AND NOT voided ORDER BY created_at DESC, id DESC LIMIT 5) x) AS last5
         FROM customers c LEFT JOIN ledger l ON l.customer_id = c.id
         GROUP BY c.id ORDER BY recent DESC, last_at DESC NULLS LAST, lower(c.name)`);
       return res.json({ customers: r.rows });

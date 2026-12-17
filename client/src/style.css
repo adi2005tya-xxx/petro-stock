@@ -978,3 +978,17 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .loadchips{display:flex;flex-wrap:wrap;gap:6px}.loadchips button{padding:8px 12px;border-radius:999px;font-size:14px}.loadchips button.on{background:var(--brand);border-color:var(--brand);color:#fff}
 .netsale{display:flex;flex-direction:column;align-items:flex-end;gap:2px}.netsale .ns{display:flex;gap:8px;align-items:baseline}
 .netsale .ns i{font-style:normal;font-size:12px;font-weight:700;color:var(--muted)}.netsale .ns.Petrol i{color:var(--petrol)}.netsale .ns.Diesel i{color:var(--diesel)}.netsale .ns b{font-size:17px}
+
+/* credit entry: the amount on the left, its conversion on the same line at the right */
+.display{display:flex;align-items:baseline;justify-content:space-between;gap:12px;text-align:left;padding:10px 16px}
+.display .big-num{display:inline-block;flex:1;min-width:0}
+.display .calc{display:inline;flex:0 0 auto;border:0;background:none;min-height:0;padding:0;margin:0;box-shadow:none;font-size:17px;font-weight:700;white-space:nowrap;color:var(--muted)}
+.compact .display{padding:6px 14px}.compact .display .calc{font-size:16px}
+/* when Petrol is picked the screen turns blue (Diesel is orange here) */
+:root[data-fuel=Petrol]{--brand:#1e3a8a;--brand-700:#172554;--brand-50:#e8eefc;--brand-100:#c7d5f7;--brand-2:#3558c4;--bar-1:#172554;--bar-2:#1e40af}
+:root[data-fuel=Diesel]{--brand:#ea580c;--brand-700:#9a3412;--brand-50:#fff1e6;--brand-100:#fed7aa;--brand-2:#fb923c;--bar-1:#9a3412;--bar-2:#ea580c}
+@media (prefers-color-scheme:dark){
+  :root[data-fuel=Petrol]{--brand:#7c9bff;--brand-700:#b3c4ff;--brand-50:#101a3a;--brand-100:#1d2c63;--brand-2:#4f73e6;--bar-1:#172554;--bar-2:#2446b8}
+  :root[data-fuel=Diesel]{--brand:#fb923c;--brand-700:#fdba74;--brand-50:#2d1a0c;--brand-100:#4a2a10;--brand-2:#f97316;--bar-1:#9a3412;--bar-2:#c2410c}
+}
+.seg button.fuelbtn[data-f=Petrol]{--fc:var(--diesel)}.seg button.fuelbtn[data-f=Diesel]{--fc:var(--petrol)}
