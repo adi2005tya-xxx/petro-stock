@@ -1,6 +1,7 @@
 import { query, init, errMsg } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 import { NOZZLES, TANKS, FUELS } from '../shared/pump.js';
+import { ccMeta, ccAdd, ccCancel, ccList } from './_lib/cashcount.js';
 import { loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, collectionsFor, currentShift, shiftAfter, DENOMS } from './_lib/shift.js';
 
 const fail = (res, msg, code = 400, extra = {}) => res.status(code).json({ error: msg, ...extra });
@@ -31,6 +32,14 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       if (req.query.dashboard) return res.json(await dashboard());
+      if (req.query.cashcount) {                // the cash count section (manager and owner; salespeople never reach this function)
+        if (req.query.cashcount === 'meta') return res.json(await ccMeta((await currentShift()).names));
+        return res.json(await ccList(user, req.query));
+      }
+      if (req.query.photo) {                    // the photo kept with one meter reading
+        const r = (await query('SELECT photo FROM shift_meters WHERE shift_id=$1 AND nozzle_id=$2', [Number(req.query.shift), Number(req.query.nozzle)])).rows[0];
+        return r && r.photo ? res.json({ photo: r.photo }) : fail(res, 'No photo', 404);
+      }
       if (req.query.range) {                    // every closed shift between two dates (for the owner's download): totals and the cash tally of each
         if (user.role !== 'owner') return fail(res, 'Only the owner can download a date range', 403);
         const from = String(req.query.from || ''), to = String(req.query.to || '');
@@ -103,6 +112,8 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return fail(res, 'Method not allowed', 405);
 
     const b = req.body || {}, action = b.action, id = Number(b.id);
+    if (action === 'cashcount_add') { try { return res.json(await ccAdd(user, b)); } catch (e) { if (e.status) return fail(res, e.message, e.status); throw e; } }
+    if (action === 'cashcount_cancel') { try { return res.json(await ccCancel(user, b)); } catch (e) { if (e.status) return fail(res, e.message, e.status); throw e; } }
     const isTally = String(action || '').startsWith('tally_');
     if (isTally && user.role !== 'owner') return fail(res, 'Only the owner can count the cash', 403);
     const audit = (shiftId, act, reason, snapshot) => query('INSERT INTO shift_audit (shift_id, role, action, reason, snapshot) VALUES ($1,$2,$3,$4,$5::jsonb)', [shiftId, user.role, act, reason || null, snapshot ? JSON.stringify(snapshot) : null]);
@@ -229,7 +240,24 @@ export default async function handler(req, res) {
       case 'meter': {
         if (!NOZZLES.some((n) => n.id === Number(b.nozzle_id))) return fail(res, 'Unknown nozzle');
         const sets = [], vals = [id, Number(b.nozzle_id)];
+        const cur = (await query('SELECT opening::float8 AS opening, closing::float8 AS closing, reset_reason FROM shift_meters WHERE shift_id=$1 AND nozzle_id=$2', [id, Number(b.nozzle_id)])).rows[0] || {};
         for (const k of ['opening', 'closing']) if (has(b, k)) { const v = numOrNull(b[k]); if (Number.isNaN(v) || (v !== null && v < 0)) return fail(res, `Invalid ${k} reading`); vals.push(v); sets.push(`${k}=$${vals.length}`); }
+        // a closing reading below the opening one is refused, unless the owner/manager marks the meter as reset / rolled over (with a reason, kept in the audit log)
+        if (has(b, 'closing') || has(b, 'opening')) {
+          const op = has(b, 'opening') ? numOrNull(b.opening) : cur.opening, cl = has(b, 'closing') ? numOrNull(b.closing) : cur.closing;
+          const reason = String(b.reason || '').trim().slice(0, 200);
+          if (b.rollover === true && reason.length < 3) return fail(res, 'Give a reason for the meter reset');
+          const reset = b.rollover === true ? true : b.rollover === false ? false : !!cur.reset_reason;
+          if (cl != null && op != null && cl < op && !reset) return fail(res, `Closing reading cannot be less than opening (${op})`);
+          if (reset && cl != null && op != null && cl < op) { vals.push(b.rollover === true ? reason : cur.reset_reason); sets.push(`reset_reason=$${vals.length}`); if (b.rollover === true) { vals.push(user.name || user.role); sets.push(`reset_by=$${vals.length}`); sets.push('reset_at=now()'); } }
+          else if (cur.reset_reason) sets.push('reset_reason=NULL', 'reset_by=NULL', 'reset_at=NULL');                  // a normal reading again: the reset flag goes
+          if (b.rollover === true && cl != null && op != null && cl < op) await audit(id, 'meter_reset', reason, { nozzle_id: Number(b.nozzle_id), opening: op, closing: cl });
+        }
+        if (has(b, 'photo')) {                                                                          // the picture the scan read, kept with the reading
+          if (b.photo === null) sets.push('photo=NULL');
+          else if (typeof b.photo === 'string' && b.photo.length <= 320000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(b.photo)) { vals.push(b.photo); sets.push(`photo=$${vals.length}`); }
+          else return fail(res, 'Invalid photo');
+        } else if (has(b, 'closing') && b.source !== 'scan') sets.push('photo=NULL');                      // a typed reading replaces a scanned one: the old picture no longer matches
         if (has(b, 'opening')) { vals.push(b.opening_source === 'scan' ? 'scan' : 'typed'); sets.push(`opening_source=$${vals.length}`); }
         if (has(b, 'worker_id')) { vals.push(b.worker_id ? Number(b.worker_id) : null); sets.push(`worker_id=$${vals.length}`); }
         if (has(b, 'source')) { vals.push(b.source === 'scan' ? 'scan' : 'manual'); sets.push(`source=$${vals.length}`); }

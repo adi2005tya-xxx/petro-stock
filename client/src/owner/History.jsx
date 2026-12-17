@@ -23,7 +23,7 @@ export default function History() {
         {rows.map((s) => (
           <article key={s.id} className="card hist">
             <div className="hist-head"><b>{dayText(s.date)} · Shift {s.no}</b><span>{s.totals ? fmtR(s.totals.sales) : ''}</span></div>
-            <MachinesTable meters={s.meters || []} fuelTotals={s.fuel_totals} />
+            <MachinesTable meters={s.meters || []} fuelTotals={s.fuel_totals} shiftId={s.id} />
           </article>))}
       </div>
       {rows.length < total && <button className="big" disabled={busy} onClick={() => load(rows.length)}>{busy ? 'Loading…' : `Show older shifts (${total - rows.length} more)`}</button>}

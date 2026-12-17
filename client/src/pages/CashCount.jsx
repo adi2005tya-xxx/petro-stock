@@ -1,0 +1,127 @@
+import { useEffect, useRef, useState } from 'react';
+import { api, queueCash, cashPending, flushCash } from '../api.js';
+
+// Cash count: a note counter for the manager and the owner. A plain record of what was counted and who gave it; it is not part of any shift calculation.
+const ROWS = [500, 200, 100, 50, 20, 10];
+const MAXN = 99999;
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+const rs = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const clock = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+const dayText = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+const META = 'cashcount-meta-v1';
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+
+export default function CashCount({ role }) {
+  const owner = role === 'owner';
+  const [meta, setMeta] = useState(() => read(META, { on_duty: [], workers: [] }));
+  const [who, setWho] = useState(''); const [other, setOther] = useState('');          // who: '' | 'w:<id>' | 'other'
+  const [n, setN] = useState({}); const [coins, setCoins] = useState(''); const [note, setNote] = useState('');
+  const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pend, setPend] = useState(cashPending());
+  const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [open, setOpen] = useState({});
+  const refs = useRef([]);
+
+  const loadRecs = () => api('shifts?cashcount=list' + (owner ? `&from=${from}&to=${to}&name=${encodeURIComponent(q)}` : '')).then((r) => setRecs(r.records)).catch(() => {});
+  useEffect(() => { api('shifts?cashcount=meta').then((m2) => { setMeta(m2); try { localStorage.setItem(META, JSON.stringify(m2)); } catch { /* ignore */ } }).catch(() => {}); }, []);
+  useEffect(() => { loadRecs(); }, [from, to, q]);                       // eslint-disable-line react-hooks/exhaustive-deps
+  async function sync() { if (!cashPending()) return; const r = await flushCash(); setPend(r.left); if (r.sent) { setMsg(`${r.sent} saved offline count${r.sent === 1 ? ' was' : 's were'} sent.`); loadRecs(); } }
+  useEffect(() => { sync(); window.addEventListener('online', sync); return () => window.removeEventListener('online', sync); }, []);      // eslint-disable-line react-hooks/exhaustive-deps
+
+  const count = (d) => Number(n[d] || 0);
+  const setCount = (d, v) => setN((x) => ({ ...x, [d]: Math.max(0, Math.min(MAXN, Math.floor(Number(String(v).replace(/\D/g, '')) || 0))) }));
+  const coinAmt = Math.max(0, Number(coins) || 0);
+  const total = ROWS.reduce((a, d) => a + d * count(d), 0) + coinAmt;
+  const onDuty = (meta.on_duty || []);
+  const names = (meta.workers || []);
+  const dutyWorkers = names.filter((w) => onDuty.includes(w.name));
+  const restWorkers = names.filter((w) => !onDuty.includes(w.name));
+  const givenName = who === 'other' ? other.trim() : (names.find((w) => 'w:' + w.id === who) || {}).name || '';
+  const canSave = total > 0 && givenName.length >= 2 && !busy;
+
+  function nextRow(i) { const nx = refs.current[i + 1]; if (nx) { nx.focus(); nx.select?.(); } else document.getElementById('cc-note')?.focus(); }
+  async function save() {
+    if (!canSave) return;
+    setBusy(true); setErr(''); setMsg('');
+    const den = Object.fromEntries(ROWS.filter((d) => count(d)).map((d) => [d, count(d)])); if (coinAmt) den.coins = coinAmt;
+    const entry = { client_id: uuid(), ...(who.startsWith('w:') ? { given_by_worker_id: Number(who.slice(2)) } : { given_by_name: other.trim() }), denominations: den, note: note.trim() || undefined };
+    const name = givenName, sum = total;
+    try {
+      const r = await api('shifts', { method: 'POST', body: { action: 'cashcount_add', ...entry } });
+      setMsg(`${rs(r.record.total)} from ${name} saved · ${clock(r.record.created_at)}`); loadRecs();
+    } catch (e) {
+      if (e.status) { setErr(e.message); setBusy(false); return; }
+      queueCash(entry); setPend(cashPending()); setMsg(`${rs(sum)} from ${name} saved on this phone · ${clock(Date.now())}. It will be sent when the internet is back.`);       // no signal
+    }
+    setN({}); setCoins(''); setNote(''); setWho(''); setOther(''); setBusy(false);
+    setTimeout(() => refs.current[0]?.focus(), 50);
+  }
+  async function cancel(r) {
+    const reason = window.prompt(`Cancel the count of ${rs(r.total)} from ${r.given_by_name}? Reason:`); if (!reason) return;
+    try { await api('shifts', { method: 'POST', body: { action: 'cashcount_cancel', id: r.id, reason } }); loadRecs(); } catch (e) { setErr(e.message); }
+  }
+
+  const groups = []; for (const r of recs || []) { let g = groups[groups.length - 1]; if (!g || g.day !== r.day) { g = { day: r.day, rows: [] }; groups.push(g); } g.rows.push(r); }
+  return (
+    <div className="cashcount">
+      <div className="card">
+        <h3>Cash count</h3>
+        {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
+        <label className="lbl">Given by
+          <select value={who} onChange={(e) => setWho(e.target.value)} data-testid="cc-who">
+            <option value="">Choose…</option>
+            {dutyWorkers.length > 0 && <optgroup label="On duty today">{dutyWorkers.map((w) => <option key={'d' + w.id} value={'w:' + w.id}>{w.name}</option>)}</optgroup>}
+            <optgroup label="All workers">{(dutyWorkers.length ? restWorkers : names).map((w) => <option key={w.id} value={'w:' + w.id}>{w.name}</option>)}</optgroup>
+            <option value="other">Other…</option>
+          </select></label>
+        {who === 'other' && <input data-testid="cc-other" maxLength={40} placeholder="Name (max 40 letters)" value={other} onChange={(e) => setOther(e.target.value)} autoFocus />}
+
+        <div className="ccrows">
+          {ROWS.map((d, i) => (
+            <div key={d} className="ccrow">
+              <b className="ccd">₹{d}</b>
+              <button type="button" aria-label={`one less ${d}`} onClick={() => setCount(d, count(d) - 1)}>−</button>
+              <input ref={(el) => (refs.current[i] = el)} data-testid={'cc-' + d} inputMode="numeric" placeholder="0" value={n[d] ? n[d] : ''} onFocus={(e) => e.target.select()} onChange={(e) => setCount(d, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); nextRow(i); } }} />
+              <button type="button" aria-label={`one more ${d}`} onClick={() => setCount(d, count(d) + 1)}>+</button>
+              <span className="cct">{count(d) ? rs(d * count(d)) : ''}</span>
+            </div>))}
+          <div className="ccrow">
+            <b className="ccd">Coins ₹</b>
+            <input ref={(el) => (refs.current[ROWS.length] = el)} className="cccoins" data-testid="cc-coins" inputMode="decimal" placeholder="amount" value={coins} onFocus={(e) => e.target.select()} onChange={(e) => setCoins(e.target.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1'))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); nextRow(ROWS.length); } }} />
+            <span className="cct">{coinAmt ? rs(coinAmt) : ''}</span>
+          </div>
+        </div>
+        <div className="cctotal"><span>Total</span><b data-testid="cc-total">{rs(total)}</b></div>
+        <input id="cc-note" data-testid="cc-note" maxLength={100} placeholder="Note (optional, max 100 letters)" value={note} onChange={(e) => setNote(e.target.value)} />
+        {err && <p className="err" role="alert">{err}</p>}
+        {msg && <p className="ccok" role="status" data-testid="cc-msg">✓ {msg}</p>}
+        <button className="primary big" data-testid="cc-save" disabled={!canSave} onClick={save}>{busy ? 'Saving…' : total > 0 ? `Save ${rs(total)}` : 'Save'}</button>
+      </div>
+
+      <div className="card">
+        <div className="step"><h3>{owner ? 'All counts' : "Today's counts"}</h3></div>
+        {owner && (
+          <div className="row ccfilter">
+            <label className="lbl">From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label className="lbl">To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
+            <label className="lbl" style={{ flex: 2 }}>Name<input placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          </div>)}
+        {recs === null && <p className="muted">Loading…</p>}
+        {recs && !recs.length && <p className="muted">No counts yet.</p>}
+        {groups.map((g) => (
+          <div key={g.day} className="ccday">
+            <div className="ccdayhead"><b>{dayText(g.day)}</b><span>{rs(g.rows.filter((r) => !r.cancelled_at).reduce((a, r) => a + r.total, 0))}</span></div>
+            {g.rows.map((r) => (
+              <div key={r.id} className={'ccrec' + (r.cancelled_at ? ' void' : '')} data-testid="cc-rec">
+                <div className="ccrec-top"><span>{clock(r.created_at)} · <b>{r.given_by_name}</b></span><b className="ccrec-amt">{rs(r.total)}</b></div>
+                <small className="muted">counted by {r.counted_by_name || '—'}{r.note ? ` · “${r.note}”` : ''}</small>
+                {r.cancelled_at && <small className="err">Cancelled by {r.cancelled_by}: {r.cancel_reason}</small>}
+                <div className="ccrec-act">
+                  <button type="button" className="mini" onClick={() => setOpen({ ...open, [r.id]: !open[r.id] })}>{open[r.id] ? 'Hide notes' : 'Notes'}</button>
+                  {r.can_cancel && <button type="button" className="mini" onClick={() => cancel(r)}>Cancel</button>}
+                </div>
+                {open[r.id] && <table className="cctbl"><tbody>{ROWS.filter((d) => r.denominations[d]).map((d) => <tr key={d}><td>₹{d}</td><td>× {r.denominations[d]}</td><td>{rs(d * r.denominations[d])}</td></tr>)}{r.denominations.coins ? <tr><td>Coins</td><td /><td>{rs(r.denominations.coins)}</td></tr> : null}</tbody></table>}
+              </div>))}
+          </div>))}
+      </div>
+    </div>
+  );
+}

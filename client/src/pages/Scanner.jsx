@@ -6,7 +6,7 @@ import { Icon } from '../components.jsx';
 // Single mode: reads once, calls onResult and stops.
 // Multi mode: keeps scanning meter after meter. onResult({reading,label}) may return {message, done}; done closes the scanner.
 export default function Scanner({ title, validate, onResult, onClose, multi = false, inline = false }) {
-  const video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(false), tries = useRef(0), done = useRef(false), last = useRef('');
+  const frame = useRef(''), video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(false), tries = useRef(0), done = useRef(false), last = useRef('');
   const [status, setStatus] = useState('Starting camera…');
   const [live, setLive] = useState('');
   const [log, setLog] = useState([]);
@@ -35,7 +35,8 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
     const k = Math.min(1, 960 / Math.max(sw, sh));
     c.width = Math.round(sw * k); c.height = Math.round(sh * k);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.75).split(',')[1];
+    const url = c.toDataURL('image/jpeg', 0.75); frame.current = url;                    // kept so the reading can be saved with its picture
+    return url.split(',')[1];
   }
 
   const later = (ms) => { if (!done.current) timer.current = setTimeout(() => readFrame(false), ms); };
@@ -52,10 +53,10 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
       setLive(j.reading || '');
       const problem = j.reading && validate ? validate(j.reading) : null;
       if (j.reading && !problem) {
-        if (!multi) { done.current = true; navigator.vibrate?.(150); stop(); cb.current.onResult({ reading: j.reading, label: j.label || null }); return; }
+        if (!multi) { done.current = true; navigator.vibrate?.(150); stop(); cb.current.onResult({ reading: j.reading, label: j.label || null, image: frame.current }); return; }
         if (j.reading === last.current) { setStatus('That meter is already saved. Move to the next meter.'); busy.current = false; return later(1500); }
         last.current = j.reading; navigator.vibrate?.(150);
-        const out = (await cb.current.onResult({ reading: j.reading, label: j.label || null })) || {};
+        const out = (await cb.current.onResult({ reading: j.reading, label: j.label || null, image: frame.current })) || {};
         if (out.message) setLog((l) => [...l, out.message]);
         if (out.done) { done.current = true; stop(); cb.current.onClose(); return; }
         tries.current = 0; setStatus(out.message || 'Saved. Move to the next meter.'); busy.current = false; return later(2200);

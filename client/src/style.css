@@ -1003,3 +1003,24 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 /* Back and Next always sit at the bottom of the screen, even when the step is short */
 .wizwrap{display:flex;flex-direction:column;gap:12px;min-height:calc(100dvh - 200px)}
 .wizwrap .wizbar{margin-top:auto}
+
+/* cash count */
+.ccrows{display:flex;flex-direction:column;gap:8px}
+.ccrow{display:grid;grid-template-columns:78px 44px minmax(60px,1fr) 44px 110px;gap:8px;align-items:center}
+.ccrow input{text-align:center;font-size:18px;font-weight:700;padding:10px 6px}.ccrow button{padding:10px 0;font-size:20px;font-weight:800;border-radius:12px}
+.ccrow .cccoins{grid-column:2 / span 3}.ccd{font-size:17px}.cct{text-align:right;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.cctotal{display:flex;justify-content:space-between;align-items:baseline;border-top:2px solid var(--line);padding-top:10px}.cctotal span{font-weight:700;color:var(--muted)}.cctotal b{font-size:40px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ccok{color:var(--ok);font-weight:700;margin:0}.ccday{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.ccdayhead{display:flex;justify-content:space-between;border-bottom:1.5px solid var(--line);padding-bottom:4px;font-weight:700}
+.ccrec{display:flex;flex-direction:column;gap:3px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.ccrec-top{display:flex;justify-content:space-between;gap:10px}.ccrec-amt{font-variant-numeric:tabular-nums}
+.ccrec.void .ccrec-top,.ccrec.void .ccrec-top b{text-decoration:line-through;color:var(--muted)}
+.ccrec-act{display:flex;gap:8px}.cctbl{font-size:14px;width:100%}.cctbl td{padding:2px 6px}.cctbl td:last-child{text-align:right}
+.ccfilter .lbl{flex:1;min-width:130px}
+@media(max-width:480px){.ccrow{grid-template-columns:62px 40px minmax(50px,1fr) 40px 84px;gap:6px}.cctotal b{font-size:34px}}
+.photothumb{width:44px;height:44px;padding:0;border-radius:10px;overflow:hidden;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:18px}
+.photothumb img{width:100%;height:100%;object-fit:cover}.photobig{max-width:min(92vw,720px)}.photobig img{width:100%;border-radius:12px}
+.mrow .lowmsg{color:var(--danger);font-weight:700;background:var(--danger-50);border-radius:10px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.srctag{font-size:11px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 7px}
+.badge.reset{background:var(--danger-50);color:var(--danger)}
+.histtbl td.hr{display:flex;gap:6px;align-items:center;justify-content:flex-end}.histtbl .photothumb{width:34px;height:34px;font-size:15px}

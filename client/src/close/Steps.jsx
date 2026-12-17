@@ -8,6 +8,8 @@ import { describeDip } from './dip.js';
 import { resolveMeter } from './resolve.js';
 import { DEFAULT_DIP_CHART } from '../../shared/dipchart.js';
 import Scanner from '../pages/Scanner.jsx';
+import PhotoThumb from './PhotoView.jsx';
+import { shrinkJpeg } from './shrink.js';
 import AddDebt from '../pages/AddDebt.jsx';
 
 const Fuel = ({ f }) => <span className={'fuel ' + f}>{f}</span>;
@@ -78,23 +80,33 @@ const LABELS = 'nozzle-labels-v1';
 const getLabels = () => { try { return JSON.parse(localStorage.getItem(LABELS)) || {}; } catch { return {}; } };
 const setLabel = (label, id) => { try { localStorage.setItem(LABELS, JSON.stringify({ ...getLabels(), [label]: id })); } catch { /* ignore */ } };
 
-function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, inputRef, onEnter, onLocal }) {
+function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, inputRef, onEnter, onLocal, shiftId }) {
   const BIG_JUMP_LITRES = useSettings().calc.big_jump;
   const [cl, setCl] = useState(m.closing ?? '');
   useEffect(() => { setCl(m.closing ?? ''); }, [m.closing]);
-  const closing = num(cl), litres = closing != null && m.opening != null ? Math.round((closing - m.opening) * 1000) / 1000 : null;
-  const lower = litres !== null && litres < 0;
-  const unusual = litres !== null && litres >= 0 && (litres > BIG_JUMP_LITRES || (prevLitres != null && prevLitres > 0 && litres > prevLitres * 3 + 200));
-  const save = () => { if (closing !== m.closing && (closing !== null || m.closing != null)) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
+  const closing = num(cl);
+  const lower = closing != null && m.opening != null && closing < m.opening;                 // below the opening reading: refused, unless the meter was reset
+  const reset = !!m.reset_reason && lower;
+  const litres = closing != null && m.opening != null ? (reset ? Math.round(closing * 1000) / 1000 : lower ? null : Math.round((closing - m.opening) * 1000) / 1000) : null;
+  const unusual = litres !== null && litres >= 0 && !reset && (litres > BIG_JUMP_LITRES || (prevLitres != null && prevLitres > 0 && litres > prevLitres * 3 + 200));
+  const canSave = closing === null || !lower || !!m.reset_reason;
+  const save = () => { if (canSave && closing !== m.closing && (closing !== null || m.closing != null)) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
   useEffect(() => { onLocal?.(n.id, closing); }, [cl]);                                                      // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (closing === null || closing === m.closing) return undefined; const t = setTimeout(save, 450); return () => clearTimeout(t); }, [cl]);      // saves by itself shortly after typing: no need to click outside   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (closing === null || closing === m.closing || !canSave) return undefined; const t = setTimeout(save, 450); return () => clearTimeout(t); }, [cl]);      // saves by itself shortly after typing: no need to click outside   // eslint-disable-line react-hooks/exhaustive-deps
+  async function markReset() {
+    const reason = window.prompt(`${n.label}: why is the closing reading lower than the opening one? (meter reset or rolled over; kept in the history)`); if (!reason || reason.trim().length < 3) return;
+    await act({ action: 'meter', nozzle_id: n.id, closing, rollover: true, reason: reason.trim(), source: 'manual' });
+  }
   return (
     <div className={'mrow ' + n.fuel}>
       <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.label}</b>
-        <input ref={inputRef} className="mval" type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Opening" value={cl}
-          onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} /></div>
-      <div className="mrow-sub"><span>Closing {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}</span>
-        {litres !== null && (lower ? <span className="neg">lower than closing</span> : <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>)}</div>
+        <input ref={inputRef} className="mval" type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
+          onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} />
+        <PhotoThumb shiftId={shiftId} nozzleId={n.id} has={!!m.has_photo} label={n.label} /></div>
+      <div className="mrow-sub"><span>Opening {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}{m.closing != null && <span className="srctag" style={{ marginLeft: 6 }} title={m.source === 'scan' ? 'Read from the camera' : 'Typed by hand'}>{m.source === 'scan' ? 'scanned' : 'typed'}</span>}</span>
+        {litres !== null && <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>}</div>
+      {lower && !m.reset_reason && <div className="lowmsg" role="alert" data-testid={'low-' + n.id}><span>Closing reading cannot be less than opening ({fmtL(m.opening)})</span><button type="button" data-testid={'reset-' + n.id} onClick={markReset}>Meter reset / rolled over</button></div>}
+      {m.reset_reason && lower && <div className="warnbox">Meter reset: {m.reset_reason}{m.reset_by ? ` (${m.reset_by})` : ''}. It counts again from zero.</div>}
       {unusual && !acked && <div className="warnbox">{fmtL(litres)} L is high{prevLitres ? ` (last shift ${fmtL(prevLitres)} L)` : ''}. <button onClick={() => setAck(true)}>It is correct</button></div>}
     </div>
   );
@@ -117,19 +129,23 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
   const unusual = (id) => { const x = m(id), c = closingOf(id); if (c == null || x.opening == null) return false; const l = c - x.opening; const p = data.prev_litres?.[id];
     return l >= 0 && (l > BIG_JUMP_LITRES || (p != null && p > 0 && l > p * 3 + 200)); };
   useEffect(() => {
-    const ready = NOZZLES.every((n) => { const x = m(n.id), c = closingOf(n.id); return x.opening != null && c != null && c >= x.opening && (!unusual(n.id) || acks[n.id]); });
+    const ready = NOZZLES.every((n) => { const x = m(n.id), c = closingOf(n.id); return x.opening != null && c != null && (c >= x.opening || (!!x.reset_reason && (loc[n.id] === undefined || loc[n.id] === x.closing))) && (!unusual(n.id) || acks[n.id]); });
     const saved = NOZZLES.every((n) => loc[n.id] === undefined || loc[n.id] === m(n.id).closing || (loc[n.id] === null && m(n.id).closing == null));
     onReady({ ready, saved });
   });
 
-  const saveClosing = (id, reading, label) => { setAcks((a) => ({ ...a, [id]: false })); if (label) setLabel(label, id); return act({ action: 'meter', nozzle_id: id, closing: Number(reading), source: 'scan' }); };
+  const saveClosing = async (id, reading, label, image) => {
+    setAcks((a) => ({ ...a, [id]: false })); if (label) setLabel(label, id);
+    let photo; try { photo = image ? await shrinkJpeg(image) : undefined; } catch { photo = undefined; }                  // the picture is kept with the reading (a small copy)
+    return act({ action: 'meter', nozzle_id: id, closing: Number(reading), source: 'scan', ...(photo ? { photo } : {}) });
+  };
 
   // One scan session reads meter after meter and puts each reading on the right meter (matched against the previous readings).
-  async function onScanResult({ reading, label }) {
+  async function onScanResult({ reading, label, image }) {
     const id = resolveMeter({ meters: data.meters, reading, label, labels: getLabels(), maxJump: BIG_JUMP_LITRES });
-    if (!id) { setScanning(false); setPick({ reading, label }); return { done: true }; }
+    if (!id) { setScanning(false); setPick({ reading, label, image }); return { done: true }; }
     const n = NOZZLES.find((x) => x.id === id);
-    const d = await saveClosing(id, reading, label);
+    const d = await saveClosing(id, reading, label, image);
     const left = NOZZLES.filter((x) => !(d ? d.meters : data.meters).find((y) => y.nozzle_id === x.id && y.closing != null));
     return left.length ? { message: `✓ ${n.label} ${fmtL(Number(reading))}. Next: ${left[0].label}` } : { message: `✓ ${n.label} ${fmtL(Number(reading))}`, done: true };
   }
@@ -142,12 +158,12 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
           : <button className="scanstart" onClick={() => setScanning(true)}><Icon name="camera" size={34} /><b>{doneCount === NOZZLES.length ? 'Scan again' : 'Scan meters'}</b></button>}
       </div>
       <div className="card readings">
-        {NOZZLES.map((n, i) => <MeterRow key={n.id} index={i} total={NOZZLES.length} inputRef={(el) => (refs.current[i] = el)} onEnter={nextRow} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} onLocal={onLocal} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
+        {NOZZLES.map((n, i) => <MeterRow key={n.id} index={i} total={NOZZLES.length} inputRef={(el) => (refs.current[i] = el)} onEnter={nextRow} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} onLocal={onLocal} shiftId={data.shift.id} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
       </div>
       {pick && (
         <div className="modal"><div className="modalcard"><h3>Which meter?</h3>
           <p style={{ margin: 0 }}><b>{pick.reading}</b>{pick.label ? ` (tag ${pick.label})` : ''}</p>
-          <div className="row" style={{ flexWrap: 'wrap' }}>{NOZZLES.map((n) => <button key={n.id} style={{ flex: '1 1 40%' }} onClick={async () => { await saveClosing(n.id, pick.reading, pick.label); setPick(null); }}>{n.label}</button>)}</div>
+          <div className="row" style={{ flexWrap: 'wrap' }}>{NOZZLES.map((n) => <button key={n.id} style={{ flex: '1 1 40%' }} onClick={async () => { await saveClosing(n.id, pick.reading, pick.label, pick.image); setPick(null); }}>{n.label}</button>)}</div>
           <button onClick={() => setPick(null)}>Cancel</button></div></div>)}
     </>
   );

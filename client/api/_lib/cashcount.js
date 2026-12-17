@@ -1,0 +1,84 @@
+import { query } from './db.js';
+
+// Cash count: a standalone record of cash counted by the manager or the owner (a note counter). It is NOT connected to any shift calculation.
+export const DENOMS = [500, 200, 100, 50, 20, 10];
+const r2 = (n) => Math.round(n * 100) / 100;
+const bad = (status, message) => Object.assign(new Error(message), { status });
+
+// The total is always worked out here from the notes; the figure the phone shows is never trusted.
+export function countTotal(input) {
+  const d = input && typeof input === 'object' ? input : {};
+  const out = {}; let total = 0;
+  for (const v of DENOMS) {
+    const n = Number(d[v] ?? 0);
+    if (!Number.isInteger(n) || n < 0 || n > 99999) throw bad(400, `Enter a whole number of ₹${v} notes`);
+    if (n) { out[v] = n; total += n * v; }
+  }
+  const coins = Number(d.coins ?? 0);
+  if (!(coins >= 0 && coins < 1e7)) throw bad(400, 'Enter the coins as an amount');
+  if (coins) { out.coins = r2(coins); total += r2(coins); }
+  total = r2(total);
+  if (!(total > 0)) throw bad(400, 'Count some cash first');
+  if (total >= 1e8) throw bad(400, 'That total is too large');
+  return { denominations: out, total };
+}
+
+const istDay = (col = 'created_at') => `to_char(${col} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`;
+const COLS = `id, ${istDay()} AS day, created_at, given_by_worker_id, given_by_name, counted_by_user_id, counted_by_name, denominations, total::float8 AS total, note, cancelled_at, cancelled_by, cancel_reason`;
+const mine = (user, r) => (user.uid && r.counted_by_user_id ? Number(user.uid) === Number(r.counted_by_user_id) : String(r.counted_by_name || '') === String(user.name || ''));
+const today = async () => (await query(`SELECT ${istDay('now()')} AS d`)).rows[0].d;
+const present = async (user, r) => ({ ...r, can_cancel: !r.cancelled_at && (user.role === 'owner' || (mine(user, r) && r.day === (await today()))) });
+
+// who can be picked: the people on the running shift first, then every active worker
+export async function ccMeta(currentNames) {
+  const workers = (await query('SELECT id, name FROM workers WHERE active ORDER BY lower(name)')).rows;
+  return { on_duty: currentNames || [], workers };
+}
+
+export async function ccAdd(user, b) {
+  const { denominations, total } = countTotal(b.denominations);
+  const clientId = typeof b.client_id === 'string' && b.client_id.length >= 8 && b.client_id.length <= 64 ? b.client_id : null;
+  let wid = null, name = String(b.given_by_name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (b.given_by_worker_id) {
+    const w = (await query('SELECT id, name FROM workers WHERE id=$1', [Number(b.given_by_worker_id)])).rows[0];
+    if (!w) throw bad(400, 'Unknown worker');
+    wid = w.id; name = w.name;
+  }
+  if (name.length < 2) throw bad(400, 'Say who gave the cash');
+  const note = String(b.note || '').trim().slice(0, 100) || null;
+  const ins = await query(
+    `INSERT INTO cash_counts (pump_id, client_id, given_by_worker_id, given_by_name, counted_by_user_id, counted_by_name, denominations, total, note)
+     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9) ON CONFLICT (client_id) DO NOTHING RETURNING ${COLS}`,
+    [user.pump || null, clientId, wid, name, user.uid || null, user.name ? String(user.name).slice(0, 60) : null, JSON.stringify(denominations), total, note]);
+  let row = ins.rows[0], duplicate = false;
+  if (!row) { duplicate = true; row = (await query(`SELECT ${COLS} FROM cash_counts WHERE client_id=$1`, [clientId])).rows[0]; }       // the same count sent twice (a retry after a bad signal): the first one stands
+  return { record: await present(user, row), duplicate };
+}
+
+export async function ccCancel(user, b) {
+  const reason = String(b.reason || '').trim().slice(0, 200);
+  if (reason.length < 3) throw bad(400, 'Give a reason for cancelling');
+  const r = (await query(`SELECT ${COLS} FROM cash_counts WHERE id=$1`, [Number(b.id)])).rows[0];
+  if (!r) throw bad(404, 'Record not found');
+  if (r.cancelled_at) throw bad(409, 'Already cancelled');
+  if (!(user.role === 'owner' || (mine(user, r) && r.day === (await today())))) throw bad(403, 'Only the person who saved it (the same day) or the owner can cancel this');
+  const u = (await query(`UPDATE cash_counts SET cancelled_at=now(), cancelled_by=$2, cancel_reason=$3 WHERE id=$1 RETURNING ${COLS}`, [r.id, user.name || user.role, reason])).rows[0];
+  return { record: await present(user, u) };
+}
+
+// the owner sees everything (filter by dates and name); a manager sees only their own counts of today, so a wrong one can be cancelled
+export async function ccList(user, q) {
+  const where = [], vals = [];
+  if (user.pump) { vals.push(user.pump); where.push(`(pump_id = $${vals.length} OR pump_id IS NULL)`); }
+  if (user.role === 'owner') {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(q.from || '')) { vals.push(q.from); where.push(`${istDay()} >= $${vals.length}`); }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(q.to || '')) { vals.push(q.to); where.push(`${istDay()} <= $${vals.length}`); }
+    const nm = String(q.name || '').trim().slice(0, 40);
+    if (nm) { vals.push('%' + nm.toLowerCase() + '%'); where.push(`lower(given_by_name) LIKE $${vals.length}`); }
+  } else {
+    vals.push(await today()); where.push(`${istDay()} = $${vals.length}`);
+    if (user.uid) { vals.push(Number(user.uid)); where.push(`counted_by_user_id = $${vals.length}`); } else { vals.push(String(user.name || '')); where.push(`counted_by_name = $${vals.length}`); }
+  }
+  const rows = (await query(`SELECT ${COLS} FROM cash_counts ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY created_at DESC, id DESC LIMIT 500`, vals)).rows;
+  return { records: await Promise.all(rows.map((r) => present(user, r))) };
+}

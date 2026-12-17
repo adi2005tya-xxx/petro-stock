@@ -71,6 +71,10 @@ Attendance comes from the closed shifts: a person is present in a shift when the
 ## Owner: Tally page
 Opening Tally shows a card for every shift still to tally (collapsed); tap one to open it: on duty, collections, then the shift report as tables. **✎ Edit report** lets the owner correct a closed report: the tally is reopened if needed, a reason is asked (kept in the history), the shift opens in the editor and is closed again from there (only the most recent shift can be edited). **Complete tally — all N ready shifts** at the end confirms every shift that has collections from everyone.
 
+## Cash count and meter safety
+- **Cash count** (tab for the manager and the owner, never salespeople): a note counter. Pick who gave the cash (on-duty workers, all workers or a typed name), count ₹500 to ₹10 notes and coins, save. The total is worked out on the server. Records cannot be edited; the person who saved it (same day) or the owner can cancel one with a reason, and it stays listed struck through. The owner sees all counts (date range and name filters, per-day totals, notes breakdown); a manager sees their own counts of today. Offline counts are kept on the phone and sent later with a client id (no duplicates). It is not connected to the shift calculations. Table `cash_counts`; the API rides on `/api/shifts` (`?cashcount=meta|list`, actions `cashcount_add`, `cashcount_cancel`).
+- **Meters step:** a closing reading below the opening one is refused ("Closing reading cannot be less than opening (X)"); the owner or manager can mark **Meter reset / rolled over** with a reason (audited, the meter then counts again from zero). The picture used by the camera scan is saved with the reading (small JPEG, shown as a thumbnail, tap to enlarge, also in the owner's History; not in the PDF). Each reading is recorded as scanned or typed.
+
 ## Rojmel (`/rojmel`): daily cash book and ledger
 
 A separate product that shares only this repo and the Vercel project with the pump app. Own tables (`rj_*`), own sign-in, no pump data. Built on a double-entry book: every entry is a balanced voucher, and balances are always computed from the entries.

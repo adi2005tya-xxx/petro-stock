@@ -226,6 +226,27 @@ CREATE TABLE IF NOT EXISTS shift_tally (
 );
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
+ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS photo TEXT;
+ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS reset_reason TEXT;
+ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS reset_by TEXT;
+ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS reset_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS cash_counts (
+  id SERIAL PRIMARY KEY,
+  pump_id INT REFERENCES pumps(id) ON DELETE SET NULL,
+  client_id TEXT UNIQUE,
+  given_by_worker_id INT REFERENCES workers(id) ON DELETE SET NULL,
+  given_by_name TEXT NOT NULL,
+  counted_by_user_id INT,
+  counted_by_name TEXT,
+  denominations JSONB NOT NULL,
+  total NUMERIC(12,2) NOT NULL CHECK (total > 0),
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  cancelled_at TIMESTAMPTZ,
+  cancelled_by TEXT,
+  cancel_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS cash_counts_created ON cash_counts (created_at DESC);
 `;
 
 export function init() {                                   // creates the tables on first use

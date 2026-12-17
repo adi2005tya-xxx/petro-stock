@@ -30,7 +30,7 @@ export async function nextInfo() {
 export async function loadShift(id) {
   const s = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE id=$1`, [id])).rows[0];
   if (!s) return null;
-  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.source, m.opening_source, w.name AS worker
+  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.source, m.opening_source, m.reset_reason, m.reset_by, (m.photo IS NOT NULL) AS has_photo, w.name AS worker
     FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id])).rows;
   const dips = (await query(`SELECT tank, dip::float8 AS dip, litres::float8 AS litres, opening_litres::float8 AS opening_litres, source, opening_source FROM shift_dips WHERE shift_id=$1 ORDER BY tank`, [id])).rows;
   const receipts = (await query(`SELECT id, tank, litres::float8 AS litres, note FROM shift_receipts WHERE shift_id=$1 ORDER BY id`, [id])).rows;
@@ -108,9 +108,9 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
   const rows = NOZZLES.map((n) => {
     const m = meters.find((x) => x.nozzle_id === n.id) || {};
     const ok = m.closing != null && m.opening != null;
-    const litres = ok ? r3(m.closing - m.opening) : null;
+    const litres = ok ? (m.reset_reason && m.closing < m.opening ? r3(m.closing) : r3(m.closing - m.opening)) : null;       // a reset meter counts again from zero
     return { nozzle_id: n.id, label: n.label, fuel: n.fuel, tank: n.tank, opening: m.opening ?? null, closing: m.closing ?? null, litres,
-      rate: rates[n.fuel], amount: litres === null ? null : r2(litres * rates[n.fuel]), worker_id: m.worker_id ?? null, worker: m.worker ?? null, source: m.source ?? null, opening_assumed: m.opening_source === 'assumed' };
+      rate: rates[n.fuel], amount: litres === null ? null : r2(litres * rates[n.fuel]), worker_id: m.worker_id ?? null, worker: m.worker ?? null, source: m.source ?? null, reset: m.reset_reason || null, has_photo: !!m.has_photo, opening_assumed: m.opening_source === 'assumed' };
   });
   const fuelTotals = {};
   for (const f of FUELS) { const rs = rows.filter((r) => r.fuel === f && r.litres !== null); fuelTotals[f] = { litres: r3(sum(rs, (r) => r.litres)), amount: r2(sum(rs, (r) => r.amount)) }; }
@@ -175,7 +175,7 @@ export function lockProblems(data) {
     const m = meters.find((x) => x.nozzle_id === n.id) || {};
     if (m.opening == null) p.push(`${n.label}: opening reading is missing`);
     if (m.closing == null) p.push(`${n.label}: closing reading is missing`);
-    else if (m.opening != null && m.closing < m.opening) p.push(`${n.label}: closing is lower than opening`);
+    else if (m.opening != null && m.closing < m.opening && !m.reset_reason) p.push(`${n.label}: closing is lower than opening`);
     if (!m.worker_id) p.push(`${n.label}: choose the salesperson`);
   }
   for (const t of TANKS) {
