@@ -85,8 +85,8 @@ export default function Close({ role, goTab, autoContinue, backTab }) {
         <h3>Past shifts</h3>
         {!past.length && <div className="empty"><b>📒</b>Closed shifts will be saved here.</div>}
         {past.map((p) => (
-          <button key={p.id} className="rowbtn" onClick={() => open(p.id)}>
-            <span>{fmtDate(p.shift_date)}<small>Shift {p.shift_no}{p.totals ? ` · total ${fmtR(p.totals.sales)} · credit ${fmtR(p.totals.debt)}` : ''}</small></span>
+          <button key={p.id} className={'rowbtn' + (p.wa_total > 0 && p.wa_left === 0 ? ' faint' : '')} onClick={() => open(p.id)} title={p.wa_total > 0 && p.wa_left === 0 ? 'All WhatsApp statements sent' : undefined}>
+            <span>{fmtDate(p.shift_date)}<small>Shift {p.shift_no}{p.totals ? ` · total ${fmtR(p.totals.sales)} · credit ${fmtR(p.totals.debt)}` : ''}{p.wa_total > 0 && p.wa_left === 0 ? ' · ✓ WhatsApp sent' : ''}</small></span>
             <span className="netsale">{['Petrol', 'Diesel'].map((f) => (p.fuel_totals && p.fuel_totals[f] ? <span key={f} className={'ns ' + f}><i>{f}</i><b>{fmtR(netSale(p, f))}</b></span> : null))}</span></button>))}
       </div>
     </>

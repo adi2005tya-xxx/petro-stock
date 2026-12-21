@@ -197,3 +197,27 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .histtbl tbody.mt.Petrol td{background:color-mix(in srgb,var(--fuel-petrol) 9%,var(--surface))}
 .histtbl tbody.mt.Diesel td{background:color-mix(in srgb,var(--fuel-diesel) 9%,var(--surface))}
 .kv.tint.Petrol{background:color-mix(in srgb,var(--fuel-petrol) 10%,var(--surface))}.kv.tint.Diesel{background:color-mix(in srgb,var(--fuel-diesel) 10%,var(--surface))}
+.rowbtn.faint{opacity:.5}
+
+/* no yellow outside real warnings: shift tags, closed chips and the "now" card use the accent */
+.shiftname,.shiftname.s2{background:var(--accent-soft);color:var(--accent-text)}
+.schip.closed,.shiftcard.closed{border-color:var(--border)}
+.nowcard{background:var(--accent-soft);border-color:var(--accent-text)}
+.tcrow.day{background:var(--accent-soft);color:var(--accent-text)}
+.dot.day.on{background:var(--accent-text);border-color:var(--accent-text)}.dots .dot.day,.dots .dot.day.on{border-color:var(--accent-text)}
+.nextcrew.attention{background:var(--accent-soft);border-color:var(--accent-text)}
+/* report actions stay on one line; change history rows */
+.reportcard .mini{white-space:nowrap;flex:none}
+.chg{padding:8px 0;border-top:1px solid var(--border);font-size:14px}.chg:first-of-type{border-top:0}
+/* PC layout: use the width, keep reading widths sensible */
+@media (min-width:1100px){
+  .shiftdetail{max-width:1280px;margin:0 auto}
+  .reportcard .report{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+  .reportcard .report>*{min-width:0}
+  .reportcard .report>:first-child,.reportcard .report>:nth-child(2){grid-column:1 / -1}
+  .halves{grid-template-columns:1fr 1fr}
+  .wizwrap{max-width:900px;margin:0 auto}
+}
+.tanker{width:100%;max-width:260px;height:auto;display:block;margin:0 auto}
+.chip small,.picked small{background:var(--accent-soft);color:var(--accent-text)}
+.tag{background:var(--accent-soft);color:var(--accent-text)}

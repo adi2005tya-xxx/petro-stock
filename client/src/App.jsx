@@ -32,7 +32,7 @@ function PhoneMenu({ canSettings, goSettings }) {
   }, [open]);
   return (
     <div className="phonemenu" ref={box}>
-      <button type="button" className="iconbtn" data-testid="phone-menu" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" size={22} /></button>
+      <button type="button" className="iconbtn" data-testid="phone-menu" aria-label="Settings" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="settings" size={22} /></button>
       {open && (
         <div className="phonemenu-pop" role="menu">
           {canSettings && <button type="button" role="menuitem" data-testid="menu-settings" onClick={() => { setOpen(false); goSettings(); }}>Settings</button>}

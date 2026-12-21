@@ -39,6 +39,11 @@ export default async function handler(req, res) {
         if (req.query.cashcount === 'meta') return res.json(await ccMeta((await currentShift()).names));
         return res.json(await ccList(user, req.query));
       }
+      if (req.query.changes) {                  // the owner's change history: every report edit and meter reset with its reason
+        if (user.role !== 'owner') return fail(res, 'Only the owner can see the change history', 403);
+        const rows = (await query(`SELECT a.action, a.reason, a.role, a.at, to_char(s.shift_date,'YYYY-MM-DD') AS date, s.shift_no AS no FROM shift_audit a JOIN shifts s ON s.id=a.shift_id WHERE a.action IN ('unlock','meter_reset') ORDER BY a.id DESC LIMIT 100`)).rows;
+        return res.json({ changes: rows });
+      }
       if (req.query.photo) {                    // the photo kept with one meter reading
         const r = (await query('SELECT photo FROM shift_meters WHERE shift_id=$1 AND nozzle_id=$2', [Number(req.query.shift), Number(req.query.nozzle)])).rows[0];
         return r && r.photo ? res.json({ photo: r.photo }) : fail(res, 'No photo', 404);
@@ -108,7 +113,9 @@ export default async function handler(req, res) {
       }
       if (req.query.id) { const d = await loadShift(Number(req.query.id)); return d ? res.json(d) : fail(res, 'Shift not found', 404); }
       const draft = (await query(`SELECT id FROM shifts WHERE status='draft' ORDER BY id DESC LIMIT 1`)).rows[0];
-      const past = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, locked_by, tallied_at, summary->'totals' AS totals, summary->'fuelTotals' AS fuel_totals, summary->'debt' AS debt
+      const past = (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, locked_by, tallied_at, summary->'totals' AS totals, summary->'fuelTotals' AS fuel_totals, summary->'debt' AS debt,
+          (SELECT count(*)::int FROM ledger l WHERE l.shift_id = shifts.id AND NOT l.voided) AS wa_total,
+          (SELECT count(*)::int FROM ledger l WHERE l.shift_id = shifts.id AND NOT l.voided AND l.notified_at IS NULL) AS wa_left
         FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 120`)).rows;
       return res.json({ draft: draft ? await loadShift(draft.id) : null, next: await nextInfo(), past });
     }

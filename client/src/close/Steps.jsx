@@ -282,6 +282,19 @@ export function ExtrasStep({ data, act, workers }) {
 
 /* ---------- Fuel load: asked only when a tank's stock rose more than the sales explain ---------- */
 const LOAD_CHOICES = [3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000];
+// A tanker drawn from the chosen quantity: one compartment per 3 kL, filled in the fuel's colour
+function Tanker({ litres, fuel }) {
+  const n = Math.max(1, Math.min(8, Math.ceil(litres / 3000))), w = 150 / n, col = fuel === 'Diesel' ? 'var(--diesel)' : 'var(--petrol)';
+  return (
+    <svg className="tanker" viewBox="0 0 230 70" role="img" aria-label={`Tanker with ${fmtL(litres)} litres`}>
+      <rect x="4" y="8" width="170" height="38" rx="14" fill="var(--surface-2)" stroke="var(--border)" strokeWidth="2" />
+      {Array.from({ length: n }, (_, i) => <rect key={i} x={12 + i * w + 2} y="16" width={w - 4} height="22" rx="5" fill={col} opacity=".85" />)}
+      <rect x="178" y="20" width="44" height="26" rx="6" fill="var(--accent-soft)" stroke="var(--border)" strokeWidth="2" /><rect x="198" y="24" width="18" height="10" rx="2" fill="var(--surface)" />
+      <circle cx="40" cy="54" r="9" fill="var(--text)" /><circle cx="70" cy="54" r="9" fill="var(--text)" /><circle cx="196" cy="54" r="9" fill="var(--text)" />
+    </svg>
+  );
+}
+
 export function LoadStep({ data, act, suggestions, onNoLoad }) {
   const [qty, setQty] = useState({}); const [busy, setBusy] = useState('');
   const tank = (id) => TANKS.find((t) => t.id === id) || { label: id, fuel: '' };
@@ -296,6 +309,7 @@ export function LoadStep({ data, act, suggestions, onNoLoad }) {
         {suggestions.map((t) => { const q = qty[t.tank] ?? t.suggested; return (
           <div key={t.tank} className={'card tankcard ' + t.fuel} data-testid={'load-' + t.tank}>
             <div className="step"><h3>{t.label}</h3><Fuel f={t.fuel} /></div>
+            <Tanker litres={q} fuel={t.fuel} />
             <p style={{ margin: 0 }}>Stock rose by about <b>{fmtL(Math.round(t.rise))} litres</b> beyond the sales. Was a load of <b>{fmtL(q)} litres</b> received?</p>
             <div className="loadchips">{LOAD_CHOICES.map((v) => <button type="button" key={v} className={q === v ? 'on' : ''} onClick={() => setQty({ ...qty, [t.tank]: v })}>{v / 1000} kL</button>)}</div>
             <input inputMode="numeric" placeholder="or type the litres" value={LOAD_CHOICES.includes(q) ? '' : q} onChange={(e) => setQty({ ...qty, [t.tank]: Math.max(0, Math.floor(Number(e.target.value.replace(/\D/g, '')) || 0)) })} />

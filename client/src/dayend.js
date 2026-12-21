@@ -1,7 +1,11 @@
-import { inr } from './api.js';
 import { PUMP_NAME } from './config.js';
 
-const time = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const IST = 'Asia/Kolkata';
+const dateOf = (t) => new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: IST });
+const timeOf = (t) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: IST });
+const rs = (n) => 'Rs. ' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const lit = (n) => (Math.round(Number(n) * 10) / 10).toString();
+const b = (t) => '*' + t + '*';                                   // bold in WhatsApp
 
 // WhatsApp wants the number with country code and digits only; a 10-digit Indian number gets 91 in front.
 export function waNumber(phone) {
@@ -11,13 +15,27 @@ export function waNumber(phone) {
   return d.length >= 11 ? d : null;
 }
 
-export function message(c) {
-  const lines = c.entries.map((e) => e.kind === 'debt'
-    ? `• ${time(e.created_at)}  ${e.fuel || 'Fuel'} ${e.litres ? e.litres + ' L ' : ''}= ${inr(e.amount)} (credit)${e.note ? ' - ' + e.note : ''}`
-    : `• ${time(e.created_at)}  Payment received ${inr(e.amount)} (${e.method})${e.note ? ' - ' + e.note : ''}`);
-  return [`Hello ${c.name},`, `Your transactions at ${PUMP_NAME} today:`, ...lines, '',
-    `Today's credit: ${inr(c.debt)}`, c.paid ? `Today's payments: ${inr(c.paid)}` : null,
-    c.balance > 0 ? `*Total due: ${inr(c.balance)}*` : c.balance < 0 ? `Advance with us: ${inr(-c.balance)}` : 'No balance due.', '', 'Thank you.']
-    .filter((l) => l !== null).join('\n');
+// The statement sent to a customer: Marathi (in English letters) first, then English. The date and every amount are bold.
+export function message(c, pump) {
+  const shop = pump || PUMP_NAME;
+  const mr = [], en = [];
+  for (const e of c.entries) {
+    const when = `${b(dateOf(e.created_at))} ${timeOf(e.created_at)}`;
+    if (e.kind === 'debt') {
+      const fuel = String(e.fuel || 'fuel').toLowerCase(), litres = e.litres ? ` (${lit(e.litres)} L)` : '';
+      mr.push(`aaj dinank ${when} apan ${b(rs(e.amount))} ch ${fuel}${litres} ghetla ahe.`);
+      en.push(`On ${when} you took ${fuel} worth ${b(rs(e.amount))}${litres}.`);
+    } else {
+      mr.push(`aaj dinank ${when} apan ${b(rs(e.amount))} bharle ahet (${e.method === 'cash' ? 'rokh' : 'online'}).`);
+      en.push(`On ${when} we received your payment of ${b(rs(e.amount))} (${e.method}).`);
+    }
+  }
+  const owes = c.balance > 0, adv = c.balance < 0;
+  const mrTotal = owes ? `ekun baki apli ${b(rs(c.balance))} ahe.` : adv ? `apli ${b(rs(-c.balance))} advance jama ahe.` : 'apli kahi baki nahi.';
+  const enTotal = owes ? `Your total balance is ${b(rs(c.balance))}.` : adv ? `You have an advance of ${b(rs(-c.balance))} with us.` : 'You have no balance due.';
+  return [
+    'Namaskar,', ...mr, mrTotal, '', 'Dhanyawad.', shop, 'Aple diwas shubh jau.',
+    '', '-----', '',
+    'Hello,', ...en, enTotal, '', 'Thank you.', shop, 'Have a great day.',
+  ].join('\n');
 }
-

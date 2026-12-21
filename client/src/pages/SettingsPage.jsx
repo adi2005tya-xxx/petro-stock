@@ -6,6 +6,20 @@ import { toast } from '../ui.jsx';
 // Settings: appearance, the owner's team (add managers and salespeople), and sign out
 const KIND = { manager: 'Manager', worker: 'Salesperson', owner: 'Owner' };
 
+const ACT = { unlock: 'Report edited', meter_reset: 'Meter reset' };
+function Changes() {
+  const [list, setList] = useState(null);
+  useEffect(() => { api('shifts?changes=1').then((r) => setList(r.changes)).catch(() => setList([])); }, []);
+  return (
+    <div className="card"><h3>Change history</h3>
+      <small className="muted">Why a report was edited or a meter was reset.</small>
+      {!list ? <p className="muted">Loading…</p> : !list.length ? <p className="muted">Nothing changed yet.</p> : list.map((c, i) => (
+        <div key={i} className="chg"><b>{ACT[c.action] || c.action}</b> · {c.date} Shift {c.no}<small className="muted"> · {c.role} · {new Date(c.at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</small><div>{c.reason || '—'}</div></div>
+      ))}
+    </div>
+  );
+}
+
 function Team() {
   const [people, setPeople] = useState(null); const [err, setErr] = useState('');
   const [kind, setKind] = useState('worker'); const [name, setName] = useState(''); const [username, setUsername] = useState(''); const [busy, setBusy] = useState(false);
@@ -59,6 +73,7 @@ export default function SettingsPage({ role }) {
     <>
       <div className="card"><h3>Appearance</h3><ThemeSwitch /></div>
       {role === 'owner' && <Team />}
+      {role === 'owner' && <Changes />}
       <div className="card"><h3>Account</h3><button type="button" data-testid="sign-out" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button></div>
     </>
   );
