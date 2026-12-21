@@ -19,6 +19,9 @@ const netSale = (p, f) => Math.round(((p.fuel_totals[f].amount || 0) - ((p.debt 
 // cash the owner took from creditors: kept out of the manager's list
 const ownerPay = (e) => e.kind === 'payment' && e.by_role === 'owner';
 const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Fuel load', 'Salesperson', 'Credit', 'Other sales', 'Next workers', 'Report'];
+// plain words for each step: a title and one sentence on what to do
+const STEP_TITLE = ['Fuel prices', 'Tank dip', 'Meter readings', 'Fuel delivery', 'Who sold', 'Credit entries', 'Other sales', 'Next shift workers', 'Check and close'];
+const STEP_DO = ['Check the price of petrol and diesel. Tap Confirm if it is correct.', 'Type the dip (in cm) of each tank.', 'Type the closing reading for each meter, or scan it with the camera.', 'The stock went up. Confirm the tanker quantity, or say there was none.', 'Choose who was on each meter.', 'Check each credit entry and tap Confirm.', 'Add oil or other things sold, if any.', 'Choose who works the next shift.', 'Look at the totals and close the shift.'];
 
 // The first step that still needs work (so "Continue" opens where you left off)
 function firstIncomplete(d) {
@@ -123,6 +126,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const [meterState, setMeterState] = useState({ ready: false, saved: false });      // typed values: ready as soon as they are typed, saved once the server has them
   const [dipState, setDipState] = useState({ ready: false, saved: false });
   const [waiting, setWaiting] = useState(false);
+  const [saving, setSaving] = useState(0); const [savedAt, setSavedAt] = useState(0);
   const sameState = (a, b) => a.ready === b.ready && a.saved === b.saved;
   const setMeter = (v) => setMeterState((p) => (sameState(p, v) ? p : v)), setDip = (v) => setDipState((p) => (sameState(p, v) ? p : v));
   const [problems, setProblems] = useState([]);
@@ -140,9 +144,10 @@ function Wizard({ data, setData, role, onExit, goTab }) {
 
   useEffect(() => { api('workers').then((d) => setWorkers(d.workers)).catch(() => {}); }, []);
   const act = async (body) => {
-    setErr('');
-    try { const d = await api('shifts', { method: 'POST', body: { id, ...body } }); setData(d); return d; }
+    setErr(''); setSaving((n) => n + 1);
+    try { const d = await api('shifts', { method: 'POST', body: { id, ...body } }); setData(d); setSavedAt(Date.now()); return d; }
     catch (e) { setErr(e.message); window.scrollTo({ top: 0, behavior: 'smooth' }); return null; }
+    finally { setSaving((n) => Math.max(0, n - 1)); }
   };
   const reload = async () => { try { setData(await api('shifts?id=' + id)); } catch (e) { setErr(e.message); } };
   async function addWorker(name) { try { const { worker } = await api('workers', { method: 'POST', body: { name } }); setWorkers((w) => [...w, worker]); return worker; } catch (e) { setErr(e.message); return null; } }
@@ -184,6 +189,15 @@ function Wizard({ data, setData, role, onExit, goTab }) {
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
           <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
       <div className="wizwrap">
+      {(() => {
+        const vis = STEPS.map((_, i) => i).filter((i) => !skipped(i) || i === step); const pos = vis.indexOf(step) + 1;
+        return (
+          <div className="stephead" data-testid="step-head">
+            <p className="stept">Step {pos} of {vis.length} · {STEP_TITLE[step]}</p>
+            <p className="stepw">{STEP_DO[step]}</p>
+            {step < 8 && <span className={'stepsave ' + (saving ? 'idle' : savedAt ? 'ok' : 'idle')} role="status">{saving ? 'Saving…' : savedAt ? '✓ Saved' : 'Your answers are saved as you go'}</span>}
+          </div>);
+      })()}
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
       {step === 1 && <DipStep data={data} act={act} onAdvance={advance} onReady={setDip} />}
@@ -201,7 +215,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <small className="wizhint">Press Enter or → to continue</small>
-          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? 'Next →' : hint}</button>
+          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? `Next: ${STEP_TITLE[nxt(step)]} →` : hint}</button>
         </div>)}
       {step === 8 && <div className="wizbar"><button onClick={() => setStep(prv(8))}>← Back</button><button className="primary ready" data-testid="close-shift-final" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
       </div>

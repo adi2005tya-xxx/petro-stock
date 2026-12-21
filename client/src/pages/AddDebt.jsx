@@ -11,7 +11,22 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
-export default function AddDebt({ role, onSaved }) {
+// The manager's "what to do now": continue a shift that is being closed, or close the shift that just ended
+function NowManager({ goClose }) {
+  const [info, setInfo] = useState(null);
+  useEffect(() => { api('shifts').then(setInfo).catch(() => setInfo(false)); }, []);
+  if (info === null) return <div className="skel"><i className="card" /></div>;
+  const draft = info && info.draft;
+  return (
+    <div className={'nowcard' + (info === false ? ' done' : '')} data-testid="now-card">
+      <p className="nowt">{draft ? `Shift ${draft.shift.shift_no} is being closed` : 'Is the shift over?'}</p>
+      <p>{draft ? 'You started closing it. Carry on from where you stopped.' : 'When the shift ends, close it here. For a credit sale, choose the customer below.'}</p>
+      <button className="primary big" onClick={goClose}>{draft ? 'Continue closing' : 'Close the shift'}</button>
+    </div>
+  );
+}
+
+export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const RATES = useRates();
   const [customers, setCustomers] = useState([]);
   const [loadErr, setLoadErr] = useState('');
@@ -125,6 +140,7 @@ export default function AddDebt({ role, onSaved }) {
       {pend > 0 && <p className="warn-s">📴 {pend} entr{pend === 1 ? 'y' : 'ies'} waiting for internet <button onClick={sync}>Send now</button></p>}
 
       {!cust ? (<>
+        {goClose && !onSaved && <NowManager goClose={goClose} />}
         <div className="step"><h3>Who is it for?</h3><small className="muted">tap a photo</small></div>
         <input className="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
         {loadErr && <p className="err">{loadErr}</p>}
@@ -143,6 +159,7 @@ export default function AddDebt({ role, onSaved }) {
             <div className="row"><button className="primary" disabled={nn.name.trim().length < 2}>Add customer</button><button type="button" onClick={() => setNn(null)}>Cancel</button></div>
           </form>)}
         {msg && <p className="err">{msg}</p>}
+        {goAttendance && <button type="button" className="ghost" onClick={goAttendance}>My attendance</button>}
         {role === 'sales' && <SignOut role={role} />}
       </>) : (<>
         <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>

@@ -13,6 +13,8 @@ import Attendance from './pages/Attendance.jsx';
 import { Icon, BrandMark } from './components.jsx';
 import { getAuth } from './api.js';
 import { useShift } from './rates.js';
+import { SignOut } from './components.jsx';
+import { Toaster } from './ui.jsx';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
 import { PUMP_TYPES, FONTS, leftLogo } from '../shared/brand.js';
 
@@ -57,7 +59,11 @@ export default function App() {
   if (!auth) return <Login onLogin={setAuth} />;
   const role = auth.role;
   const owner = role === 'owner';
-  const tabs = owner ? [['home', 'Home', 'pump'], ['tally', 'Shifts', 'clipboard'], ['close', 'Close shift', 'send'], ['cash', 'Cash count', 'wallet'], ['hist', 'History', 'history'], ['att', 'Attendance', 'calendar'], ['cust', 'Customers', 'users'], ['link', 'Settings', 'link']] : [['add', 'Debt', 'plus'], ...(role !== 'sales' ? [['close', 'Close shift', 'clipboard'], ['cash', 'Cash count', 'wallet'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar']] : [['att', 'My attendance', 'calendar']])];
+  // Bottom bar: at most 4 items, each with an icon and a word. Rarely used screens live under "More". A salesperson has no bar at all.
+  const tabs = role === 'sales' ? [] : owner ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['cust', 'Customers', 'users'], ['more', 'More', 'more']] : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['more', 'More', 'more']];
+  const MORE = owner ? [['close', 'Close shift', 'send'], ['cash', 'Cash count', 'wallet'], ['hist', 'History', 'history'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']] : [['cash', 'Cash count', 'wallet'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar']];
+  const inMore = MORE.some(([k]) => k === tab);
+  const barOn = (k) => (k === 'more' ? tab === 'more' || inMore : tab === k);
   return (
     <div className={owner ? 'ownerview' : undefined}>
       <header className={'appbar' + (owner ? ' ownerbar' : '') + (closing ? ' closing' : ' branded')}>
@@ -72,20 +78,28 @@ export default function App() {
         {owner && tab === 'home' && <OwnerHome role={role} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
         {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} />}
         {owner && tab === 'close' && <Close role="ledger" goTab={setTab} />}
+        {tab === 'more' && role !== 'sales' && (
+          <div className="morelist" data-testid="more-page">
+            <h3 style={{ margin: 0 }}>More</h3>
+            {MORE.map(([k, label, icon]) => <button key={k} data-testid={'more-' + k} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
+            <SignOut role={role} />
+          </div>)}
         {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}
         {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}
         {owner && tab === 'hist' && <History />}
         {owner && tab === 'link' && <ConnectRojmel />}
+        {tab === 'att' && role === 'sales' && <button className="ghost" onClick={() => setTab('add')}>← Back to credit</button>}
         {tab === 'att' && <Attendance role={role} />}
         {owner && tab === 'cust' && <Customers role={role} />}
-        {!owner && tab === 'add' && <AddDebt role={role} />}
+        {!owner && tab === 'add' && <AddDebt role={role} goAttendance={role === 'sales' ? () => setTab('att') : undefined} goClose={role !== 'sales' ? () => setTab('close') : undefined} />}
         {!owner && tab === 'close' && role !== 'sales' && <Close role={role} goTab={setTab} />}
         {!owner && tab === 'cust' && role !== 'sales' && <Customers role={role} />}
         {!owner && tab === 'work' && role !== 'sales' && <Workers role={role} />}
       </main>
+      <Toaster />
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
-      {tabs.length > 1 && <nav className="tabbar"><div className="tabbar-in">
-        {tabs.map(([k, label, icon]) => <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
+      {tabs.length > 1 && <nav className="tabbar" aria-label="Main"><div className="tabbar-in">
+        {tabs.map(([k, label, icon]) => <button key={k} className={'tab' + (barOn(k) ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
       </div></nav>}
     </div>
   );

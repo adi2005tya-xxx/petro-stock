@@ -61,12 +61,19 @@ export default function OwnerHome({ role, goTally }) {
   const L = d.latest && d.latest.totals && d.latest.fuelTotals ? d.latest : null;            // (an incomplete record must not blank the screen)
   return (
     <div className="dash">
-      <div className="card dtally">
-        <div className="step"><h3>Cash tally</h3><span className={'badge ' + (d.to_tally.length ? 'warn' : 'ok')}>{d.to_tally.length ? `${d.to_tally.length} waiting` : 'All done'}</span></div>
-        {!d.to_tally.length && <p className="muted" style={{ margin: 0 }}>Every closed shift has been counted.</p>}
-        {d.to_tally.slice(0, 3).map((p) => <button key={p.id} className="rowbtn" onClick={() => goTally(p.id)}><span>{fmtDate(p.shift_date)}<small>Shift {p.shift_no}</small></span><b>{p.totals ? fmtR(p.totals.sales) : ''}</b></button>)}
-        {d.to_tally.length > 0 && <button className="primary" onClick={() => goTally(null)}>Count the cash{d.to_tally.length > 3 ? ` (${d.to_tally.length})` : ''}</button>}
-      </div>
+      {/* what to do now: one clear card */}
+      {d.to_tally.length > 0 ? (
+        <div className="nowcard" data-testid="now-card">
+          <p className="nowt"><span className="st warn"><i aria-hidden="true">!</i>Needs you</span></p>
+          <p className="nowt">{d.to_tally.length === 1 ? '1 shift is waiting for your confirmation' : `${d.to_tally.length} shifts are waiting for your confirmation`}</p>
+          {d.to_tally.slice(0, 3).map((p) => <button key={p.id} className="rowbtn" onClick={() => goTally(p.id)}><span>{fmtDate(p.shift_date)}<small>Shift {p.shift_no}</small></span><b>{p.totals ? fmtR(p.totals.sales) : ''}</b></button>)}
+          <button className="primary big" onClick={() => goTally(null)}>Check and confirm now</button>
+        </div>
+      ) : (
+        <div className="nowcard done" data-testid="now-card">
+          <p className="nowt"><span className="st ok"><i aria-hidden="true">✓</i>All done</span></p>
+          <p>Every closed shift is confirmed. Nothing to do now.</p>
+        </div>)}
 
       {L ? (
         <div className="card dkpi">

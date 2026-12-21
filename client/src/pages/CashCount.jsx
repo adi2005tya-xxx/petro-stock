@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { toast } from '../ui.jsx';
 import { api, queueCash, cashPending, flushCash } from '../api.js';
 
 // Cash count: a note counter for the manager and the owner. A plain record of what was counted and who gave it; it is not part of any shift calculation.
@@ -46,7 +47,7 @@ export default function CashCount({ role }) {
     const name = givenName, sum = total;
     try {
       const r = await api('shifts', { method: 'POST', body: { action: 'cashcount_add', ...entry } });
-      setMsg(`${rs(r.record.total)} from ${name} saved · ${clock(r.record.created_at)}`); loadRecs();
+      setMsg(`${rs(r.record.total)} from ${name} saved · ${clock(r.record.created_at)}`); toast(`${rs(r.record.total)} from ${name} saved`, 'ok'); loadRecs();
     } catch (e) {
       if (e.status) { setErr(e.message); setBusy(false); return; }
       queueCash(entry); setPend(cashPending()); setMsg(`${rs(sum)} from ${name} saved on this phone · ${clock(Date.now())}. It will be sent when the internet is back.`);       // no signal
@@ -75,7 +76,7 @@ export default function CashCount({ role }) {
           <label className="lbl">To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
           <label className="lbl" style={{ flex: 2 }}>Name<input placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         </div>)}
-      {recs === null && <p className="muted">Loading…</p>}
+      {recs === null && <div className="skel"><i className="card" /><i className="card" /></div>}
       {recs && !recs.length && <div className="card empty" data-testid="cc-empty"><b>💵</b>No cash counts yet.<button className="primary" onClick={() => setAdding(true)}>＋ Add the first count</button></div>}
       {groups.map((g) => (
         <section key={g.day} className="ccday">

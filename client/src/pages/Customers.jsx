@@ -58,7 +58,8 @@ export default function Customers({ role }) {
             </button>
             {canPin && <button type="button" className={'pinbtn' + (c.pinned ? ' on' : '')} aria-pressed={!!c.pinned} aria-label={c.pinned ? `Unpin ${c.name}` : `Pin ${c.name}`} title={c.pinned ? 'Pinned: you are reminded when this section opens' : 'Pin to be reminded'} data-testid={'pin-' + c.id} onClick={(e) => pin(c, e)}>📌</button>}
           </div>))}</div>}
-        {!shown.length && <div className="empty"><b>{owing ? '🎉' : '👥'}</b>{owing ? 'Nobody owes money.' : 'No customers yet.'}</div>}
+        {!list.length && !err && <div className="skel"><i className="card" /><i className="card" /></div>}
+        {list.length > 0 && !shown.length && <div className="empty2"><span className="ico" aria-hidden="true">{owing ? '🎉' : '👥'}</span><b>{owing ? 'Nobody owes money' : 'No customer found'}</b><p>{owing ? 'Every customer has paid.' : 'Try another name.'}</p>{owing && <button onClick={() => setOwing(false)}>Show all customers</button>}</div>}
       </div>
     </div>
   );

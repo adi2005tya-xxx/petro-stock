@@ -4,6 +4,7 @@ import App from './App.jsx';
 import AdminApp from './admin/AdminApp.jsx';
 import RojmelApp from './rojmel/RojmelApp.jsx';
 import './style.css';
+import './theme.css';
 
 // /admin = platform admin portal; /rojmel = the rojmel page; /<pump-code> = that petrol pump's own link; / = the app
 const seg = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();

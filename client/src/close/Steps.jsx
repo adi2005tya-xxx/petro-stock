@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { NOZZLES, TANKS, FUELS, ROLE_LABEL, BIG_JUMP_LITRES as BIG_DEFAULT } from '../config.js';
 import { useSettings } from '../settings.js';
 import { Icon } from '../components.jsx';
+import { FieldMsg } from '../ui.jsx';
 import { fmtL, fmtR, num } from './fmt.js';
 import { describeDip } from './dip.js';
 import { resolveMeter } from './resolve.js';
@@ -27,7 +28,8 @@ export function PriceStep({ data, act, onDone }) {
       <div className="pricegrid">{FUELS.map((f) => (
         <div key={f} className={'ratecard ' + f}><Fuel f={f} />
           {edit ? <input type="number" inputMode="decimal" step="0.01" value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}</div>
-      {shift.price_changed && !edit && <span className="badge warn">Price changed this shift</span>}
+      {shift.price_changed && !edit && <FieldMsg kind="idle">Price changed since the last shift. Check it.</FieldMsg>}
+      {!shift.price_changed && !edit && <FieldMsg kind="ok">Same as last shift</FieldMsg>}
       {!edit ? (
         <div className="row pricebtns">
           <button className="primary big confirmprice" data-testid="confirm-prices" onClick={async () => { if (await act({ action: 'prices', keep: true })) onDone?.(); }}>✓ Confirm prices</button>
@@ -59,6 +61,7 @@ function DipCard({ tank, data, act, chart, index, total, inputRef, onAdvance, on
       <div className="step"><h3>{tank.label}</h3><Fuel f={tank.fuel} /></div>
       <input ref={(el) => { box.current = el; inputRef?.(el); }} autoFocus={index === 0} className={'bigin' + (info && info.error ? ' invalid' : '')} type="text" inputMode="decimal" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Dip" value={dip} onChange={(e) => setDip(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onAdvance(index); } }} />
+      {info && info.error ? <FieldMsg kind="bad">{info.error}</FieldMsg> : dip !== '' ? (Number(dip) === d.dip ? <FieldMsg kind="ok">Saved</FieldMsg> : <FieldMsg kind="idle">Saving…</FieldMsg>) : null}
       <div className="stockbox"><small>Stock</small><b>{stock != null ? fmtL(stock) : '—'}<span> litres</span></b></div>
     </div>
   );
@@ -109,7 +112,9 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
         <PhotoThumb shiftId={shiftId} nozzleId={n.id} has={!!m.has_photo} label={n.label} /></div>
       <div className="mrow-sub"><span>Opening {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}{m.closing != null && <span className="srctag" style={{ marginLeft: 6 }} title={m.source === 'scan' ? 'Read from the camera' : 'Typed by hand'}>{m.source === 'scan' ? 'scanned' : 'typed'}</span>}</span>
         {litres !== null && <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>}</div>
-      {lower && !m.reset_reason && <div className="lowmsg" role="alert" data-testid={'low-' + n.id}><span>Closing reading cannot be less than opening ({fmtL(m.opening)})</span><button type="button" data-testid={'reset-' + n.id} onClick={markReset}>Meter reset / rolled over</button></div>}
+      {closing !== null && !lower && closing !== m.closing && <FieldMsg kind="idle">Saving…</FieldMsg>}
+      {closing !== null && !lower && closing === m.closing && <FieldMsg kind="ok">Saved</FieldMsg>}
+      {lower && !m.reset_reason && <div className="lowmsg" role="alert" data-testid={'low-' + n.id}><span>Closing reading cannot be less than opening ({fmtL(m.opening)}). If the meter was reset, tap “Meter reset / rolled over”.</span><button type="button" data-testid={'reset-' + n.id} onClick={markReset}>Meter reset / rolled over</button></div>}
       {m.reset_reason && lower && <div className="warnbox">Meter reset: {m.reset_reason}{m.reset_by ? ` (${m.reset_by})` : ''}. It counts again from zero.</div>}
       {unusual && !acked && <div className="warnbox">{fmtL(litres)} L is high{prevLitres ? ` (last shift ${fmtL(prevLitres)} L)` : ''}. <button onClick={() => setAck(true)}>It is correct</button></div>}
     </div>

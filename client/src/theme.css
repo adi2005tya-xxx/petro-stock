@@ -1,0 +1,73 @@
+/* ===== Design system: one place for sizes, spacing and status colours =====
+   Rules: neutral light background; the brand colour only in the header and on the ONE primary button of a screen;
+   green / amber / red / grey mean done / needs attention / error / not started and always come with an icon and a word.
+   Text at least 16px, numbers 20px or more, primary buttons full width and 52px tall, taps at least 48px. */
+:root{
+  --s1:4px; --s2:8px; --s3:16px; --s4:24px;                         /* spacing scale */
+  --fs-body:16px; --fs-small:16px; --fs-label:14px; --fs-num:20px; --fs-title:20px;
+  --tap:48px; --btn-primary-h:52px;
+  --st-ok:#12853f; --st-ok-bg:#e7f5ec;                               /* done / saved */
+  --st-warn:#b45309; --st-warn-bg:#fff4dc;                           /* needs attention */
+  --st-bad:#c62828; --st-bad-bg:#fdecea;                             /* error / blocked */
+  --st-idle:#5b6770; --st-idle-bg:#eef1f3;                           /* not started */
+}
+body{font-size:var(--fs-body);background:#f6f7f8}
+h2{font-size:22px}h3{font-size:var(--fs-title);font-weight:700}h4{font-size:var(--fs-body)}
+small,.muted small,.badge,.fuel,.mini,.warnbox,.calcline,.stockbox small,.kv,.rowbtn,.chip,.scanchip{font-size:var(--fs-small)}
+main{padding:var(--s3) var(--s3) 112px;gap:var(--s3)}
+.card{padding:var(--s3);gap:var(--s3);border-radius:16px;box-shadow:none;border:1px solid #e4e7ea}
+input,select,textarea{font-size:var(--fs-body);min-height:var(--tap);padding:var(--s2) 12px}
+button{font-size:var(--fs-body);min-height:var(--tap);padding:var(--s2) var(--s3)}
+.mini{min-height:var(--tap);padding:var(--s2) 12px;font-size:var(--fs-label)}
+.big,.primary.big{min-height:var(--btn-primary-h);font-size:18px;width:100%}
+.primary{min-height:var(--btn-primary-h)}
+.tab{font-size:12px;min-height:56px}.tab svg{width:24px;height:24px}
+.kv b,.big-num,.stockbox b,.ratecard b,.er-amt,.tot{font-size:var(--fs-num)}
+.stepper .dot{min-height:var(--tap);height:var(--tap)}
+.wizbar button{min-height:var(--btn-primary-h);font-size:17px}
+.keypad button{min-height:56px}
+
+/* status chip: colour + icon + word, never colour alone */
+.st{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-weight:700;font-size:var(--fs-label);line-height:1.3}
+.st i{font-style:normal;font-weight:800}
+.st.ok{background:var(--st-ok-bg);color:var(--st-ok)}.st.warn{background:var(--st-warn-bg);color:var(--st-warn)}
+.st.bad{background:var(--st-bad-bg);color:var(--st-bad)}.st.idle{background:var(--st-idle-bg);color:var(--st-idle)}
+.fieldmsg{display:flex;gap:6px;align-items:flex-start;font-weight:600;font-size:var(--fs-label);margin-top:var(--s1)}
+.fieldmsg.bad{color:var(--st-bad)}.fieldmsg.ok{color:var(--st-ok)}.fieldmsg.idle{color:var(--st-idle)}
+
+/* one toast style everywhere */
+.toaster{position:fixed;left:var(--s3);right:var(--s3);bottom:calc(var(--s4) + env(safe-area-inset-bottom));z-index:200;display:flex;flex-direction:column;gap:var(--s2);align-items:center;pointer-events:none}
+.toast{pointer-events:auto;max-width:520px;width:100%;display:flex;gap:10px;align-items:center;padding:14px var(--s3);border-radius:14px;color:#fff;font-weight:700;font-size:var(--fs-body);background:#1f2933;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast.ok{background:var(--st-ok)}.toast.bad{background:var(--st-bad)}.toast.warn{background:var(--st-warn)}
+
+/* skeleton loaders instead of blank screens */
+.skel{display:flex;flex-direction:column;gap:var(--s2)}
+.skel i{display:block;height:20px;border-radius:8px;background:linear-gradient(90deg,#e9edf0 25%,#f5f7f8 37%,#e9edf0 63%);background-size:400% 100%;animation:skel 1.3s ease infinite}
+.skel i.card{height:84px;border-radius:16px}
+@keyframes skel{0%{background-position:100% 50%}100%{background-position:0 50%}}
+@media (prefers-reduced-motion:reduce){.skel i{animation:none}}
+
+/* friendly empty state with one action */
+.empty2{display:flex;flex-direction:column;align-items:center;gap:var(--s2);text-align:center;padding:var(--s4) var(--s3)}
+.empty2 .ico{font-size:40px}.empty2 b{font-size:var(--fs-title)}.empty2 p{margin:0;color:var(--st-idle)}
+
+/* big success screen after a big action */
+.success{display:flex;flex-direction:column;align-items:center;gap:var(--s3);text-align:center;padding:var(--s4) var(--s3)}
+.success .tick{width:84px;height:84px;border-radius:50%;background:var(--st-ok);color:#fff;display:grid;place-items:center;font-size:48px;font-weight:800}
+.success h2{margin:0}.success p{margin:0;color:var(--st-idle);font-size:var(--fs-body)}
+
+/* "what to do now" card at the top of each home */
+.nowcard{display:flex;flex-direction:column;gap:var(--s2);padding:var(--s3);border-radius:16px;border:2px solid var(--st-warn);background:var(--st-warn-bg)}
+.nowcard.done{border-color:var(--st-ok);background:var(--st-ok-bg)}
+.nowcard .nowt{font-size:var(--fs-title);font-weight:800;margin:0}.nowcard p{margin:0}
+
+/* "Step 3 of 6 · Meter readings" */
+.stephead{display:flex;flex-direction:column;gap:var(--s1);padding:var(--s2) var(--s1) 0}
+.stephead .stept{font-size:22px;font-weight:800;margin:0}.stephead .stepw{margin:0;font-size:var(--fs-body);color:#3b4650}
+.stephead .stepsave{font-weight:700;font-size:var(--fs-label)}
+.stepsave.ok{color:var(--st-ok)}.stepsave.idle{color:var(--st-idle)}
+
+/* More page */
+.morelist{display:flex;flex-direction:column;gap:var(--s2)}
+.morelist button{display:flex;align-items:center;gap:var(--s3);justify-content:flex-start;min-height:56px;text-align:left;font-size:18px}
+.morelist svg{width:26px;height:26px;color:var(--brand)}

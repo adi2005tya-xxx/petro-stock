@@ -67,7 +67,7 @@ export default function Tally({ initialId, onChanged, goEdit }) {
   const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState(''); const [more, setMore] = useState(10);
   const loadP = (n = more) => api('shifts?pending=1&done=' + n).then((x) => { setP(x); setErr(''); return x; }).catch((e) => { setErr(e.message); return null; });
   useEffect(() => { loadP().then((x) => { if (!x) return; const all = [...x.pending, ...x.done]; const pick = initialId && all.find((s) => s.id === initialId); setSel(pick ? pick.key : null); }); }, []);      // nothing opens by itself   // eslint-disable-line react-hooks/exhaustive-deps
-  if (!p) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
+  if (!p) return err ? <div className="card"><p className="err">{err}</p></div> : <div className="skel"><i className="card" /><i className="card" /><i className="card" /></div>;
   const reload = async () => { const x = await loadP(); onChanged?.(); return x; };
   const toggle = (k) => setSel((c) => (c === k ? null : k));
   // Latest = shifts the manager has closed that the owner has not confirmed yet. The running and the next shift do not belong here.
