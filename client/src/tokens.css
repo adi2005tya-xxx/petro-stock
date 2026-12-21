@@ -221,3 +221,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .tanker{width:100%;max-width:260px;height:auto;display:block;margin:0 auto}
 .chip small,.picked small{background:var(--accent-soft);color:var(--accent-text)}
 .tag{background:var(--accent-soft);color:var(--accent-text)}
+/* phone bar: labels never overlap, each tab gets an equal share and shrinks its text */
+@media(max-width:959px){.tabbar .tab{flex:1 1 0;min-width:0;padding:6px 2px;font-size:10px;line-height:1.15;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tabbar .tab span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}}
+/* settings icon: no square behind it; "+" beside the customer search */
+.phonemenu .iconbtn{background:transparent;border:0;box-shadow:none}
+.searchrow{flex-wrap:nowrap;align-items:center;gap:8px}.searchrow .search{flex:1;min-width:0;margin:0}
+.addplus{flex:none;width:44px;height:44px;min-height:0;padding:0;border-radius:12px;font-size:26px;line-height:1;background:var(--primary);color:var(--on-primary);border:0;display:grid;place-items:center}

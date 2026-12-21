@@ -39,7 +39,6 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const [val, setVal] = useState('');
   const [note, setNote] = useState('');
   const [method, setMethod] = useState('online');
-  const [nn, setNn] = useState(null);                        // new customer form {name, phone}
   const [saved, setSaved] = useState(null);
   const [undoLeft, setUndoLeft] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -63,7 +62,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   useEffect(() => { load(); sync(); window.addEventListener('online', sync); return () => { window.removeEventListener('online', sync); clearInterval(timer.current); }; }, []);
 
   const rate = RATES[fuel];
-  useBackStep(!!cust, () => { setCust(null); setSaved(null); setNn(null); setVal(''); });     // phone Back = back to the customer list
+  useBackStep(!!cust, () => { setCust(null); setSaved(null); setVal(''); });     // phone Back = back to the customer list
   useEffect(() => {                      // the whole app takes the fuel's colour: Petrol = orange, Diesel = dark blue
     if (kind === 'debt') document.documentElement.dataset.fuel = fuel; else delete document.documentElement.dataset.fuel;
     return () => { delete document.documentElement.dataset.fuel; };
@@ -83,11 +82,6 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
     const p = debtPrefs(c.last5); setFuel(p.fuel); setMode(p.mode);
     setCust(c); setQ(''); setVal(''); setMsg('');
     setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
-  }
-  async function addCustomer(e) {
-    e.preventDefault(); setMsg('');
-    try { const { customer } = await api('customers', { method: 'POST', body: nn }); setNn(null); setCustomers([customer, ...customers]); pick(customer); }
-    catch (x) { setMsg(x.message); }
   }
 
   async function save() {
@@ -145,18 +139,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         {loadErr && <p className="err">{loadErr}</p>}
         <div className="chips">
           {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span></button>)}
-          <button className="chip add" onClick={() => setNn({ name: q, phone: '' })}>New customer</button>
         </div>
-        {nn && (
-          <form className="card inner" onSubmit={addCustomer}>
-            <div className="row" style={{ alignItems: 'center' }}>
-              <PhotoAvatar c={{ name: nn.name || '?', photo: nn.photo }} size={84} onPick={(photo) => setNn({ ...nn, photo })} />
-              <small className="muted" style={{ flex: 2 }}>{nn.photo ? 'Tap the photo to change it' : 'Tap the circle to add a photo'}</small>
-            </div>
-            <input autoFocus required placeholder="Customer name" value={nn.name} onChange={(e) => setNn({ ...nn, name: e.target.value })} />
-            <input inputMode="tel" placeholder="Phone (optional)" value={nn.phone} onChange={(e) => setNn({ ...nn, phone: e.target.value })} />
-            <div className="row"><button className="primary" disabled={nn.name.trim().length < 2}>Add customer</button><button type="button" onClick={() => setNn(null)}>Cancel</button></div>
-          </form>)}
         {msg && <p className="err">{msg}</p>}
         {goAttendance && <button type="button" className="ghost" onClick={goAttendance}>My attendance</button>}
         {role === 'sales' && <><ThemeSwitch /><SignOut role={role} /></>}

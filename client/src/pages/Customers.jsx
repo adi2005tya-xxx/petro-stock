@@ -14,6 +14,8 @@ export default function Customers({ role }) {
   const [open, setOpen] = useState(null);               // selected customer
   const [err, setErr] = useState('');
   const [hideRemind, setHideRemind] = useState(false);
+  const [nn, setNn] = useState(null);                // new customer form {name, phone, photo}
+  const canAdd = role === 'owner' || role === 'ledger';
   const canPin = role === 'owner' || role === 'ledger';
   const load = () => { api('customers').then((d) => setList(d.customers)).catch((e) => setErr(e.message)); api('summary').then(setSum).catch(() => {}); };
   useEffect(load, []);
@@ -22,6 +24,12 @@ export default function Customers({ role }) {
     e.stopPropagation();
     setList((l) => l.map((x) => (x.id === c.id ? { ...x, pinned: !c.pinned } : x)));
     try { await api('customers', { method: 'PATCH', body: { id: c.id, pinned: !c.pinned } }); } catch (x) { setErr(x.message); load(); }
+  }
+
+  async function addCustomer(e) {
+    e.preventDefault(); setErr('');
+    try { const { customer } = await api('customers', { method: 'POST', body: nn }); setNn(null); setList((l) => [customer, ...l]); }
+    catch (x) { setErr(x.message); }
   }
 
   if (open) return <Detail c={open} role={role} onBack={() => { setOpen(null); load(); }} />;
@@ -44,7 +52,17 @@ export default function Customers({ role }) {
           <div className="card tile"><small>Outstanding</small><b>{inr(sum.outstanding)}</b></div>
         </div>)}
       <div className="card">
-        <input className="search" placeholder="Search customer" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="row searchrow"><input className="search" placeholder="Search customer" value={q} onChange={(e) => setQ(e.target.value)} />{canAdd && <button type="button" className="addplus" data-testid="new-customer" aria-label="Add customer" title="Add customer" onClick={() => setNn({ name: '', phone: '' })}>+</button>}</div>
+        {nn && (
+          <form className="card inner" onSubmit={addCustomer}>
+            <div className="row" style={{ alignItems: 'center' }}>
+              <PhotoAvatar c={{ name: nn.name || '?', photo: nn.photo }} size={84} onPick={(photo) => setNn({ ...nn, photo })} />
+              <small className="muted" style={{ flex: 2 }}>{nn.photo ? 'Tap the photo to change it' : 'Tap the circle to add a photo'}</small>
+            </div>
+            <input autoFocus required placeholder="Customer name" value={nn.name} onChange={(e) => setNn({ ...nn, name: e.target.value })} />
+            <input inputMode="tel" placeholder="Phone (optional)" value={nn.phone} onChange={(e) => setNn({ ...nn, phone: e.target.value })} />
+            <div className="row"><button className="primary" disabled={nn.name.trim().length < 2}>Add customer</button><button type="button" onClick={() => setNn(null)}>Cancel</button></div>
+          </form>)}
 
         {err && <p className="err">{err}</p>}
         {shown.length > 0 && <div className="ccards">{shown.map((c) => (

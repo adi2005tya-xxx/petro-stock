@@ -21,6 +21,7 @@ export default async function handler(req, res) {
       return res.json({ customers: r.rows });
     }
     if (req.method === 'POST') {
+      if (user.role !== 'owner' && user.role !== 'ledger') return res.status(403).json({ error: 'Only the manager or the owner can add a customer' });
       const name = String((req.body || {}).name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
       const phone = String((req.body || {}).phone || '').replace(/[^\d+]/g, '').slice(0, 15) || null;
       const photoIn = (req.body || {}).photo;
