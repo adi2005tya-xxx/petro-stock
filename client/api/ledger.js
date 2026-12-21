@@ -84,6 +84,7 @@ export default async function handler(req, res) {
       const row = (await query(`SELECT id, customer_id, kind, by_role, voided, (created_at > now() - interval '90 seconds') AS fresh FROM ledger WHERE id=$1`, [Number(id)])).rows[0];
       if (!row) return res.status(404).json({ error: 'Entry not found' });
       let why;
+      if (user.role === 'ledger') return res.status(403).json({ error: 'Only the owner can delete entries' });
       if (undo) {
         if (row.by_role !== user.role || !row.fresh) return res.status(403).json({ error: 'Undo time is over. Ask the ledger manager to delete it.' });
         why = 'Undone by ' + user.role;

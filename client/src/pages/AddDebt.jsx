@@ -127,7 +127,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         <h3>📴 Saved on this phone</h3><p>{inr(saved.amount)} for {saved.name} will be sent when the internet is back.</p></>) : (<>
         <div className="okmark"><Icon name="check" size={42} /></div><h2>Saved</h2>
         <p><b>{saved.name}</b> · {saved.kind === 'debt' ? 'credit sale' : 'payment'} {inr(saved.amount)}</p>
-        {undoLeft > 0 && <button onClick={undo}>↩ Undo ({undoLeft}s)</button>}</>)}
+        {undoLeft > 0 && role !== 'ledger' && <button onClick={undo}>↩ Undo ({undoLeft}s)</button>}</>)}
       {msg && <p className="err">{msg}</p>}
       <button className="primary big" onClick={again}>+ Add another</button>
     </div>
@@ -140,7 +140,6 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
       {pend > 0 && <p className="warn-s">📴 {pend} entr{pend === 1 ? 'y' : 'ies'} waiting for internet <button onClick={sync}>Send now</button></p>}
 
       {!cust ? (<>
-        {goClose && !onSaved && <NowManager goClose={goClose} />}
         <div className="step"><h3>Who is it for?</h3><small className="muted">tap a photo</small></div>
         <input className="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
         {loadErr && <p className="err">{loadErr}</p>}
