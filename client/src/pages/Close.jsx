@@ -20,6 +20,7 @@ const netSale = (p, f) => Math.round(((p.fuel_totals[f].amount || 0) - ((p.debt 
 const ownerPay = (e) => e.kind === 'payment' && e.by_role === 'owner';
 const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Fuel load', 'Salesperson', 'Credit', 'Other sales', 'Next workers', 'Report'];
 // plain words for each step: a title and one sentence on what to do
+const STEP_NEXT = ['Prices', 'Dips', 'Meters', 'Fuel load', 'Salesperson', 'Credit', 'Other sales', 'Workers', 'Report'];
 const STEP_TITLE = ['Fuel prices', 'Tank dip', 'Meter readings', 'Fuel delivery', 'Who sold', 'Credit entries', 'Other sales', 'Next shift workers', 'Check and close'];
 const STEP_DO = ['Check the price of petrol and diesel. Tap Confirm if it is correct.', 'Type the dip (in cm) of each tank.', 'Type the closing reading for each meter, or scan it with the camera.', 'The stock went up. Confirm the tanker quantity, or say there was none.', 'Choose who was on each meter.', 'Check each credit entry and tap Confirm.', 'Add oil or other things sold, if any.', 'Choose who works the next shift.', 'Look at the totals and close the shift.'];
 
@@ -187,7 +188,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     <>
       {barSlot && createPortal(
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
-          <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={t}><span>{i < step ? '✓' : i + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
+          <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={`Step ${STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}: ${t}`}><span>{STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
       <div className="wizwrap">
       {(() => {
         const vis = STEPS.map((_, i) => i).filter((i) => !skipped(i) || i === step); const pos = vis.indexOf(step) + 1;
@@ -215,7 +216,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <small className="wizhint">Press Enter or → to continue</small>
-          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? `Next: ${STEP_TITLE[nxt(step)]} →` : hint}</button>
+          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? `Next: ${STEP_NEXT[nxt(step)]} →` : hint}</button>
         </div>)}
       {step === 8 && <div className="wizbar"><button onClick={() => setStep(prv(8))}>← Back</button><button className="primary ready" data-testid="close-shift-final" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
       </div>

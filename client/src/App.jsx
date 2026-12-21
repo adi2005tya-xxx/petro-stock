@@ -11,9 +11,8 @@ import ConnectRojmel from './owner/ConnectRojmel.jsx';
 import CashCount from './pages/CashCount.jsx';
 import Attendance from './pages/Attendance.jsx';
 import { Icon, BrandMark } from './components.jsx';
-import { getAuth } from './api.js';
+import { getAuth, clearAuth } from './api.js';
 import { useShift } from './rates.js';
-import { SignOut } from './components.jsx';
 import { Toaster } from './ui.jsx';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
 import { PUMP_TYPES, FONTS, leftLogo } from '../shared/brand.js';
@@ -59,11 +58,11 @@ export default function App() {
   if (!auth) return <Login onLogin={setAuth} />;
   const role = auth.role;
   const owner = role === 'owner';
-  // Bottom bar: at most 4 items, each with an icon and a word. Rarely used screens live under "More". A salesperson has no bar at all.
-  const tabs = role === 'sales' ? [] : owner ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['cust', 'Customers', 'users'], ['more', 'More', 'more']] : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['more', 'More', 'more']];
-  const MORE = owner ? [['close', 'Close shift', 'send'], ['cash', 'Cash count', 'wallet'], ['hist', 'History', 'history'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']] : [['cash', 'Cash count', 'wallet'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar']];
-  const inMore = MORE.some(([k]) => k === tab);
-  const barOn = (k) => (k === 'more' ? tab === 'more' || inMore : tab === k);
+  // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
+  const tabs = role === 'sales' ? [] : owner
+    ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['hist', 'History', 'history'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']]
+    : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar']];
+  const barOn = (k) => tab === k;
   return (
     <div className={owner ? 'ownerview' : undefined}>
       <header className={'appbar' + (owner ? ' ownerbar' : '') + (closing ? ' closing' : ' branded')}>
@@ -71,19 +70,13 @@ export default function App() {
         <div className="barbrand">
           <BrandMark logo={leftLogo(cfg)} text={type.short} side="l" />
           <div className="barname" style={{ color: cfg.heading_color, fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
-          <BrandMark logo={cfg.logo_right} text="" side="r" />
+          {role !== 'sales' ? <button className="iconbtn signicon" aria-label="Sign out" title="Sign out" onClick={() => { clearAuth(); location.reload(); }}><Icon name="logout" size={20} /></button> : <BrandMark logo={cfg.logo_right} text="" side="r" />}
         </div>
       </header>
       <main>
         {owner && tab === 'home' && <OwnerHome role={role} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
         {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} />}
         {owner && tab === 'close' && <Close role="ledger" goTab={setTab} />}
-        {tab === 'more' && role !== 'sales' && (
-          <div className="morelist" data-testid="more-page">
-            <h3 style={{ margin: 0 }}>More</h3>
-            {MORE.map(([k, label, icon]) => <button key={k} data-testid={'more-' + k} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
-            <SignOut role={role} />
-          </div>)}
         {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}
         {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}
         {owner && tab === 'hist' && <History />}

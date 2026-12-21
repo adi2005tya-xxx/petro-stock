@@ -1,4 +1,5 @@
 import pg from 'pg';
+import crypto from 'crypto';
 
 let pool, ready;
 
@@ -14,7 +15,7 @@ const getPool = () => {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not set in Vercel');
   const cfg = dbConfig();
   if (!cfg) throw new Error('DATABASE_URL is not in the form postgresql://user:password@host:port/database');
-  return (pool ||= new pg.Pool({ ...cfg, ssl: { rejectUnauthorized: false }, max: 1 }));
+  return (pool ||= new pg.Pool({ ...cfg, ssl: { rejectUnauthorized: false }, max: 3 }));
 };
 const real = (text, params) => getPool().query(text, params);
 export const query = (text, params) => (globalThis.__queryOverride || real)(text, params);   // override is used by tests only
@@ -249,8 +250,20 @@ CREATE TABLE IF NOT EXISTS cash_counts (
 CREATE INDEX IF NOT EXISTS cash_counts_created ON cash_counts (created_at DESC);
 `;
 
-export function init() {                                   // creates the tables on first use
-  ready ||= query(SCHEMA).catch((e) => { ready = null; throw e; });
+// Creates the tables on first use. The big script is run only when it has changed since the last time (its fingerprint is kept in the database),
+// so a cold start costs two tiny queries instead of a hundred statements.
+const SCHEMA_ID = crypto.createHash('sha1').update(SCHEMA).digest('hex');
+async function ensureSchema() {
+  try {
+    await query('CREATE TABLE IF NOT EXISTS app_meta (k TEXT PRIMARY KEY, v TEXT)');
+    const r = await query("SELECT v FROM app_meta WHERE k='schema'");
+    if (r.rows[0] && r.rows[0].v === SCHEMA_ID) return;
+  } catch { /* fall through and run the script */ }
+  await query(SCHEMA);
+  await query("INSERT INTO app_meta (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_ID]);
+}
+export function init() {
+  ready ||= ensureSchema().catch((e) => { ready = null; throw e; });
   return ready;
 }
 

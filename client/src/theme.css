@@ -60,3 +60,31 @@
 .morelist{display:flex;flex-direction:column;gap:var(--s2)}
 .morelist button{display:flex;align-items:center;gap:var(--s3);justify-content:flex-start;min-height:56px;text-align:left;font-size:18px}
 .morelist svg{width:26px;height:26px;color:var(--brand)}
+/* the "what to do now" card always spans the whole row of the owner's dashboard grid */
+.dash>.nowcard{grid-column:1 / -1}
+.nowcard .rowbtn{flex-wrap:wrap}
+
+/* ---- bottom bar: all items; sideways scroll when they do not fit ---- */
+.tabbar-in{overflow-x:auto;scrollbar-width:none}.tabbar-in::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto;min-width:68px}
+.signicon{background:rgba(255,255,255,.18);color:#fff;border:0;min-height:36px;width:36px;padding:0;margin-left:auto}
+
+/* ---- close shift: simple numbered circles at the top (the number is the step) ---- */
+.barsteps .dot{min-height:34px;height:34px}
+.barsteps .dot span{font-weight:800}
+
+/* ---- Back / Next pinned to the bottom of the screen, Next smaller and on one line ---- */
+.wizwrap{min-height:0;padding-bottom:84px}
+.wizwrap .wizbar,.wizbar{position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:1000px;margin:0 auto;z-index:30;padding:8px;gap:8px}
+.wizbar button{min-height:46px;padding:8px 12px;font-size:15px;flex:1;white-space:nowrap}
+.wizbar .primary,.wizwrap .wizbar .primary{flex:2;min-height:46px;font-size:15px;padding:8px 10px;max-width:none;margin-left:0;overflow:hidden;text-overflow:ellipsis}
+.wizbar .primary:disabled{font-size:14px}
+.wizhint{display:none!important}
+@media(min-width:960px){.ownerview .wizbar{left:232px;right:24px}}
+
+/* ---- owner dashboard on a laptop: even rows, nothing squeezed ---- */
+@media(min-width:960px){
+  .dash .nowcard{grid-column:1 / -1}.dash .dkpi{grid-column:1 / -1}
+  .dash .nowcard{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--s3)}
+  .dash .nowcard .rowbtn{flex:1 1 220px}.dash .nowcard .primary{flex:0 0 auto;width:auto;padding:0 var(--s4)}
+}

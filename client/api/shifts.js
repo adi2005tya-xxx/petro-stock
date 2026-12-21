@@ -11,18 +11,21 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // Everything the owner's home screen shows
 async function dashboard() {
   const rows = (q, p) => query(q, p).then((r) => r.rows);
-  const last = (await rows(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, tallied_at, summary FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`))[0] || null;
+  const lastP = rows(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, tallied_at, summary FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`);
   const BAL = `SUM(CASE WHEN l.voided THEN 0 WHEN l.kind='debt' THEN l.amount ELSE -l.amount END)`;
-  const debtors = await rows(`SELECT c.id, c.name, ${BAL}::float8 AS balance FROM customers c JOIN ledger l ON l.customer_id=c.id GROUP BY c.id, c.name HAVING ${BAL} > 0 ORDER BY balance DESC LIMIT 8`);
-  const owed = (await rows(`SELECT COALESCE(SUM(b),0)::float8 AS total, count(*)::int AS people FROM (SELECT ${BAL} AS b FROM customers c JOIN ledger l ON l.customer_id=c.id GROUP BY c.id HAVING ${BAL} > 0) x`))[0];
-  return {
-    to_tally: await rows(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, summary->'totals' AS totals FROM shifts WHERE status='locked' AND tallied_at IS NULL ORDER BY shift_date DESC, shift_no DESC LIMIT 30`),
-    latest: last && { id: last.id, date: last.shift_date, no: last.shift_no, tallied: !!last.tallied_at, totals: last.summary.totals, fuelTotals: last.summary.fuelTotals, stock: last.summary.stock, workers: last.summary.workers, payments: last.summary.payments },
-    trend: (await rows(`SELECT to_char(shift_date,'YYYY-MM-DD') AS date, shift_no, (summary->'totals'->>'sales')::float8 AS sales FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 14`)).reverse(),
-    debtors, owed,
-    shortages: await rows(`SELECT t.worker_name AS name, count(*)::int AS shifts, SUM(t.handed - t.needed)::float8 AS diff FROM shift_tally t JOIN shifts s ON s.id=t.shift_id WHERE s.tallied_at IS NOT NULL AND s.shift_date >= current_date - 30 GROUP BY t.worker_name ORDER BY diff`),
-    tallied: await rows(`SELECT s.id, to_char(s.shift_date,'YYYY-MM-DD') AS shift_date, s.shift_no, SUM(t.needed)::float8 AS needed, SUM(t.handed)::float8 AS handed FROM shifts s JOIN shift_tally t ON t.shift_id=s.id WHERE s.tallied_at IS NOT NULL GROUP BY s.id ORDER BY s.shift_date DESC, s.shift_no DESC LIMIT 10`),
+  const debtorsP = rows(`SELECT c.id, c.name, ${BAL}::float8 AS balance FROM customers c JOIN ledger l ON l.customer_id=c.id GROUP BY c.id, c.name HAVING ${BAL} > 0 ORDER BY balance DESC LIMIT 8`);
+  const owedP = rows(`SELECT COALESCE(SUM(b),0)::float8 AS total, count(*)::int AS people FROM (SELECT ${BAL} AS b FROM customers c JOIN ledger l ON l.customer_id=c.id GROUP BY c.id HAVING ${BAL} > 0) x`);
+  const parts = {
+    to_tally: rows(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, summary->'totals' AS totals FROM shifts WHERE status='locked' AND tallied_at IS NULL ORDER BY shift_date DESC, shift_no DESC LIMIT 30`),
+    trend: rows(`SELECT to_char(shift_date,'YYYY-MM-DD') AS date, shift_no, (summary->'totals'->>'sales')::float8 AS sales FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 14`),
+    shortages: rows(`SELECT t.worker_name AS name, count(*)::int AS shifts, SUM(t.handed - t.needed)::float8 AS diff FROM shift_tally t JOIN shifts s ON s.id=t.shift_id WHERE s.tallied_at IS NOT NULL AND s.shift_date >= current_date - 30 GROUP BY t.worker_name ORDER BY diff`),
+    tallied: rows(`SELECT s.id, to_char(s.shift_date,'YYYY-MM-DD') AS shift_date, s.shift_no, SUM(t.needed)::float8 AS needed, SUM(t.handed)::float8 AS handed FROM shifts s JOIN shift_tally t ON t.shift_id=s.id WHERE s.tallied_at IS NOT NULL GROUP BY s.id ORDER BY s.shift_date DESC, s.shift_no DESC LIMIT 10`),
   };
+  // all the independent queries run together (the connection pool allows a few at once)
+  const [last, debtors, owed, to_tally, trend, shortages, tallied] = await Promise.all([lastP, debtorsP, owedP, parts.to_tally, parts.trend, parts.shortages, parts.tallied]);
+  const l = last[0] || null;
+  return { to_tally, trend: trend.reverse(), debtors, owed: owed[0], shortages, tallied,
+    latest: l && { id: l.id, date: l.shift_date, no: l.shift_no, tallied: !!l.tallied_at, totals: l.summary.totals, fuelTotals: l.summary.fuelTotals, stock: l.summary.stock, workers: l.summary.workers, payments: l.summary.payments } };
 }
 
 export default async function handler(req, res) {
