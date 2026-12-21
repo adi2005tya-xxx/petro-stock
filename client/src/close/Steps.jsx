@@ -29,11 +29,11 @@ export function PriceStep({ data, act, onDone }) {
           {edit ? <input type="number" inputMode="decimal" step="0.01" value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}</div>
       {shift.price_changed && !edit && <span className="badge warn">Price changed this shift</span>}
       {!edit ? (
-        <div className="row">
-          <button className={'big' + (!shift.prices_confirmed || !shift.price_changed ? ' primary' : '')} onClick={async () => { if (await act({ action: 'prices', keep: true })) onDone?.(); }}>✓ No change</button>
-          <button className={'big' + (shift.price_changed ? ' primary' : '')} onClick={() => setEdit(true)}>Price changed</button>
+        <div className="row pricebtns">
+          <button className="primary big confirmprice" data-testid="confirm-prices" onClick={async () => { if (await act({ action: 'prices', keep: true })) onDone?.(); }}>✓ Confirm prices</button>
+          <button className="ghost" data-testid="change-prices" onClick={() => setEdit(true)}>Change price</button>
         </div>)
-        : (<div className="row"><button onClick={() => setEdit(false)}>Cancel</button><button className="primary big" disabled={!(num(r.Petrol) > 0 && num(r.Diesel) > 0)} onClick={save}>Confirm prices</button></div>)}
+        : (<div className="row"><button onClick={() => setEdit(false)}>Cancel</button><button className="primary big confirmprice" disabled={!(num(r.Petrol) > 0 && num(r.Diesel) > 0)} onClick={save}>Confirm prices</button></div>)}
     </div>
   );
 }

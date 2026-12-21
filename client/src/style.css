@@ -1037,3 +1037,5 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 .ccdayhead{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid var(--line);padding-bottom:4px;margin:10px 0 8px}
 .ccmodal{align-items:start;overflow:auto}
 .ccsheet{background:var(--surface);border-radius:22px;padding:16px;display:flex;flex-direction:column;gap:12px;width:100%;max-width:560px;margin:auto;text-align:left}
+/* step 1: Confirm prices is the main, bold button; the present price is the default */
+.confirmprice{font-weight:800;font-size:19px;flex:2}.pricebtns .ghost{flex:1;font-weight:600}
