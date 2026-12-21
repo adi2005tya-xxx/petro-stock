@@ -13,6 +13,16 @@ const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())
 const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
 
 // The manager's "what to do now": continue a shift that is being closed, or close the shift that just ended
+// Shrinks a camera picture to a small JPEG (max 900 px) so it saves quickly, even on a weak signal
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.6)); };
+    img.onerror = () => { URL.revokeObjectURL(url); no(new Error('bad image')); };
+    img.src = url;
+  });
+}
+
 function NowManager({ goClose }) {
   const [info, setInfo] = useState(null);
   useEffect(() => { api('shifts').then(setInfo).catch(() => setInfo(false)); }, []);
@@ -38,6 +48,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const [mode, setMode] = useState('amount');                // amount | litres
   const [val, setVal] = useState('');
   const [note, setNote] = useState('');
+  const [shot, setShot] = useState(null);                    // photo of the bill / vehicle, taken with the camera
   const [method, setMethod] = useState('online');
   const [saved, setSaved] = useState(null);
   const [undoLeft, setUndoLeft] = useState(0);
@@ -91,7 +102,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
       customer_id: cust.id, kind, client_id: uuid(), amount, entered_in: kind === 'debt' ? mode : null,
       fuel: kind === 'debt' ? fuel : null, litres: kind === 'debt' ? litres : null, rate: kind === 'debt' ? rate : null,
       method: kind === 'payment' ? (role === 'ledger' ? method : 'online') : null,
-      note: note.trim() || null,
+      note: note.trim() || null, photo: shot,
     };
     try {
       const r = await api('ledger', { method: 'POST', body: entry });
@@ -111,7 +122,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
     try { await api('ledger', { method: 'PATCH', body: { id: saved.id, undo: true } }); clearInterval(timer.current); setSaved({ undone: true }); load(); }
     catch (e) { setMsg(e.message); }
   }
-  function again() { setSaved(null); setCust(null); setVal(''); setNote(''); setKind('debt'); setMsg(''); }
+  function again() { setSaved(null); setCust(null); setVal(''); setNote(''); setShot(null); setKind('debt'); setMsg(''); }
 
   const list = q ? customers.filter((c) => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q.toLowerCase())).slice(0, 8) : customers.slice(0, 6);
 
@@ -161,7 +172,12 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         </div>
         <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
 
-        <input className="veh" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="noterow"><input className="veh" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+          <label className={'camBtn' + (shot ? ' has' : '')} aria-label={shot ? 'Retake photo' : 'Take a photo'} title="Take a photo">
+            {shot ? <img src={shot} alt="Photo taken" /> : '📷'}
+            <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) { try { setShot(await shrink(f)); } catch { setMsg('Could not read the photo'); } } }} />
+          </label>
+          {shot && <button type="button" className="mini" aria-label="Remove photo" onClick={() => setShot(null)}>✕</button>}</div>
         {msg && <p className="err">{msg}</p>}
         <div className="savebar">
           <button className="primary big" disabled={!(amount > 0) || busy} onClick={save}>

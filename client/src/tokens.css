@@ -233,3 +233,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .teamcal .tn{white-space:nowrap;word-break:normal;overflow:hidden;text-overflow:clip;font-size:12px;font-weight:700}
 .namekey{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;color:var(--text-muted)}.namekey b{color:var(--text)}
 .photomodal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;padding:16px;z-index:50}.photomodal .card{max-width:520px;width:100%;max-height:90vh;overflow:auto}
+/* credit screen: petrol is orange, diesel is dark blue */
+.seg button.fuelbtn[data-f=Petrol]{--fc:#EA580C}.seg button.fuelbtn[data-f=Diesel]{--fc:#1E3A8A}
+:root[data-theme="dark"] .seg button.fuelbtn[data-f=Diesel]{--fc:#4C6FD6}
+.seg button.fuelbtn:not(.on){border-color:color-mix(in srgb,var(--fc) 55%,var(--border));background:color-mix(in srgb,var(--fc) 8%,var(--surface))}
+.seg button.fuelbtn.on{background:var(--fc);color:#fff}
+.noterow{display:flex;gap:8px;align-items:center}.noterow .veh{flex:1;min-width:0}
+.camBtn{flex:none;width:48px;height:48px;border-radius:12px;border:1px solid var(--border);background:var(--surface-raised);display:grid;place-items:center;font-size:22px;cursor:pointer;overflow:hidden}.camBtn.has{border-color:var(--primary)}.camBtn img{width:100%;height:100%;object-fit:cover}
+/* customer ledger: petrol orange, diesel dark blue, payments green */
+.ledgerwrap tr.lg-petrol,.ledgerwrap tr.lg-diesel,.ledgerwrap tr.lg-pay{--lc:var(--text)}
+.ledgerwrap tr.lg-petrol{--lc:#EA580C}.ledgerwrap tr.lg-diesel{--lc:#1E3A8A}.ledgerwrap tr.lg-pay{--lc:var(--success-text)}
+:root[data-theme="dark"] .ledgerwrap tr.lg-diesel{--lc:#7C9BF2}:root[data-theme="dark"] .ledgerwrap tr.lg-petrol{--lc:#FB923C}
+.ledgerwrap tr.lg-petrol td,.ledgerwrap tr.lg-diesel td,.ledgerwrap tr.lg-pay td{background:color-mix(in srgb,var(--lc) 9%,var(--surface))}
+.ledgerwrap tr.lg-petrol td:first-child,.ledgerwrap tr.lg-diesel td:first-child,.ledgerwrap tr.lg-pay td:first-child{box-shadow:inset 4px 0 0 var(--lc)}
+.ledgerwrap tr.lg-petrol td.r,.ledgerwrap tr.lg-diesel td.r,.ledgerwrap tr.lg-pay td.r{color:var(--lc);font-weight:700}

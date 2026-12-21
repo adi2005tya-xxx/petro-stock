@@ -90,6 +90,8 @@ function Detail({ c, role, onBack }) {
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState('');
   const [photo, setPhoto] = useState(null);
+  const [shot, setShot] = useState(null);
+  async function openShot(en) { setShot({ en, src: null }); try { const x = await api('ledger?photo=' + en.id); setShot({ en, src: x.photo }); } catch { setShot({ en, src: '' }); } }
   const [pinned, setPinned] = useState(!!c.pinned);
   const canPin = role === 'owner' || role === 'ledger';
   async function togglePin() { const next = !pinned; setPinned(next); try { await api('customers', { method: 'PATCH', body: { id: c.id, pinned: next } }); } catch (x) { setPinned(!next); setMsg(x.message); } }
@@ -129,6 +131,7 @@ function Detail({ c, role, onBack }) {
           </div>
         </form>)}
       {msg && <p className="err">{msg}</p>}
+      {shot && <div className="photomodal" onClick={() => setShot(null)}><div className="card" onClick={(e) => e.stopPropagation()}><b>{shot.en.kind === 'debt' ? 'Credit sale' : 'Payment'} · {inr(shot.en.amount)}</b>{shot.src === null ? <p className="muted">Loading…</p> : shot.src ? <img src={shot.src} alt="Photo taken with this entry" style={{ width: '100%', borderRadius: 10 }} /> : <p className="err">Photo not available</p>}<button type="button" onClick={() => setShot(null)}>Close</button></div></div>}
       {data && (() => {
         // newest first; the running balance after each entry is worked back from the customer's current balance
         let run = data.balance; const rows = [];
@@ -152,9 +155,9 @@ function Detail({ c, role, onBack }) {
                 <thead><tr><th>Date</th>{on('desc') && <th>Description</th>}{on('fuel') && <th>Fuel</th>}{on('man') && <th>Salesman</th>}{on('qty') && <th className="r">Qty (L)</th>}{on('amt') && <th className="r">Amount</th>}{on('debt') && <th className="r">Debt</th>}{on('credit') && <th className="r">Credit</th>}{on('bal') && <th className="r">Balance</th>}<th /></tr></thead>
                 <tbody>
                   {rows.map(({ en, bal }) => (
-                    <tr key={en.id} className={en.voided ? 'void' : ''}>
+                    <tr key={en.id} className={(en.voided ? 'void ' : '') + (en.kind === 'payment' ? 'lg-pay' : en.fuel === 'Diesel' ? 'lg-diesel' : en.fuel === 'Petrol' ? 'lg-petrol' : 'lg-debt')}>
                       <td className="nw"><b>{d8(en.created_at)}</b><small>{t8(en.created_at)}</small></td>
-                      {on('desc') && <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">DELETED: {en.void_reason}</small>}</td>}
+                      {on('desc') && <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">DELETED: {en.void_reason}</small>}{en.has_photo && <button type="button" className="mini" aria-label="See photo" onClick={() => openShot(en)}>📷</button>}</td>}
                       {on('fuel') && <td>{en.fuel ? <span className={'fuel ' + en.fuel}>{en.fuel}</span> : <span className="muted">—</span>}</td>}
                       {on('man') && <td>{en.by_name || ROLE_LABEL[en.by_role] || en.by_role}</td>}
                       {on('qty') && <td className="r">{en.litres ? en.litres : '—'}</td>}

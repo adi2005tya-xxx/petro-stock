@@ -2,7 +2,8 @@ import { query, init, errMsg, balanceOf } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 
 const COLS = `id, customer_id, kind, fuel, litres::float8 AS litres, rate::float8 AS rate, amount::float8 AS amount,
-  method, vehicle, note, by_role, by_name, voided, void_reason, created_at`;
+  method, vehicle, note, by_role, by_name, voided, void_reason, created_at, (photo IS NOT NULL) AS has_photo`;
+const validPhoto = (p) => typeof p === 'string' && p.length <= 400000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p);
 
 // who may add what
 function canCreate(role, kind, method) {
@@ -19,6 +20,10 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {                              // one customer's history
       if (user.role === 'sales') return res.status(403).json({ error: 'Your role cannot do this' });
+      if (req.query.photo) {                                 // the picture taken with one entry
+        const r = (await query('SELECT photo FROM ledger WHERE id=$1', [Number(req.query.photo)])).rows[0];
+        return r && r.photo ? res.json({ photo: r.photo }) : res.status(404).json({ error: 'No photo' });
+      }
       const cid = Number(req.query.customer);
       if (!cid) return res.status(400).json({ error: 'customer is required' });
       const r = await query(`SELECT ${COLS} FROM ledger WHERE customer_id=$1 ORDER BY created_at DESC, id DESC LIMIT 200`, [cid]);
@@ -36,14 +41,15 @@ export default async function handler(req, res) {
       const litres = kind === 'debt' ? num(b.litres) : null, rate = kind === 'debt' ? num(b.rate) : null;
       const fuel = kind === 'debt' && ['Petrol', 'Diesel'].includes(b.fuel) ? b.fuel : null;
       const enteredIn = kind === 'debt' && ['amount', 'litres'].includes(b.entered_in) ? b.entered_in : null;      // rupees or litres: remembered per customer
+      if (b.photo && !validPhoto(b.photo)) return res.status(400).json({ error: 'Invalid photo' });
       const clientId = typeof b.client_id === 'string' && b.client_id.length <= 64 ? b.client_id : null;
       let entry, duplicate = false;
       try {
         const ins = await query(
-          `INSERT INTO ledger (customer_id, kind, fuel, litres, rate, amount, method, vehicle, note, by_role, client_id, by_name, by_uid, entered_in)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+          `INSERT INTO ledger (customer_id, kind, fuel, litres, rate, amount, method, vehicle, note, by_role, client_id, by_name, by_uid, entered_in, photo)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
            ON CONFLICT (client_id) DO NOTHING RETURNING ${COLS}`,
-          [cid, kind, fuel, litres, rate, amount, method, String(b.vehicle || '').slice(0, 20) || null, String(b.note || '').slice(0, 200) || null, user.role, clientId, user.name ? String(user.name).slice(0, 60) : null, user.uid || null, enteredIn]);   // who gave it (the signed-in person)
+          [cid, kind, fuel, litres, rate, amount, method, String(b.vehicle || '').slice(0, 20) || null, String(b.note || '').slice(0, 200) || null, user.role, clientId, user.name ? String(user.name).slice(0, 60) : null, user.uid || null, enteredIn, b.photo || null]);   // who gave it (the signed-in person)
         entry = ins.rows[0];
       } catch (e) {
         if (e.code === '23503') return res.status(400).json({ error: 'Unknown customer' });
