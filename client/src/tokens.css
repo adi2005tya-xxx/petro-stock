@@ -230,3 +230,5 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 /* customer cards: square with curved corners, not ovals */
 .chips .chip{border-radius:14px}.chips .chip .avatar,.chips .chip img{flex:none}
 .chips .chip small{border-radius:8px}
+.teamcal .tn{white-space:nowrap;word-break:normal;overflow:hidden;text-overflow:clip;font-size:12px;font-weight:700}
+.namekey{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;color:var(--text-muted)}.namekey b{color:var(--text)}

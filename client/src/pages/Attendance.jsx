@@ -6,6 +6,21 @@ const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number), d = new D
 const monthName = (m) => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
 const dayLabel = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit' });
 
+// Short, unique codes for the calendar: the first two letters of the name, longer only when two people would clash
+function shortNames(names) {
+  const list = [...new Set(names)], out = {};
+  for (const n of list) {
+    const w = n.trim().split(/\s+/), cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+    for (let len = 2; len <= 12; len++) {
+      const code = w.length > 1 ? w.map((x) => x.charAt(0).toUpperCase()).join('').slice(0, 3) + (len > 2 ? n.slice(0, len - 2) : '') : cap(n.slice(0, len));
+      const clash = list.some((o) => o !== n && out[o] === code);
+      if (!clash) { out[n] = code; break; }
+      if (len === 12) out[n] = n;
+    }
+  }
+  return out;
+}
+
 function Nav({ month, setMonth, today }) {
   const cur = today ? today.slice(0, 7) : null;
   return (
@@ -45,6 +60,7 @@ function Team({ d, month, setMonth }) {
   const first = new Date(month + '-01T00:00:00'), lead = (first.getDay() + 6) % 7;
   const cells = [...Array(lead).fill(null), ...d.days];
   const sum = d.totals.reduce((a, t) => a + t.total, 0);
+  const all = [...d.totals.map((t) => t.name), ...d.days.flatMap((x) => [...(x[1] || []), ...(x[2] || [])])], sn = shortNames(all);
   return (
     <>
       <div className="card">
@@ -65,11 +81,12 @@ function Team({ d, month, setMonth }) {
           {cells.map((c, i) => c === null ? <div key={'e' + i} className="calc empty" /> : (
             <div key={c.date} className={'calc tc' + (c.date === d.today ? ' today' : '') + (c.date > d.today ? ' future' : '')} data-date={c.date}>
               <span className="cald">{Number(c.date.slice(8))}</span>
-              <span className="tcrow day">{(c[1] || []).length ? c[1].map((n) => <span key={n} className="tn">{n}</span>) : <i className="muted">·</i>}</span>
-              <span className="tcrow night">{(c[2] || []).length ? c[2].map((n) => <span key={n} className="tn">{n}</span>) : <i className="muted">·</i>}</span>
+              <span className="tcrow day">{(c[1] || []).length ? c[1].map((n) => <span key={n} className="tn" title={n}>{sn[n]}</span>) : <i className="muted">·</i>}</span>
+              <span className="tcrow night">{(c[2] || []).length ? c[2].map((n) => <span key={n} className="tn" title={n}>{sn[n]}</span>) : <i className="muted">·</i>}</span>
             </div>))}
         </div>
         <div className="callegend"><span><i className="dot day on" /> Day shift</span><span><i className="dot night on" /> Night shift</span></div>
+        {Object.keys(sn).length > 0 && <div className="namekey">{Object.entries(sn).sort((a, b) => a[1].localeCompare(b[1])).map(([n, c]) => <span key={n}><b>{c}</b> {n}</span>)}</div>}
       </div>
     </>
   );
