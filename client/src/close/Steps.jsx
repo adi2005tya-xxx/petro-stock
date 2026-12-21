@@ -42,7 +42,9 @@ export function PriceStep({ data, act, onDone }) {
 function DipCard({ tank, data, act, chart, index, total, inputRef, onAdvance, onLocal }) {
   const d = data.dips.find((x) => x.tank === tank.id) || {};
   const [dip, setDip] = useState(d.dip != null ? String(d.dip) : '');
-  useEffect(() => { if (Number(dip) !== d.dip) setDip(d.dip != null ? String(d.dip) : ''); }, [d.dip]);
+  const box = useRef(null);
+  // take the saved value from the server, but never while the box is being typed in: a slow reply for an earlier digit used to replace the newer digits
+  useEffect(() => { if (document.activeElement === box.current) return; if (Number(dip) !== d.dip) setDip(d.dip != null ? String(d.dip) : ''); }, [d.dip]);
   const info = dip !== '' ? describeDip(chart, dip) : null;
   const stock = info && !info.error ? info.litres : d.litres;
   // the next button knows as soon as a valid dip is typed (no need to click outside); `saved` says the server has it too
@@ -55,7 +57,7 @@ function DipCard({ tank, data, act, chart, index, total, inputRef, onAdvance, on
   return (
     <div className={'card tankcard ' + tank.fuel}>
       <div className="step"><h3>{tank.label}</h3><Fuel f={tank.fuel} /></div>
-      <input ref={inputRef} className={'bigin' + (info && info.error ? ' invalid' : '')} type="text" inputMode="decimal" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Dip" value={dip} onChange={(e) => setDip(e.target.value)}
+      <input ref={(el) => { box.current = el; inputRef?.(el); }} autoFocus={index === 0} className={'bigin' + (info && info.error ? ' invalid' : '')} type="text" inputMode="decimal" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Dip" value={dip} onChange={(e) => setDip(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onAdvance(index); } }} />
       <div className="stockbox"><small>Stock</small><b>{stock != null ? fmtL(stock) : '—'}<span> litres</span></b></div>
     </div>
@@ -70,6 +72,7 @@ export function DipStep({ data, act, onAdvance, onReady }) {
   useEffect(() => { onReady?.({ ready: opened && TANKS.every((t) => loc[t.id]?.valid), saved: opened && TANKS.every((t) => loc[t.id]?.saved) }); });
   const refs = useRef([]);
   useEffect(() => { api('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
+  useEffect(() => { const t = setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) refs.current[0]?.focus(); }, 250); return () => clearTimeout(t); }, []);       // the keyboard opens on the first dip
   const next = (i) => { if (i < TANKS.length - 1) refs.current[i + 1]?.focus(); else { refs.current[i]?.blur(); onAdvance?.(); } };     // → on the keyboard: next dip, then next step
   return <div className="dipgrid">{TANKS.map((t, i) => <DipCard key={t.id} tank={t} data={data} act={act} onLocal={onLocal} index={i} total={TANKS.length} inputRef={(el) => (refs.current[i] = el)} onAdvance={next}
     chart={(charts[t.id] || []).length >= 2 ? charts[t.id] : DEFAULT_DIP_CHART} />)}</div>;
@@ -83,7 +86,8 @@ const setLabel = (label, id) => { try { localStorage.setItem(LABELS, JSON.string
 function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, inputRef, onEnter, onLocal, shiftId }) {
   const BIG_JUMP_LITRES = useSettings().calc.big_jump;
   const [cl, setCl] = useState(m.closing ?? '');
-  useEffect(() => { setCl(m.closing ?? ''); }, [m.closing]);
+  const mbox = useRef(null);
+  useEffect(() => { if (document.activeElement === mbox.current) return; setCl(m.closing ?? ''); }, [m.closing]);       // not while typing: an older saved value must not replace newer digits
   const closing = num(cl);
   const lower = closing != null && m.opening != null && closing < m.opening;                 // below the opening reading: refused, unless the meter was reset
   const reset = !!m.reset_reason && lower;
@@ -100,7 +104,7 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   return (
     <div className={'mrow ' + n.fuel}>
       <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.label}</b>
-        <input ref={inputRef} className="mval" type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
+        <input ref={(el) => { mbox.current = el; inputRef?.(el); }} className="mval" type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
           onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} />
         <PhotoThumb shiftId={shiftId} nozzleId={n.id} has={!!m.has_photo} label={n.label} /></div>
       <div className="mrow-sub"><span>Opening {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}{m.closing != null && <span className="srctag" style={{ marginLeft: 6 }} title={m.source === 'scan' ? 'Read from the camera' : 'Typed by hand'}>{m.source === 'scan' ? 'scanned' : 'typed'}</span>}</span>
@@ -114,7 +118,7 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
 
 export function MeterStep({ data, act, onReady, onAdvance }) {
   const BIG_JUMP_LITRES = useSettings().calc.big_jump;
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(() => NOZZLES.every((n) => ((data.meters.find((x) => x.nozzle_id === n.id) || {}).closing ?? null) === null));     // opens by itself while no reading is in
   const refs = useRef([]);
   const nextRow = (i) => { if (i < NOZZLES.length - 1) refs.current[i + 1]?.focus(); else onAdvance?.(); };     // → on the keyboard: next meter, then next step
   const [pick, setPick] = useState(null);          // {reading, label}: scanned but the meter is unclear

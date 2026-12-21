@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
 import Customers from './pages/Customers.jsx';
@@ -29,6 +29,7 @@ export default function App() {
   const [closing, setClosing] = useState(false);          // the date / shift bar only shows while a shift is being closed
   useEffect(() => { const f = (e) => setClosing(!!e.detail); window.addEventListener('closing', f); return () => window.removeEventListener('closing', f); }, []);
   useEffect(() => { if (tab !== 'close') setClosing(false); }, [tab]);
+  const closingRef = useRef(false); closingRef.current = closing;
   const type = PUMP_TYPES[cfg.type] || PUMP_TYPES.OTHER;
 
   // The bottom bar hides while you scroll down and comes back when you scroll up, reach the bottom, or the page is short.
@@ -38,19 +39,20 @@ export default function App() {
     const metrics = () => { const y = window.scrollY, h = root.scrollHeight, vh = window.innerHeight; return { y, scrollable: h > vh + 80, atBottom: y + vh >= h - 24 }; };
     const set = (hide) => root.classList.toggle('nav-hidden', hide);
     let last = window.scrollY;
-    const reset = () => { const m = metrics(); set(m.scrollable && !m.atBottom); last = m.y; };
+    const reset = () => { const m = metrics(); set(closingRef.current ? true : m.scrollable && !m.atBottom); last = m.y; };
     const onScroll = () => {
       const m = metrics(), d = m.y - last;
-      if (!m.scrollable || m.atBottom) set(false); else if (m.y <= 4) set(true); else if (d < -6) set(false); else if (d > 6) set(true);
+      if (closingRef.current) { if (d < -6) set(false); else if (d > 6 || m.y <= 4 || m.atBottom) set(true); }     // closing a shift: hidden, back only when you scroll up
+      else if (!m.scrollable || m.atBottom) set(false); else if (m.y <= 4) set(true); else if (d < -6) set(false); else if (d > 6) set(true);
       if (Math.abs(d) > 6) last = m.y;
     };
     reset();
-    const ro = new ResizeObserver(() => { const m = metrics(); if (!m.scrollable) set(false); else if (m.y <= 4 && !m.atBottom) set(true); });
+    const ro = new ResizeObserver(() => { const m = metrics(); if (closingRef.current) set(true); else if (!m.scrollable) set(false); else if (m.y <= 4 && !m.atBottom) set(true); });
     ro.observe(document.body);
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', reset);
     return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', reset); ro.disconnect(); root.classList.remove('nav-hidden'); };
-  }, [auth, tab]);
+  }, [auth, tab, closing]);
 
   if (!auth) return <Login onLogin={setAuth} />;
   const role = auth.role;
