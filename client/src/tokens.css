@@ -152,3 +152,18 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 :root[data-theme="dark"] .barfill{background:linear-gradient(180deg,var(--chart-1),color-mix(in srgb,var(--chart-1) 0%,transparent))}
 :root[data-theme="dark"] .tank{--tk:var(--fuel-petrol)}:root[data-theme="dark"] .tank.Diesel{--tk:var(--fuel-diesel)}
 :root[data-theme="dark"] .appbar{background:var(--bg);border-bottom-color:var(--border)}
+
+/* ---- one palette: "needs attention" uses the accent, not yellow; yellow is only for real warnings ---- */
+.nowcard{background:var(--accent-soft);border:1px solid var(--accent)}
+.nowcard .st.warn{background:transparent;color:var(--accent-text);padding-left:0}
+.nowcard.done{background:var(--success-bg);border-color:var(--success-text)}
+.shiftcard.closed{border-color:var(--accent)}.shiftcard.running{border-color:var(--primary)}
+.tallytitle .badge.warn{background:var(--accent-soft);color:var(--accent-text)}
+.shiftname{background:var(--surface-raised);color:var(--text)}.shiftname.s2{background:var(--accent-soft);color:var(--accent-text)}
+.tcrow.day{background:var(--surface-raised);color:var(--text)}.tcrow.night{background:var(--accent-soft);color:var(--accent-text)}
+.dot.day.on{background:var(--accent);border-color:var(--accent)}.dots .dot.day{border-color:var(--text-muted)}.dots .dot.day.on{border-color:var(--accent)}
+.entryrow2.offduty{border-color:var(--warning-text)}
+.pinbtn.on{background:var(--accent-soft)}.remind{background:var(--accent-soft);border-color:var(--accent)}
+.shiftshead{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap}
+.shiftactions{display:flex;gap:var(--s2);margin:0}.shiftactions>button{flex:0 0 auto}
+@media(min-width:960px){.dash .dtop,.dash .dnet{grid-column:1 / -1}.dash .dstock .tanks{display:flex;gap:var(--s3);justify-content:flex-start}.dash .dstock .tank{flex:0 1 280px}}

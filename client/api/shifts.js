@@ -25,7 +25,7 @@ async function dashboard() {
   const [last, debtors, owed, to_tally, trend, shortages, tallied] = await Promise.all([lastP, debtorsP, owedP, parts.to_tally, parts.trend, parts.shortages, parts.tallied]);
   const l = last[0] || null;
   return { to_tally, trend: trend.reverse(), debtors, owed: owed[0], shortages, tallied,
-    latest: l && { id: l.id, date: l.shift_date, no: l.shift_no, tallied: !!l.tallied_at, totals: l.summary.totals, fuelTotals: l.summary.fuelTotals, stock: l.summary.stock, workers: l.summary.workers, payments: l.summary.payments } };
+    latest: l && { id: l.id, date: l.shift_date, no: l.shift_no, tallied: !!l.tallied_at, totals: l.summary.totals, fuelTotals: l.summary.fuelTotals, stock: l.summary.stock, workers: l.summary.workers, payments: l.summary.payments, debt: l.summary.debt } };
 }
 
 export default async function handler(req, res) {

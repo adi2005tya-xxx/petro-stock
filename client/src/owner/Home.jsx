@@ -61,6 +61,21 @@ export default function OwnerHome({ role, goTally }) {
   const L = d.latest && d.latest.totals && d.latest.fuelTotals ? d.latest : null;            // (an incomplete record must not blank the screen)
   return (
     <div className="dash">
+      {L && (
+        <div className="card dstock dtop"><div className="step"><h3>Fuel stock</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
+          <div className="tanks">{(L.stock || []).map((t) => <TankGauge key={t.tank} t={t} />)}</div>
+        </div>)}
+
+      {L && (
+        <div className="card dnet" data-testid="net-sale">
+          <div className="step"><h3>Net sale</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
+          <div className="tiles">
+            {['Petrol', 'Diesel'].map((f) => { const amt = ((L.fuelTotals[f] || {}).amount || 0) - (((L.debt || {})[f] || {}).amount || 0); return (
+              <div key={f} className={'tile ' + f.toLowerCase()}><small>{f}</small><b>{short(amt)}</b><small>{fmtL((L.fuelTotals[f] || {}).litres)} L sold, after credit</small></div>); })}
+            <div className="tile"><small>Total net sale</small><b>{short(L.totals.sales - (L.totals.debt || 0))}</b><small>credit given {short(L.totals.debt)}</small></div>
+          </div>
+        </div>)}
+
       {/* what to do now: one clear card */}
       {d.to_tally.length > 0 ? (
         <div className="nowcard" data-testid="now-card">
@@ -89,11 +104,6 @@ export default function OwnerHome({ role, goTally }) {
         </div>) : <div className="card empty dkpi"><b>⛽</b>No closed shift yet. Numbers appear here once a manager closes one.</div>}
 
       {d.trend.length > 0 && <div className="card dtrend"><div className="step"><h3>Sales, last {d.trend.length} shifts</h3></div><Bars rows={d.trend} /></div>}
-
-      {L && (
-        <div className="card dstock"><div className="step"><h3>Fuel stock</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
-          <div className="tanks">{(L.stock || []).map((t) => <TankGauge key={t.tank} t={t} />)}</div>
-        </div>)}
 
       <div className="card ddebt">
         <div className="step"><h3>Customers owing</h3><b>{short(d.owed.total)}</b></div>
