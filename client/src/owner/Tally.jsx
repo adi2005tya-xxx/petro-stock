@@ -84,8 +84,8 @@ export default function Tally({ initialId, onChanged, goEdit, goClose }) {
     <div className="shiftlist">
       <div className="step tallytitle"><h3 style={{ margin: 0 }}>Shifts</h3></div>
       <div className="row shiftactions">
-        {goClose && <button className="primary" data-testid="shifts-close" onClick={goClose}>Close shift</button>}
         <button data-testid="shifts-done-toggle" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide completed and download' : `Completed and download (${p.done_total ?? p.done.length})`}</button>
+        {goClose && <button className="primary" data-testid="shifts-close" onClick={goClose}>Close shift</button>}
       </div>
       {err && <div className="warnbox bad">{err}</div>}
 

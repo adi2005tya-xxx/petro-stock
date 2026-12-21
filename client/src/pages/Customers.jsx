@@ -10,7 +10,7 @@ export default function Customers({ role }) {
   const [list, setList] = useState([]);
   const [sum, setSum] = useState(null);
   const [q, setQ] = useState('');
-  const [owing, setOwing] = useState(true);
+  // one list: everybody, the biggest debt first
   const [open, setOpen] = useState(null);               // selected customer
   const [err, setErr] = useState('');
   const [hideRemind, setHideRemind] = useState(false);
@@ -27,7 +27,7 @@ export default function Customers({ role }) {
   if (open) return <Detail c={open} role={role} onBack={() => { setOpen(null); load(); }} />;
   // the people who owe the most come first
   const byDebt = [...list].sort((a, b) => b.balance - a.balance || a.name.localeCompare(b.name));
-  const shown = byDebt.filter((c) => (!owing || c.balance > 0) && (c.name + (c.phone || '')).toLowerCase().includes(q.toLowerCase()));
+  const shown = byDebt.filter((c) => (c.name + (c.phone || '')).toLowerCase().includes(q.toLowerCase()));
   const rank = new Map(byDebt.filter((c) => c.balance > 0).slice(0, 3).map((c, i) => [c.id, i + 1]));
   const reminders = list.filter((c) => c.pinned && c.balance > 0).sort((a, b) => b.balance - a.balance);
   return (
@@ -45,7 +45,7 @@ export default function Customers({ role }) {
         </div>)}
       <div className="card">
         <input className="search" placeholder="Search customer" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="seg small"><button className={owing ? 'on' : ''} onClick={() => setOwing(true)}>Owing</button><button className={!owing ? 'on' : ''} onClick={() => setOwing(false)}>All</button></div>
+
         {err && <p className="err">{err}</p>}
         {shown.length > 0 && <div className="ccards">{shown.map((c) => (
           <div key={c.id} className={'ccard' + (c.pinned ? ' pinned' : '') + (rank.has(c.id) ? ' top' : '')} data-testid={'cust-' + c.id}>
@@ -54,12 +54,12 @@ export default function Customers({ role }) {
               <Avatar c={c} size={64} />
               <b className="nm">{c.name}</b>
               <span className={'tot' + (c.balance > 0 ? ' neg' : '')}>{c.balance > 0 ? inr(c.balance) : 'Settled'}</span>
-              <small>{c.balance > 0 ? 'To collect' : (c.phone || '')}</small>
+              <small>{c.balance > 0 ? '' : (c.phone || '')}</small>
             </button>
             {canPin && <button type="button" className={'pinbtn' + (c.pinned ? ' on' : '')} aria-pressed={!!c.pinned} aria-label={c.pinned ? `Unpin ${c.name}` : `Pin ${c.name}`} title={c.pinned ? 'Pinned: you are reminded when this section opens' : 'Pin to be reminded'} data-testid={'pin-' + c.id} onClick={(e) => pin(c, e)}>📌</button>}
           </div>))}</div>}
         {!list.length && !err && <div className="skel"><i className="card" /><i className="card" /></div>}
-        {list.length > 0 && !shown.length && <div className="empty2"><span className="ico" aria-hidden="true">{owing ? '🎉' : '👥'}</span><b>{owing ? 'Nobody owes money' : 'No customer found'}</b><p>{owing ? 'Every customer has paid.' : 'Try another name.'}</p>{owing && <button onClick={() => setOwing(false)}>Show all customers</button>}</div>}
+        {list.length > 0 && !shown.length && <div className="empty2"><span className="ico" aria-hidden="true">👥</span><b>No customer found</b><p>Try another name.</p></div>}
       </div>
     </div>
   );

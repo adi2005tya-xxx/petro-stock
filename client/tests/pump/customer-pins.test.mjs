@@ -19,9 +19,12 @@ test('pin and unpin: owner and ledger manager may, sales and stock may not; the 
   assert.equal((await call('owner', 'PATCH', { id: a, pinned: true })).s, 200);
   assert.equal((await call('ledger', 'PATCH', { id: b, pinned: true })).s, 200);
   assert.equal((await call('sales', 'PATCH', { id: a, pinned: false })).s, 403); assert.equal((await call('stock', 'PATCH', { id: a, pinned: false })).s, 403);
-  list = (await call('ledger', 'GET')).d.customers; assert.deepEqual(list.filter((c) => c.pinned).map((c) => c.id).sort(), [a, b].sort());
-  assert.equal((await call('owner', 'PATCH', { id: b, pinned: false })).s, 200);
-  assert.equal((await call('owner', 'GET')).d.customers.find((c) => c.id === b).pinned, false);
+  // the owner's pins and the manager's pins are separate lists
+  assert.deepEqual((await call('ledger', 'GET')).d.customers.filter((c) => c.pinned).map((c) => c.id), [b]);
+  assert.deepEqual((await call('owner', 'GET')).d.customers.filter((c) => c.pinned).map((c) => c.id), [a]);
+  assert.equal((await call('owner', 'PATCH', { id: a, pinned: false })).s, 200);
+  assert.equal((await call('owner', 'GET')).d.customers.find((c) => c.id === a).pinned, false);
+  assert.equal((await call('ledger', 'GET')).d.customers.find((c) => c.id === b).pinned, true);          // unchanged for the manager
   assert.equal((await call('owner', 'PATCH', { id: 99999, pinned: true })).s, 404);
   assert.equal((await call('owner', 'PATCH', { id: a, photo: 'nope' })).s, 400);                                               // the photo update still works as before
 });
