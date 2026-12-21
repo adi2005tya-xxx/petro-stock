@@ -190,15 +190,6 @@ function Wizard({ data, setData, role, onExit, goTab }) {
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
           <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={`Step ${STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}: ${t}`}><span>{STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
       <div className="wizwrap">
-      {(() => {
-        const vis = STEPS.map((_, i) => i).filter((i) => !skipped(i) || i === step); const pos = vis.indexOf(step) + 1;
-        return (
-          <div className="stephead" data-testid="step-head">
-            <p className="stept">Step {pos} of {vis.length} · {STEP_TITLE[step]}</p>
-            <p className="stepw">{STEP_DO[step]}</p>
-            {step < 8 && <span className={'stepsave ' + (saving ? 'idle' : savedAt ? 'ok' : 'idle')} role="status">{saving ? 'Saving…' : savedAt ? '✓ Saved' : 'Your answers are saved as you go'}</span>}
-          </div>);
-      })()}
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
       {step === 1 && <DipStep data={data} act={act} onAdvance={advance} onReady={setDip} />}

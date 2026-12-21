@@ -13,11 +13,11 @@ export default function MachinesTable({ meters, fuelTotals, big, shiftId }) {
         <tbody key={f} className={'mt ' + f}>
           {rows.map((m, i) => (
             <tr key={m.nozzle_id}>
-              <td className="hn"><span className={'fcode ' + f} title={m.label}>{FUEL_CODE[f] || f}{rows.length > 1 ? ' ' + (i + 1) : ''}</span></td>
+              <td className="hn"><span className={'fcode ' + f} title={m.label}>{m.label || f}</span></td>
               <td>{fmtL(m.closing)}</td><td>{fmtL(m.opening)}</td><td className="hd">{fmtL(m.litres)}</td><td>{fmtL(m.rate)}</td><td className="ht">{fmtR(m.amount)}</td>
               {shiftId && <td className="hr"><span className="srctag" title={m.source === 'scan' ? 'Read from the camera' : 'Typed by hand'}>{m.source === 'scan' ? 'scanned' : 'typed'}</span>{m.reset && <span className="badge reset" title={m.reset}>reset</span>}<PhotoThumb shiftId={shiftId} nozzleId={m.nozzle_id} has={!!m.has_photo} label={m.label} /></td>}
             </tr>))}
-          {fuelTotals && fuelTotals[f] && <tr className="hsum"><td colSpan={3}>Net {FUEL_CODE[f] || f}</td><td className="hd">{fmtL(fuelTotals[f].litres)}</td><td /><td className="ht">{fmtR(fuelTotals[f].amount)}</td>{shiftId && <td />}</tr>}
+          {fuelTotals && fuelTotals[f] && <tr className="hsum"><td colSpan={3}>Net {f}</td><td className="hd">{fmtL(fuelTotals[f].litres)}</td><td /><td className="ht">{fmtR(fuelTotals[f].amount)}</td>{shiftId && <td />}</tr>}
         </tbody>))}
     </table>
   );

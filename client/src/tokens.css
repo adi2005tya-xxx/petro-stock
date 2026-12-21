@@ -181,3 +181,19 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .phonemenu-pop>button{min-height:48px;justify-content:flex-start;text-align:left}
 .phonemenu-mode{display:flex;flex-direction:column;gap:4px;padding:0 4px}
 @media(max-width:959px){.phonemenu{display:block;margin-left:auto}.brandright{display:none}.tab.t-link{display:none}}
+
+/* ---- report and bottom bar: tidy ---- */
+.wizbar{box-shadow:0 0 0 8px var(--bg),0 28px 0 8px var(--bg)}                 /* a solid margin around the bar so nothing shows through it */
+.wizwrap{padding-bottom:110px}
+.halves{grid-template-columns:1fr}                                              /* credit and collection one under the other, no empty gap */
+@media(min-width:760px){.halves{grid-template-columns:1fr 1fr}}
+.halves .card{overflow:visible}
+.fcode{max-width:none;white-space:nowrap;padding:2px 8px;font-size:11px}
+.nextcrew.attention{border:1px solid var(--accent);background:var(--accent-soft)}
+.nextcrew .badge.warn{background:transparent;color:var(--accent-text)}
+.histtbl tbody.mt tr.hsum td{border-top-color:var(--border)}
+.histtbl tbody.mt.Petrol tr.hsum td{background:color-mix(in srgb,var(--fuel-petrol) 14%,var(--surface))}
+.histtbl tbody.mt.Diesel tr.hsum td{background:color-mix(in srgb,var(--fuel-diesel) 14%,var(--surface))}
+.histtbl tbody.mt.Petrol td{background:color-mix(in srgb,var(--fuel-petrol) 9%,var(--surface))}
+.histtbl tbody.mt.Diesel td{background:color-mix(in srgb,var(--fuel-diesel) 9%,var(--surface))}
+.kv.tint.Petrol{background:color-mix(in srgb,var(--fuel-petrol) 10%,var(--surface))}.kv.tint.Diesel{background:color-mix(in srgb,var(--fuel-diesel) 10%,var(--surface))}
