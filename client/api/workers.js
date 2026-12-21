@@ -1,6 +1,7 @@
 import { query, init, errMsg } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 import { todayIST } from './_lib/shift.js';
+import { teamRoutes } from './_lib/team.js';
 
 const ROLES = ['salesperson', 'manager', 'other'];
 
@@ -8,6 +9,7 @@ export default async function handler(req, res) {
   const user = authed(req, res); if (!user) return;
   try {
     await init();
+    if (await teamRoutes(req, res, user)) return;
     if (req.method === 'GET' && req.query.attendance) {            // who worked which shift in a month (a person is present in a shift when they were on a meter or sold something in it)
       const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.month || '')) ? String(req.query.month) : todayIST().slice(0, 7);
       const [y, m] = month.split('-').map(Number), from = `${month}-01`, to = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`;

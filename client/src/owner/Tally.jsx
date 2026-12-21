@@ -14,14 +14,14 @@ const STATE = { closed: 'closed by the manager · waiting for you', tallied: 'co
 const CHEV = <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 // What is inside an opened shift: the report the manager closed, with the owner's actions: confirm (Latest), edit, download
-function ShiftBody({ s, reload, onEdit }) {
+function ShiftBody({ s, reload, onEdit, onBack }) {
   const [full, setFull] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pdfBusy, setPdfBusy] = useState(false);
   const cfg = useSettings();
   const loadFull = () => (s.id ? api('shifts?id=' + s.id).then(setFull).catch((e) => setErr(e.message)) : Promise.resolve());
   useEffect(() => { setFull(null); loadFull(); }, [s.id]);       // eslint-disable-line react-hooks/exhaustive-deps
   async function post(body) { setErr(''); setBusy(true); try { const r = await api('shifts', { method: 'POST', body }); setBusy(false); return r; } catch (e) { setErr(e.message); setBusy(false); return null; } }
   const done = s.status === 'tallied';
-  async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true })) { await reload(); window.scrollTo({ top: 0 }); } }
+  async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true })) { await reload(); window.scrollTo({ top: 0 }); onBack?.(); } }
   // The owner can correct a report at any time: a confirmed shift is reopened first, then it is unlocked (with a reason, kept in the history) and opens in the editor
   async function editReport() {
     const reason = window.prompt('Why are you changing this report? (kept in the history)'); if (!reason) return;
@@ -73,6 +73,13 @@ export default function Tally({ initialId, onChanged, goEdit, goClose }) {
   // Latest = shifts the manager has closed that the owner has not confirmed yet. The running and the next shift do not belong here.
   const latest = p.pending.filter((x) => x.status === 'closed');
   const older = async () => { const n = more + 20; setMore(n); await loadP(n); };
+  // a shift opens as its own screen: the list is hidden until you go back
+  const cur = sel ? [...p.pending, ...p.done].find((s) => s.key === sel) : null;
+  if (cur) return (
+    <div className="shiftlist shiftdetail" data-testid="shift-detail">
+      <div className="detailtop"><button type="button" data-testid="shift-back" onClick={() => setSel(null)}>← Back to shifts</button><ShiftTag date={cur.date} no={cur.no} /></div>
+      <ShiftBody s={cur} reload={reload} onEdit={goEdit} onBack={() => setSel(null)} />
+    </div>);
   return (
     <div className="shiftlist">
       <div className="step tallytitle"><h3 style={{ margin: 0 }}>Shifts</h3></div>

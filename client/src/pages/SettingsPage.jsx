@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react';
+import { api, clearAuth } from '../api.js';
+import { ThemeSwitch } from '../themeMode.jsx';
+import { toast } from '../ui.jsx';
+
+// Settings: appearance, the owner's team (add managers and salespeople), and sign out
+const KIND = { manager: 'Manager', worker: 'Salesperson', owner: 'Owner' };
+
+function Team() {
+  const [people, setPeople] = useState(null); const [err, setErr] = useState('');
+  const [kind, setKind] = useState('worker'); const [name, setName] = useState(''); const [username, setUsername] = useState(''); const [busy, setBusy] = useState(false);
+  const [cred, setCred] = useState(null);
+  const load = () => api('workers?team=1').then((d) => { setPeople(d.people); setErr(''); }).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+  async function add(e) {
+    e.preventDefault(); if (busy) return; setBusy(true); setErr('');
+    try { const r = await api('workers', { method: 'POST', body: { action: 'team_add', kind, name, username: username.trim() || undefined } }); setCred(r.credentials); setName(''); setUsername(''); toast(`${r.credentials.name} added`, 'ok'); load(); }
+    catch (x) { setErr(x.message); } finally { setBusy(false); }
+  }
+  async function change(p, body, okText) {
+    try { const r = await api('workers', { method: 'POST', body: { action: 'team_update', id: p.id, ...body } }); if (r.credentials) setCred({ ...r.credentials, name: p.name }); toast(okText, 'ok'); load(); }
+    catch (x) { setErr(x.message); }
+  }
+  const copy = async () => { try { await navigator.clipboard.writeText(`Username: ${cred.username}\nPassword: ${cred.password}`); toast('Copied', 'ok'); } catch { toast('Select and copy the text', 'warn'); } };
+  return (
+    <div className="card" data-testid="team">
+      <h3>Team</h3>
+      <small className="muted">Add the managers and salespeople who sign in on this pump.</small>
+      {err && <p className="err" role="alert">{err}</p>}
+      {cred && (
+        <div className="credbox2" data-testid="new-credentials" role="status">
+          <b>{cred.name}: write this down. The password is shown only once.</b>
+          <span>Username <code>{cred.username}</code></span><span>Password <code>{cred.password}</code></span>
+          <div className="row"><button type="button" onClick={copy}>Copy</button><button type="button" onClick={() => setCred(null)}>Done</button></div>
+        </div>)}
+      {people === null && !err && <div className="skel"><i /><i /><i /></div>}
+      {people && people.map((p) => (
+        <div key={p.id} className={'teamrow' + (p.active ? '' : ' off')}>
+          <span className="who2"><b>{p.name}</b><small className="muted">{KIND[p.role] || p.role} · {p.username}{p.active ? '' : ' · switched off'}</small></span>
+          {p.role !== 'owner' && (
+            <span className="teamact">
+              <button type="button" className="mini" onClick={() => window.confirm(`Make a new password for ${p.name}?`) && change(p, { reset: true }, 'New password made')}>New password</button>
+              <button type="button" className="mini" onClick={() => change(p, { active: !p.active }, p.active ? `${p.name} switched off` : `${p.name} switched on`)}>{p.active ? 'Switch off' : 'Switch on'}</button>
+            </span>)}
+        </div>))}
+      <form className="card inner" onSubmit={add}>
+        <b>Add a person</b>
+        <div className="seg">{['worker', 'manager'].map((k) => <button type="button" key={k} data-testid={'team-kind-' + k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{KIND[k]}</button>)}</div>
+        <input data-testid="team-name" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} />
+        <input data-testid="team-username" placeholder="Username (optional, made from the name)" value={username} onChange={(e) => setUsername(e.target.value)} autoCapitalize="none" />
+        <button className="primary" data-testid="team-add" disabled={busy || name.trim().length < 2}>{busy ? 'Adding…' : `Add ${KIND[kind].toLowerCase()}`}</button>
+      </form>
+    </div>
+  );
+}
+
+export default function SettingsPage({ role }) {
+  return (
+    <>
+      <div className="card"><h3>Appearance</h3><ThemeSwitch /></div>
+      {role === 'owner' && <Team />}
+      <div className="card"><h3>Account</h3><button type="button" data-testid="sign-out" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button></div>
+    </>
+  );
+}

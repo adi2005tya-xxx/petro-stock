@@ -4,6 +4,7 @@ import { useRates } from '../rates.js';
 import { debtPrefs } from './debtPrefs.js';
 import { useBackStep } from '../nav.js';
 import { Avatar, PhotoAvatar, Icon, SignOut } from '../components.jsx';
+import { ThemeSwitch } from '../themeMode.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -160,7 +161,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
           </form>)}
         {msg && <p className="err">{msg}</p>}
         {goAttendance && <button type="button" className="ghost" onClick={goAttendance}>My attendance</button>}
-        {role === 'sales' && <SignOut role={role} />}
+        {role === 'sales' && <><ThemeSwitch /><SignOut role={role} /></>}
       </>) : (<>
         <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>
           <button className="ghost" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>

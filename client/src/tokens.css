@@ -105,3 +105,37 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .success .tick{background:var(--success-text);color:var(--bg)}
 .modalcard,.ccsheet{background:var(--surface);color:var(--text)}
 .theme-toggle{background:rgba(255,255,255,.18);color:var(--on-hero);border:0;min-height:36px;width:36px;padding:0;border-radius:12px;display:grid;place-items:center}
+
+/* ---- top bar: neutral (no company colour band); the company shows only as its logo ---- */
+.appbar{background:var(--surface);color:var(--text);box-shadow:none;border-bottom:1px solid var(--border)}
+.appbar .barname,.appbar .bartitle{color:var(--text)}
+.iconbtn,.theme-toggle,.signicon,.barback{background:var(--surface-raised);color:var(--text);border:1px solid var(--border)}
+.barsteps .dot{background:var(--surface-raised);color:var(--text-muted);border:1px solid var(--border)}
+.barsteps .dot.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.barsteps .dot.done{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent)}
+.barsteps .dot span{background:transparent!important;color:inherit}
+.barsteps .dot.on span{background:transparent!important;color:var(--on-primary)}
+
+/* ---- tanks: a light orange (petrol) and a light blue (diesel), no heavy fill ---- */
+.tank{--tk:var(--chart-3);background:var(--surface-raised)}.tank.Diesel{--tk:var(--chart-4)}
+.tkbadge{fill:var(--surface)}
+
+/* ---- Shifts: small buttons; a shift opens as its own screen ---- */
+.shiftactions{flex-wrap:wrap;justify-content:space-between}
+.shiftactions>button{flex:0 0 auto;min-height:44px;padding:6px 16px;font-size:15px}
+.shiftactions>.primary{min-height:44px}
+.detailtop{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.detailtop>button{flex:0 0 auto;min-height:44px}
+.shiftdetail .shiftbody{max-width:none}
+
+/* ---- dark theme: nothing may stay a light pastel ---- */
+.shiftname{background:var(--warning-bg);color:var(--warning-text)}.shiftname.s2{background:var(--accent-soft);color:var(--accent-text)}
+.tcrow.day{background:var(--warning-bg);color:var(--warning-text)}.tcrow.night{background:var(--accent-soft);color:var(--accent-text)}
+.tkpct{fill:var(--text)}
+.dot.night.on,.dots .dot.night.on{background:var(--chart-4);border-color:var(--chart-4)}.dots .dot.night{border-color:var(--chart-4)}.dots .dot.day{border-color:var(--warning-text)}
+.fdot.Petrol{background:var(--chart-3)}.fdot.Diesel{background:var(--chart-4)}
+.credbox2{display:flex;flex-direction:column;gap:6px;padding:var(--s3);border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent-text);border-radius:14px}
+.credbox2 code{font-weight:800;font-size:18px;user-select:all}
+.teamrow{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);padding:8px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.teamrow.off{opacity:.6}.who2{display:flex;flex-direction:column}.teamact{display:flex;gap:6px}
+.themeswitch{display:flex}.themeswitch button{flex:1}

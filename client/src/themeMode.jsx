@@ -14,3 +14,16 @@ export function useTheme(userKey) {
   const toggle = () => { const n = t === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(who(), n); } catch { /* ignore */ } setT(n); };
   return [t, toggle];
 }
+
+// A light / dark switch that can sit on any screen (it reads and writes the same stored choice as useTheme)
+export function setTheme(t) { try { localStorage.setItem(who(), t); } catch { /* ignore */ } applyTheme(t); }
+export function ThemeSwitch() {
+  const [t, setT] = useState(() => document.documentElement.dataset.theme || currentTheme());
+  const pick = (n) => { setT(n); setTheme(n); };
+  return (
+    <div className="seg themeswitch" role="group" aria-label="Theme">
+      <button type="button" data-testid="theme-light" className={t === 'light' ? 'on' : ''} aria-pressed={t === 'light'} onClick={() => pick('light')}>☀ Light</button>
+      <button type="button" data-testid="theme-dark" className={t === 'dark' ? 'on' : ''} aria-pressed={t === 'dark'} onClick={() => pick('dark')}>☾ Dark</button>
+    </div>
+  );
+}

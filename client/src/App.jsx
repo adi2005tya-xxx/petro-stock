@@ -7,12 +7,12 @@ import Workers from './pages/Workers.jsx';
 import OwnerHome from './owner/Home.jsx';
 import Tally from './owner/Tally.jsx';
 import History from './owner/History.jsx';
-import ConnectRojmel from './owner/ConnectRojmel.jsx';
+import SettingsPage from './pages/SettingsPage.jsx';
 import CashCount from './pages/CashCount.jsx';
 import Attendance from './pages/Attendance.jsx';
 import { Icon, BrandMark } from './components.jsx';
-import { getAuth, clearAuth } from './api.js';
-import { useTheme } from './themeMode.js';
+import { getAuth } from './api.js';
+import { useTheme } from './themeMode.jsx';
 import { useShift } from './rates.js';
 import { Toaster } from './ui.jsx';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
@@ -24,7 +24,7 @@ export default function App() {
   const [auth, setAuth] = useState(getAuth);
   const [tab, setTab] = useState(() => (getAuth()?.role === 'owner' ? 'home' : 'add'));
   const [tallyId, setTallyId] = useState(null);
-  const [theme, toggleTheme] = useTheme(auth && (auth.name || auth.role));
+  useTheme(auth && (auth.name || auth.role));              // applies the saved or system theme; the switch itself is in Settings
   useEffect(() => { if (auth?.role === 'owner' && tab === 'add') setTab('home'); }, [auth, tab]);
   const shift = useShift(tab, !!auth);
   const cfg = useSettings();
@@ -63,7 +63,7 @@ export default function App() {
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
   const tabs = role === 'sales' ? [] : owner
     ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']]
-    : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar']];
+    : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']];
   const barOn = (k) => tab === k;
   return (
     <div className={owner ? 'ownerview' : undefined}>
@@ -71,9 +71,8 @@ export default function App() {
         <div className="barclose"><div className="bartitle">{shift ? `${shortDate(shift.date)} · Shift ${shift.no}` : ' '}</div><div id="bar-extra" /></div>
         <div className="barbrand">
           <BrandMark logo={leftLogo(cfg)} text={type.short} side="l" />
-          <div className="barname" style={{ color: cfg.heading_color, fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
-          <button className="theme-toggle" data-testid="theme-toggle" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggleTheme}>{theme === 'dark' ? '☀' : '☾'}</button>
-          {role !== 'sales' ? <button className="iconbtn signicon" aria-label="Sign out" title="Sign out" onClick={() => { clearAuth(); location.reload(); }}><Icon name="logout" size={20} /></button> : <BrandMark logo={cfg.logo_right} text="" side="r" />}
+          <div className="barname" style={{ fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
+          <BrandMark logo={cfg.logo_right} text="" side="r" />
         </div>
       </header>
       <main>
@@ -83,7 +82,7 @@ export default function App() {
         {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}
         {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}
         {owner && tab === 'hist' && <History />}
-        {owner && tab === 'link' && <ConnectRojmel />}
+        {role !== 'sales' && tab === 'link' && <SettingsPage role={role} />}
         {tab === 'att' && role === 'sales' && <button className="ghost" onClick={() => setTab('add')}>← Back to credit</button>}
         {tab === 'att' && <Attendance role={role} />}
         {owner && tab === 'cust' && <Customers role={role} />}
