@@ -18,7 +18,7 @@ export default function CashCount({ role }) {
   const [who, setWho] = useState(''); const [other, setOther] = useState('');          // who: '' | 'w:<id>' | 'other'
   const [n, setN] = useState({}); const [coins, setCoins] = useState(''); const [note, setNote] = useState('');
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pend, setPend] = useState(cashPending());
-  const [adding, setAdding] = useState(false); const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [by, setBy] = useState(''); const [showF, setShowF] = useState(false); const [open, setOpen] = useState({});
+  const [sel, setSel] = useState(() => new Set()); const [adding, setAdding] = useState(false); const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [by, setBy] = useState(''); const [showF, setShowF] = useState(false); const [open, setOpen] = useState({});
   const refs = useRef([]);
 
   const loadRecs = () => api('shifts?cashcount=list' + (owner ? `&from=${from}&to=${to}&name=${encodeURIComponent(q)}&by=${encodeURIComponent(by)}` : '')).then((r) => setRecs(r.records)).catch(() => {});
@@ -60,6 +60,11 @@ export default function CashCount({ role }) {
     try { await api('shifts', { method: 'POST', body: { action: 'cashcount_cancel', id: r.id, reason } }); loadRecs(); } catch (e) { setErr(e.message); }
   }
 
+  // the owner double-taps a count to add it to the running total, and double-taps again to take it out
+  const toggleSel = (r) => { if (!owner || r.cancelled_at) return; setSel((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; }); };
+  const picked = (recs || []).filter((r) => sel.has(r.id) && !r.cancelled_at);
+  const pickedTotal = picked.reduce((a, r) => a + r.total, 0);
+  const pickedNotes = {}; for (const r of picked) for (const [k, v] of Object.entries(r.denominations || {})) pickedNotes[k] = (pickedNotes[k] || 0) + Number(v);
   const groups = []; for (const r of recs || []) { let g = groups[groups.length - 1]; if (!g || g.day !== r.day) { g = { day: r.day, rows: [] }; groups.push(g); } g.rows.push(r); }
   return (
     <div className="cashcount">
@@ -79,6 +84,7 @@ export default function CashCount({ role }) {
           <label className="lbl" style={{ flex: 2 }}>Counted by<input placeholder="Manager name" value={by} onChange={(e) => setBy(e.target.value)} /></label>
           <button type="button" onClick={() => { setFrom(''); setTo(''); setQ(''); setBy(''); }}>Clear</button>
         </div>)}
+      {owner && recs && recs.length > 0 && !picked.length && <small className="muted">Double-tap a count to select it. The selected counts are added up below.</small>}
       {recs === null && <div className="skel"><i className="card" /><i className="card" /></div>}
       {recs && !recs.length && <div className="card empty" data-testid="cc-empty"><b>💵</b>No cash counts yet.<button className="primary" onClick={() => setAdding(true)}>＋ Add the first count</button></div>}
       {groups.map((g) => (
@@ -86,7 +92,7 @@ export default function CashCount({ role }) {
           <div className="ccdayhead"><b>{dayText(g.day)}</b><span>Day total {rs(g.rows.filter((r) => !r.cancelled_at).reduce((a, r) => a + r.total, 0))}</span></div>
           <div className="cccards">
             {g.rows.map((r) => (
-              <article key={r.id} className={'cccard' + (r.cancelled_at ? ' void' : '')} data-testid="cc-rec">
+              <article key={r.id} className={'cccard' + (r.cancelled_at ? ' void' : '') + (sel.has(r.id) && !r.cancelled_at ? ' picked' : '') + (owner && !r.cancelled_at ? ' selectable' : '')} data-testid="cc-rec" data-id={r.id} aria-pressed={owner && !r.cancelled_at ? sel.has(r.id) : undefined} tabIndex={owner && !r.cancelled_at ? 0 : undefined} onDoubleClick={() => toggleSel(r)} onKeyDown={(e) => { if (e.key === ' ' && e.target === e.currentTarget) { e.preventDefault(); toggleSel(r); } }}>
                 <div className="cc-when">{dayText(r.day)} · {clock(r.created_at)}</div>
                 <h4 className="cc-name">{r.given_by_name}</h4>
                 <div className="cc-spec">
@@ -100,6 +106,12 @@ export default function CashCount({ role }) {
               </article>))}
           </div>
         </section>))}
+
+      {picked.length > 0 && (
+        <div className="ccsum" data-testid="cc-sum" role="status">
+          <div className="ccsum-top"><span>{picked.length} selected</span><b className="num">{'₹' + Number(pickedTotal).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</b><button type="button" className="mini" data-testid="cc-sum-clear" onClick={() => setSel(new Set())}>Clear</button></div>
+          <div className="ccsum-notes">{ROWS.filter((d) => pickedNotes[d]).map((d) => <span key={d}>₹{d} × {pickedNotes[d]}</span>)}{pickedNotes.coins ? <span>Coins ₹{pickedNotes.coins}</span> : null}</div>
+        </div>)}
 
       {adding && (
         <div className="modal ccmodal" onClick={(e) => { if (e.target === e.currentTarget) setAdding(false); }}>

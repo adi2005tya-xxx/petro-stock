@@ -15,10 +15,33 @@ import { getAuth } from './api.js';
 import { useTheme } from './themeMode.jsx';
 import { useShift } from './rates.js';
 import { Toaster } from './ui.jsx';
+import { ThemeSwitch } from './themeMode.jsx';
+import { clearAuth } from './api.js';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
 import { PUMP_TYPES, FONTS, leftLogo } from '../shared/brand.js';
 
 const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
+
+// Phone only: a menu at the top right with Settings, the light/dark mode and Sign out
+function PhoneMenu({ canSettings, goSettings }) {
+  const [open, setOpen] = useState(false); const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const f = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('pointerdown', f); return () => document.removeEventListener('pointerdown', f);
+  }, [open]);
+  return (
+    <div className="phonemenu" ref={box}>
+      <button type="button" className="iconbtn" data-testid="phone-menu" aria-label="Menu" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" size={22} /></button>
+      {open && (
+        <div className="phonemenu-pop" role="menu">
+          {canSettings && <button type="button" role="menuitem" data-testid="menu-settings" onClick={() => { setOpen(false); goSettings(); }}>Settings</button>}
+          <div className="phonemenu-mode"><small>Mode</small><ThemeSwitch /></div>
+          <button type="button" role="menuitem" data-testid="menu-signout" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button>
+        </div>)}
+    </div>
+  );
+}
 
 export default function App() {
   const [auth, setAuth] = useState(getAuth);
@@ -72,7 +95,8 @@ export default function App() {
         <div className="barbrand">
           <BrandMark logo={leftLogo(cfg)} text={type.short} side="l" />
           <div className="barname" style={{ fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
-          <BrandMark logo={cfg.logo_right} text="" side="r" />
+          <span className="brandright"><BrandMark logo={cfg.logo_right} text="" side="r" /></span>
+          <PhoneMenu canSettings={role !== 'sales'} goSettings={() => setTab('link')} />
         </div>
       </header>
       <main>
@@ -94,7 +118,7 @@ export default function App() {
       <Toaster />
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
       {tabs.length > 1 && <nav className="tabbar" aria-label="Main"><div className="tabbar-in">
-        {tabs.map(([k, label, icon]) => <button key={k} className={'tab' + (barOn(k) ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
+        {tabs.map(([k, label, icon]) => <button key={k} className={'tab t-' + k + (barOn(k) ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
       </div></nav>}
     </div>
   );

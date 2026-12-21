@@ -37,7 +37,7 @@ export default function Customers({ role }) {
           <span className="remind-t"><b>📌 Reminder</b><button type="button" className="remind-x" aria-label="Dismiss" onClick={() => setHideRemind(true)}>✕</button></span>
           <span className="remind-l">{reminders.map((c) => <button key={c.id} type="button" onClick={() => setOpen(c)}>{c.name} <b>{inr(c.balance)}</b></button>)}</span>
         </div>)}
-      {sum && (
+      {sum && role === 'owner' && (
         <div className="tiles">
           <div className="card tile debt"><small>Debt today</small><b>{inr(sum.debt_today)}</b><small>{sum.debt_litres_today} L</small></div>
           <div className="card tile paid"><small>Paid today</small><b>{inr(sum.cash_today + sum.online_today)}</b><small>cash {inr(sum.cash_today)} · online {inr(sum.online_today)}</small></div>
