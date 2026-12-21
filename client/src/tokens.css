@@ -1,0 +1,107 @@
+/* ===== Light / dark theme: the ONE place colours are defined =====
+   Light is the default. Dark is applied with data-theme="dark" on <html> (the user's choice, or the phone's setting on first launch).
+   Components use only these variables (or the old names mapped below); no colour is written inside a component rule. */
+:root{
+  --bg:#F3F5F4; --surface:#FFFFFF; --surface-raised:#EEF2F1; --border:#E2E8E6;
+  --primary:#12403F; --primary-pressed:#0B2E2D; --on-primary:#FFFFFF;
+  --hero:#12403F; --on-hero:#FFFFFF; --on-hero-muted:#A7D8D2;
+  --accent:#14B8A6; --accent-soft:#DDF3F0; --accent-text:#0F5F58;
+  --text:#0F1A1A; --text-muted:#5B6B6A; --text-faint:#94A3A2;
+  --success-text:#15803D; --success-bg:#DCFCE7;
+  --warning-text:#B45309; --warning-bg:#FEF3C7;
+  --danger-text:#B91C1C; --danger-bg:#FEE2E2;        /* was #DC2626: 3.95:1 on danger-bg, now 5.3:1 */
+  --neutral-text:#475569; --neutral-bg:#F1F5F9;
+  --chart-1:#2DD4BF; --chart-2:#8B5CF6; --chart-3:#FB923C; --chart-4:#3B82F6; --chart-5:#A3E635;
+  --fuel-petrol:#C2410C; --fuel-diesel:#1E3A8A;                       /* the two fuels keep their identity colours */
+  color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0E1145; --surface:#1A1F5E; --surface-raised:#252B73; --border:#343B8A;
+  --primary:#4FE3D1; --primary-pressed:#34C9B8; --on-primary:#0E1145;
+  --hero:#2563EB; --on-hero:#FFFFFF; --on-hero-muted:#EEF3FF;
+  --accent:#4FE3D1; --accent-soft:#12404F; --accent-text:#4FE3D1;
+  --text:#FFFFFF; --text-muted:#A5ADD8; --text-faint:#6B73A8;
+  --success-text:#3DDC97; --success-bg:#103B3A;
+  --warning-text:#FBBF24; --warning-bg:#3D3420;
+  --danger-text:#F87171; --danger-bg:#3F1D33;
+  --neutral-text:#A5ADD8; --neutral-bg:#252B73;
+  --fuel-petrol:#FB923C; --fuel-diesel:#7C9BFF;
+  color-scheme:dark;
+}
+
+/* the older names used all over the app now read from the tokens above */
+:root{
+  --surface-2:var(--surface-raised); --muted:var(--text-muted); --line:var(--border);
+  --brand:var(--primary); --brand-700:var(--primary-pressed); --brand-2:var(--primary); --brand-50:var(--accent-soft); --brand-100:var(--accent-soft);
+  --danger:var(--danger-text); --danger-50:var(--danger-bg); --ok:var(--success-text); --amber:var(--warning-text); --amber-50:var(--warning-bg);
+  --petrol:var(--fuel-petrol); --diesel:var(--fuel-diesel); --radius:16px; --shadow:none;
+  --st-ok:var(--success-text); --st-ok-bg:var(--success-bg); --st-warn:var(--warning-text); --st-warn-bg:var(--warning-bg);
+  --st-bad:var(--danger-text); --st-bad-bg:var(--danger-bg); --st-idle:var(--neutral-text); --st-idle-bg:var(--neutral-bg);
+}
+:root[data-fuel]{--brand:var(--primary);--brand-700:var(--primary-pressed);--brand-2:var(--primary);--brand-50:var(--accent-soft);--brand-100:var(--accent-soft)}   /* the fuel screens no longer recolour the buttons */
+body{background:var(--bg);color:var(--text)}
+
+/* ---- cards: surface, 16px radius, no shadow ---- */
+.card,.tile,.ccard,.cccard,.nowcard,.ratecard,.tw,.subcard{box-shadow:none}
+.card{background:var(--surface);border-color:var(--border);border-radius:16px}
+.card.inner{background:var(--surface-raised)}
+
+/* ---- buttons: exactly one primary per screen; the rest are plain with a border ---- */
+button{background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px}
+.primary,.xb.primary{background:var(--primary);color:var(--on-primary);border:0;border-radius:14px;box-shadow:none;min-height:52px}
+.primary:active{background:var(--primary-pressed)}
+.primary:disabled{background:var(--primary);opacity:.45}
+.ghost,.btnlink{background:transparent;border:0;color:var(--accent-text)}
+
+/* ---- inputs and keypad keys ---- */
+input,select,textarea{background:var(--surface-raised);color:var(--text);border:1px solid var(--border);border-radius:12px}
+input::placeholder,textarea::placeholder{color:var(--text-muted)}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:none;outline:2px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+.keypad button{background:var(--surface-raised);color:var(--text);border:1px solid var(--border)}
+
+/* ---- chips, tabs and segmented controls: unselected quiet, selected accent ---- */
+.chip,.chipsrow button,.loadchips button,.seg button,.rj-chip,.tab{background:var(--surface);color:var(--text-muted);border:1px solid var(--border);border-radius:999px}
+:root[data-theme="dark"] .chip,:root[data-theme="dark"] .chipsrow button,:root[data-theme="dark"] .loadchips button,:root[data-theme="dark"] .seg button{background:transparent}
+.chipsrow button.on,.loadchips button.on,.seg button.on,.chip.on{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent)}
+.seg{background:transparent;border:0;gap:6px}
+.seg button.fuelbtn[data-f=Petrol]{--fc:var(--fuel-petrol)}.seg button.fuelbtn[data-f=Diesel]{--fc:var(--fuel-diesel)}
+.seg button.fuelbtn.on{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent);box-shadow:none}
+
+/* ---- status chips: background + text colour, always an icon and a word ---- */
+.badge{background:var(--neutral-bg);color:var(--neutral-text)}.badge.ok{background:var(--success-bg);color:var(--success-text)}
+.badge.warn{background:var(--warning-bg);color:var(--warning-text)}.badge.bad{background:var(--danger-bg);color:var(--danger-text)}
+.warnbox{background:var(--warning-bg);color:var(--warning-text);border:0}.warnbox.bad{background:var(--danger-bg);color:var(--danger-text)}
+.err{color:var(--danger-text)}.pos{color:var(--success-text)}.neg{color:var(--danger-text)}.muted,small.muted{color:var(--text-muted)}
+
+/* ---- money: owed in red, payments in green, the rest in normal text ---- */
+.er-amt,.tot.neg,.ccard-main .tot.neg{color:var(--danger-text)}.tot.pos{color:var(--success-text)}
+
+/* ---- the single hero card of a screen ---- */
+.hero{background:var(--hero);color:var(--on-hero);border:0;border-radius:16px;padding:var(--s3)}
+.hero small,.hero .muted{color:var(--on-hero-muted)}
+.nowcard{background:var(--warning-bg);border-color:var(--warning-text)}.nowcard.done{background:var(--success-bg);border-color:var(--success-text)}
+
+/* ---- bottom navigation ---- */
+.tabbar{background:var(--surface);border-top:1px solid var(--border);box-shadow:none}
+.tab{background:transparent;border:0;border-radius:14px;color:var(--text-muted)}      /* inactive nav: text-muted (text-faint is only 2.6:1) */
+.tab.on{background:transparent;color:var(--primary)}
+:root[data-theme="dark"] .tab.on{color:var(--primary)}
+.ownerview .tabbar{background:var(--surface);border-right:1px solid var(--border)}
+.ownerview .tab.on{background:var(--accent-soft);color:var(--accent-text)}
+
+/* ---- charts: accent line/bars with a fade, categories in chart-1..5, grid in border ---- */
+.barfill{background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 0%,transparent))}
+.bars{border-bottom:1px solid var(--border)}
+.tile.petrol,.tile.Petrol{border-left-color:var(--chart-3)}.tile.diesel,.tile.Diesel{border-left-color:var(--chart-4)}
+
+/* ---- rows, dividers ---- */
+.rowbtn,.entryrow2,.kv,.dayrow,.ccdayhead,.ccrec{border-color:var(--border)}
+.stockbox,.display{background:var(--accent-soft);border-color:var(--border)}
+.big-num{color:var(--text)}
+.toast{background:var(--surface-raised);color:var(--text);border:1px solid var(--border)}
+.toast.ok{background:var(--success-bg);color:var(--success-text)}.toast.bad{background:var(--danger-bg);color:var(--danger-text)}.toast.warn{background:var(--warning-bg);color:var(--warning-text)}
+.skel i{background:linear-gradient(90deg,var(--surface-raised) 25%,var(--surface) 37%,var(--surface-raised) 63%);background-size:400% 100%}
+.st.ok{background:var(--success-bg);color:var(--success-text)}.st.warn{background:var(--warning-bg);color:var(--warning-text)}.st.bad{background:var(--danger-bg);color:var(--danger-text)}.st.idle{background:var(--neutral-bg);color:var(--neutral-text)}
+.success .tick{background:var(--success-text);color:var(--bg)}
+.modalcard,.ccsheet{background:var(--surface);color:var(--text)}
+.theme-toggle{background:rgba(255,255,255,.18);color:var(--on-hero);border:0;min-height:36px;width:36px;padding:0;border-radius:12px;display:grid;place-items:center}

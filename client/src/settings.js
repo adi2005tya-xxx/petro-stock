@@ -10,7 +10,8 @@ const listeners = new Set();
 export function applySettings(s) {
   current = mergeSettings(s);
   const root = document.documentElement;
-  for (const [k, v] of Object.entries(themeVars(current))) root.style.setProperty(k, v);
+  // only the header colours come from the pump's company; every other colour comes from the light/dark theme (tokens.css)
+  for (const [k, v] of Object.entries(themeVars(current))) if (k === '--bar-1' || k === '--bar-2') root.style.setProperty(k, v);
   listeners.forEach((f) => f(current));
 }
 applySettings(current);

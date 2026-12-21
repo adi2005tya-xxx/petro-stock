@@ -12,6 +12,7 @@ import CashCount from './pages/CashCount.jsx';
 import Attendance from './pages/Attendance.jsx';
 import { Icon, BrandMark } from './components.jsx';
 import { getAuth, clearAuth } from './api.js';
+import { useTheme } from './themeMode.js';
 import { useShift } from './rates.js';
 import { Toaster } from './ui.jsx';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
@@ -23,6 +24,7 @@ export default function App() {
   const [auth, setAuth] = useState(getAuth);
   const [tab, setTab] = useState(() => (getAuth()?.role === 'owner' ? 'home' : 'add'));
   const [tallyId, setTallyId] = useState(null);
+  const [theme, toggleTheme] = useTheme(auth && (auth.name || auth.role));
   useEffect(() => { if (auth?.role === 'owner' && tab === 'add') setTab('home'); }, [auth, tab]);
   const shift = useShift(tab, !!auth);
   const cfg = useSettings();
@@ -70,6 +72,7 @@ export default function App() {
         <div className="barbrand">
           <BrandMark logo={leftLogo(cfg)} text={type.short} side="l" />
           <div className="barname" style={{ color: cfg.heading_color, fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
+          <button className="theme-toggle" data-testid="theme-toggle" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title={theme === 'dark' ? 'Light theme' : 'Dark theme'} onClick={toggleTheme}>{theme === 'dark' ? '☀' : '☾'}</button>
           {role !== 'sales' ? <button className="iconbtn signicon" aria-label="Sign out" title="Sign out" onClick={() => { clearAuth(); location.reload(); }}><Icon name="logout" size={20} /></button> : <BrandMark logo={cfg.logo_right} text="" side="r" />}
         </div>
       </header>
