@@ -127,7 +127,6 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         <h3>📴 Saved on this phone</h3><p>{inr(saved.amount)} for {saved.name} will be sent when the internet is back.</p></>) : (<>
         <div className="okmark"><Icon name="check" size={42} /></div><h2>Saved</h2>
         <p><b>{saved.name}</b> · {saved.kind === 'debt' ? 'credit sale' : 'payment'} {inr(saved.amount)}</p>
-        <p className="bal">{saved.balance > 0 ? `${saved.name} owes ${inr(saved.balance)}` : saved.balance < 0 ? `Advance of ${inr(-saved.balance)}` : 'No balance'}</p>
         {undoLeft > 0 && <button onClick={undo}>↩ Undo ({undoLeft}s)</button>}</>)}
       {msg && <p className="err">{msg}</p>}
       <button className="primary big" onClick={again}>+ Add another</button>
@@ -146,7 +145,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         <input className="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
         {loadErr && <p className="err">{loadErr}</p>}
         <div className="chips">
-          {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span>{c.balance > 0 && <small>{c.balance >= 1e5 ? inrShort(c.balance) : inr(c.balance)}</small>}</button>)}
+          {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span></button>)}
           <button className="chip add" onClick={() => setNn({ name: q, phone: '' })}>New customer</button>
         </div>
         {nn && (
@@ -163,7 +162,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         {goAttendance && <button type="button" className="ghost" onClick={goAttendance}>My attendance</button>}
         {role === 'sales' && <><ThemeSwitch /><SignOut role={role} /></>}
       </>) : (<>
-        <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b>{cust.balance > 0 && <small> owes {inr(cust.balance)}</small>}</span>
+        <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b></span>
           <button className="ghost" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>
 
         {kind === 'debt' && (<div className="two">
