@@ -12,20 +12,23 @@
   --danger-text:#B91C1C; --danger-bg:#FEE2E2;        /* was #DC2626: 3.95:1 on danger-bg, now 5.3:1 */
   --neutral-text:#475569; --neutral-bg:#F1F5F9;
   --chart-1:#2DD4BF; --chart-2:#8B5CF6; --chart-3:#FB923C; --chart-4:#3B82F6; --chart-5:#A3E635;
+  --hero-2:#0B2E2D;
   --fuel-petrol:#C2410C; --fuel-diesel:#1E3A8A;                       /* the two fuels keep their identity colours */
   color-scheme:light;
 }
 :root[data-theme="dark"]{
-  --bg:#0E1145; --surface:#1A1F5E; --surface-raised:#252B73; --border:#343B8A;
-  --primary:#4FE3D1; --primary-pressed:#34C9B8; --on-primary:#0E1145;
-  --hero:#2563EB; --on-hero:#FFFFFF; --on-hero-muted:#EEF3FF;
-  --accent:#4FE3D1; --accent-soft:#12404F; --accent-text:#4FE3D1;
-  --text:#FFFFFF; --text-muted:#A5ADD8; --text-faint:#6B73A8;
-  --success-text:#3DDC97; --success-bg:#103B3A;
-  --warning-text:#FBBF24; --warning-bg:#3D3420;
-  --danger-text:#F87171; --danger-bg:#3F1D33;
-  --neutral-text:#A5ADD8; --neutral-bg:#252B73;
-  --fuel-petrol:#FB923C; --fuel-diesel:#7C9BFF;
+  /* near-black with a cool blue tint, charcoal cards, steel-blue accents (the reference design) */
+  --bg:#0A0B0F; --surface:#14161C; --surface-raised:#1C1F27; --border:#262A33;
+  --primary:#7FA8F5; --primary-pressed:#6B94E0; --on-primary:#0A0B0F;
+  --hero:#2B4B73; --hero-2:#1B3350; --on-hero:#FFFFFF; --on-hero-muted:#C3D4EA;
+  --accent:#7FA8F5; --accent-soft:#1D2A3F; --accent-text:#9CBDFA;
+  --text:#F2F4F8; --text-muted:#9AA3B5; --text-faint:#6B7385;
+  --success-text:#4ADE9A; --success-bg:#10281E;
+  --warning-text:#FBBF24; --warning-bg:#33290F;
+  --danger-text:#F87171; --danger-bg:#3A1B1E;
+  --neutral-text:#9AA3B5; --neutral-bg:#1C1F27;
+  --chart-1:#BFD7FF; --chart-2:#7FA8F5; --chart-3:#5C7FA8; --chart-4:#3F5A7D; --chart-5:#2B405C;
+  --fuel-petrol:#FB923C; --fuel-diesel:#7FA8F5;
   color-scheme:dark;
 }
 
@@ -139,3 +142,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .teamrow{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);padding:8px 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
 .teamrow.off{opacity:.6}.who2{display:flex;flex-direction:column}.teamact{display:flex;gap:6px}
 .themeswitch{display:flex}.themeswitch button{flex:1}
+
+/* ---- dark theme finish: soft glass cards, steel-blue hero, quiet raised keys ---- */
+:root[data-theme="dark"] .card{background:linear-gradient(180deg,color-mix(in srgb,var(--text) 3%,var(--surface)),var(--surface))}
+:root[data-theme="dark"] .hero{background:linear-gradient(145deg,var(--hero),var(--hero-2));border:1px solid var(--border)}
+:root[data-theme="dark"] .primary{background:linear-gradient(160deg,var(--primary),var(--primary-pressed));color:var(--on-primary)}
+:root[data-theme="dark"] .tab.on{color:var(--accent-text)}
+:root[data-theme="dark"] .keypad button,:root[data-theme="dark"] input,:root[data-theme="dark"] select{background:var(--surface-raised);border-color:var(--border)}
+:root[data-theme="dark"] .barfill{background:linear-gradient(180deg,var(--chart-1),color-mix(in srgb,var(--chart-1) 0%,transparent))}
+:root[data-theme="dark"] .tank{--tk:var(--fuel-petrol)}:root[data-theme="dark"] .tank.Diesel{--tk:var(--fuel-diesel)}
+:root[data-theme="dark"] .appbar{background:var(--bg);border-bottom-color:var(--border)}

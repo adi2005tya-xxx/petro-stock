@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { fmtDate, fmtR, fmtL, fmtSigned, signClass } from '../close/fmt.js';
-import { SignOut } from '../components.jsx';
+
 import { TANKS } from '../config.js';
 
 const short = (n) => { n = Number(n) || 0; const a = Math.abs(n); return (n < 0 ? '−' : '') + '₹' + (a >= 1e7 ? (a / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? (a / 1e5).toFixed(2) + ' L' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'k' : Math.round(a)); };
@@ -107,7 +107,6 @@ export default function OwnerHome({ role, goTally }) {
         {!d.shortages.length && <p className="muted" style={{ margin: 0 }}>Appears once you have tallied a shift.</p>}
         {d.shortages.map((w) => <div key={w.name} className="kv"><span>{w.name}<small className="muted"> · {w.shifts} shift{w.shifts === 1 ? '' : 's'}</small></span><b className={signClass(w.diff)}>{fmtSigned(w.diff)}</b></div>)}
       </div>
-      <div className="dsign"><SignOut role={role} /></div>
     </div>
   );
 }
