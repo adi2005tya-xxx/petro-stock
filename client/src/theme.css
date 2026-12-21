@@ -11,21 +11,10 @@
   --st-bad:#c62828; --st-bad-bg:#fdecea;                             /* error / blocked */
   --st-idle:#5b6770; --st-idle-bg:#eef1f3;                           /* not started */
 }
-body{font-size:var(--fs-body);background:#f6f7f8}
-h2{font-size:22px}h3{font-size:var(--fs-title);font-weight:700}h4{font-size:var(--fs-body)}
-small,.muted small,.badge,.fuel,.mini,.warnbox,.calcline,.stockbox small,.kv,.rowbtn,.chip,.scanchip{font-size:var(--fs-small)}
-main{padding:var(--s3) var(--s3) 112px;gap:var(--s3)}
-.card{padding:var(--s3);gap:var(--s3);border-radius:16px;box-shadow:none;border:1px solid #e4e7ea}
-input,select,textarea{font-size:var(--fs-body);min-height:var(--tap);padding:var(--s2) 12px}
-button{font-size:var(--fs-body);min-height:var(--tap);padding:var(--s2) var(--s3)}
-.mini{min-height:var(--tap);padding:var(--s2) 12px;font-size:var(--fs-label)}
-.big,.primary.big{min-height:var(--btn-primary-h);font-size:18px;width:100%}
-.primary{min-height:var(--btn-primary-h)}
-.tab{font-size:12px;min-height:56px}.tab svg{width:24px;height:24px}
-.kv b,.big-num,.stockbox b,.ratecard b,.er-amt,.tot{font-size:var(--fs-num)}
-.stepper .dot{min-height:var(--tap);height:var(--tap)}
-.wizbar button{min-height:var(--btn-primary-h);font-size:17px}
-.keypad button{min-height:56px}
+/* Sizes stay as they were (compact). Only the main buttons are made easy to hit. */
+.big,.primary.big{min-height:var(--btn-primary-h)}
+.wizbar .primary{min-height:var(--btn-primary-h);font-size:17px}
+.tab{font-size:12px}
 
 /* status chip: colour + icon + word, never colour alone */
 .st{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-weight:700;font-size:var(--fs-label);line-height:1.3}
