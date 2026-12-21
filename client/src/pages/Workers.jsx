@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { SignOut } from '../components.jsx';
+import Attendance from './Attendance.jsx';
 
 const ROLE = { salesperson: 'Salesperson', manager: 'Manager', other: 'Other' };
 
@@ -8,12 +8,15 @@ export default function Workers({ role }) {
   const [list, setList] = useState(null);
   const [f, setF] = useState({ name: '', phone: '', role: 'salesperson' });
   const [err, setErr] = useState('');
+  const [view, setView] = useState('people');             // people | attendance
   const load = () => api('workers').then((d) => setList(d.workers)).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   async function add(e) { e.preventDefault(); setErr(''); try { await api('workers', { method: 'POST', body: f }); setF({ name: '', phone: '', role: 'salesperson' }); load(); } catch (x) { setErr(x.message); } }
   async function toggle(w) { try { await api('workers', { method: 'PATCH', body: { id: w.id, active: !w.active } }); load(); } catch (x) { setErr(x.message); } }
   return (
     <>
+      <div className="seg" role="tablist" aria-label="Workers"><button role="tab" data-testid="workers-people" className={view === 'people' ? 'on' : ''} onClick={() => setView('people')}>Workers</button><button role="tab" data-testid="workers-attendance" className={view === 'attendance' ? 'on' : ''} onClick={() => setView('attendance')}>Attendance</button></div>
+      {view === 'attendance' ? <Attendance role={role} /> : (<>
       <form className="card" onSubmit={add}>
         <h3>Add a worker</h3>
         <input required placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
@@ -32,7 +35,7 @@ export default function Workers({ role }) {
             <button className="mini" onClick={() => toggle(w)}>{w.active ? 'Remove' : 'Bring back'}</button>
           </div>))}
       </div>
-      <SignOut role={role} />
+      </>)}
     </>
   );
 }
