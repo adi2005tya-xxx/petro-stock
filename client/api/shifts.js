@@ -44,6 +44,13 @@ export default async function handler(req, res) {
         const rows = (await query(`SELECT a.action, a.reason, a.role, a.at, to_char(s.shift_date,'YYYY-MM-DD') AS date, s.shift_no AS no FROM shift_audit a JOIN shifts s ON s.id=a.shift_id WHERE a.action IN ('unlock','meter_reset') ORDER BY a.id DESC LIMIT 100`)).rows;
         return res.json({ changes: rows });
       }
+      if (req.query.meterlog) {                 // the owner's list of past meter readings (the photo itself is fetched one at a time with ?photo=)
+        if (user.role !== 'owner') return fail(res, 'Only the owner can see past meter readings', 403);
+        const rows = (await query(`SELECT m.shift_id, m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.source, (m.photo IS NOT NULL) AS has_photo, m.reset_reason, w.name AS worker, to_char(s.shift_date,'YYYY-MM-DD') AS date, s.shift_no AS no
+          FROM shift_meters m JOIN shifts s ON s.id=m.shift_id LEFT JOIN workers w ON w.id=m.worker_id WHERE m.closing IS NOT NULL ORDER BY s.shift_date DESC, s.shift_no DESC, m.nozzle_id LIMIT 120`)).rows;
+        const nm = Object.fromEntries(NOZZLES.map((n) => [n.id, n.label || n.name || ('Meter ' + n.id)]));
+        return res.json({ readings: rows.map((r) => ({ ...r, meter: nm[r.nozzle_id] })) });
+      }
       if (req.query.photo) {                    // the photo kept with one meter reading
         const r = (await query('SELECT photo FROM shift_meters WHERE shift_id=$1 AND nozzle_id=$2', [Number(req.query.shift), Number(req.query.nozzle)])).rows[0];
         return r && r.photo ? res.json({ photo: r.photo }) : fail(res, 'No photo', 404);

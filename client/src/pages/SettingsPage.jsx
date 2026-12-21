@@ -20,6 +20,25 @@ function Changes() {
   );
 }
 
+function Readings() {
+  const [list, setList] = useState(null); const [pic, setPic] = useState(null);
+  useEffect(() => { api('shifts?meterlog=1').then((r) => setList(r.readings)).catch(() => setList([])); }, []);
+  async function show(r) {
+    setPic({ r, src: null });
+    try { const x = await api(`shifts?photo=1&shift=${r.shift_id}&nozzle=${r.nozzle_id}`); setPic({ r, src: x.photo }); } catch { setPic({ r, src: '' }); }
+  }
+  return (
+    <div className="card"><h3>Past meter readings</h3>
+      <small className="muted">Closing readings with the photo captured by the scanner.</small>
+      {!list ? <p className="muted">Loading…</p> : !list.length ? <p className="muted">No readings yet.</p> : list.map((r) => (
+        <div key={r.shift_id + '-' + r.nozzle_id} className="chg"><b>{r.meter}</b> · {r.date} Shift {r.no}<div>{r.opening ?? '—'} → <b>{r.closing}</b><small className="muted"> · {r.source === 'scan' ? 'scanned' : 'typed'}{r.worker ? ' · ' + r.worker : ''}{r.reset_reason ? ' · reset: ' + r.reset_reason : ''}</small>
+          {r.has_photo && <> <button type="button" className="mini" onClick={() => show(r)}>📷 Photo</button></>}</div></div>
+      ))}
+      {pic && <div className="photomodal" onClick={() => setPic(null)}><div className="card" onClick={(e) => e.stopPropagation()}><b>{pic.r.meter} · {pic.r.date} Shift {pic.r.no}</b>{pic.src === null ? <p className="muted">Loading…</p> : pic.src ? <img src={pic.src} alt="Meter reading" style={{ width: '100%', borderRadius: 10 }} /> : <p className="err">Photo not available</p>}<button type="button" onClick={() => setPic(null)}>Close</button></div></div>}
+    </div>
+  );
+}
+
 function Team() {
   const [people, setPeople] = useState(null); const [err, setErr] = useState('');
   const [kind, setKind] = useState('worker'); const [name, setName] = useState(''); const [username, setUsername] = useState(''); const [busy, setBusy] = useState(false);
@@ -74,6 +93,7 @@ export default function SettingsPage({ role }) {
       <div className="card"><h3>Appearance</h3><ThemeSwitch /></div>
       {role === 'owner' && <Team />}
       {role === 'owner' && <Changes />}
+      {role === 'owner' && <Readings />}
       <div className="card"><h3>Account</h3><button type="button" data-testid="sign-out" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button></div>
     </>
   );
