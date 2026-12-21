@@ -14,6 +14,7 @@ export default async function handler(req, res) {
       return res.json({ charts });
     }
     if (req.method === 'POST') {
+      if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change the dip chart' });      // managers can read it for the dip step but not change it
       const { tank, text } = req.body || {};
       if (!TANKS.some((t) => t.id === tank)) return res.status(400).json({ error: 'Unknown tank' });
       const rows = new Map();                                          // dip -> [litres, diff|null]

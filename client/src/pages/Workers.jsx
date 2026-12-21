@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import ChartEditor from '../close/ChartEditor.jsx';
 import { SignOut } from '../components.jsx';
 
 const ROLE = { salesperson: 'Salesperson', manager: 'Manager', other: 'Other' };
@@ -33,7 +32,6 @@ export default function Workers({ role }) {
             <button className="mini" onClick={() => toggle(w)}>{w.active ? 'Remove' : 'Bring back'}</button>
           </div>))}
       </div>
-      <ChartEditor />
       <SignOut role={role} />
     </>
   );
