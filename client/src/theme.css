@@ -88,3 +88,5 @@
   .dash .nowcard{flex-direction:row;flex-wrap:wrap;align-items:center;gap:var(--s3)}
   .dash .nowcard .rowbtn{flex:1 1 220px}.dash .nowcard .primary{flex:0 0 auto;width:auto;padding:0 var(--s4)}
 }
+.cchead{gap:var(--s2)}.cchead>div:first-child{margin-right:auto}.ccfilterbtn{min-height:44px;padding:0 var(--s3)}
+.shiftactions>button{flex:1 1 200px}

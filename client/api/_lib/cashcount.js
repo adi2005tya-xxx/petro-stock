@@ -73,6 +73,8 @@ export async function ccList(user, q) {
   if (user.role === 'owner') {
     if (/^\d{4}-\d{2}-\d{2}$/.test(q.from || '')) { vals.push(q.from); where.push(`${istDay()} >= $${vals.length}`); }
     if (/^\d{4}-\d{2}-\d{2}$/.test(q.to || '')) { vals.push(q.to); where.push(`${istDay()} <= $${vals.length}`); }
+    const by = String(q.by || '').trim().slice(0, 40);
+    if (by) { vals.push('%' + by.toLowerCase() + '%'); where.push(`lower(counted_by_name) LIKE $${vals.length}`); }
     const nm = String(q.name || '').trim().slice(0, 40);
     if (nm) { vals.push('%' + nm.toLowerCase() + '%'); where.push(`lower(given_by_name) LIKE $${vals.length}`); }
   } else {

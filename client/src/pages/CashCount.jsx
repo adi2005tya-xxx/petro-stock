@@ -18,12 +18,12 @@ export default function CashCount({ role }) {
   const [who, setWho] = useState(''); const [other, setOther] = useState('');          // who: '' | 'w:<id>' | 'other'
   const [n, setN] = useState({}); const [coins, setCoins] = useState(''); const [note, setNote] = useState('');
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pend, setPend] = useState(cashPending());
-  const [adding, setAdding] = useState(false); const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [open, setOpen] = useState({});
+  const [adding, setAdding] = useState(false); const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [by, setBy] = useState(''); const [showF, setShowF] = useState(false); const [open, setOpen] = useState({});
   const refs = useRef([]);
 
-  const loadRecs = () => api('shifts?cashcount=list' + (owner ? `&from=${from}&to=${to}&name=${encodeURIComponent(q)}` : '')).then((r) => setRecs(r.records)).catch(() => {});
+  const loadRecs = () => api('shifts?cashcount=list' + (owner ? `&from=${from}&to=${to}&name=${encodeURIComponent(q)}&by=${encodeURIComponent(by)}` : '')).then((r) => setRecs(r.records)).catch(() => {});
   useEffect(() => { api('shifts?cashcount=meta').then((m2) => { setMeta(m2); try { localStorage.setItem(META, JSON.stringify(m2)); } catch { /* ignore */ } }).catch(() => {}); }, []);
-  useEffect(() => { loadRecs(); }, [from, to, q]);                       // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadRecs(); }, [from, to, q, by]);                      // eslint-disable-line react-hooks/exhaustive-deps
   async function sync() { if (!cashPending()) return; const r = await flushCash(); setPend(r.left); if (r.sent) { setMsg(`${r.sent} saved offline count${r.sent === 1 ? ' was' : 's were'} sent.`); loadRecs(); } }
   useEffect(() => { sync(); window.addEventListener('online', sync); return () => window.removeEventListener('online', sync); }, []);      // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -65,16 +65,19 @@ export default function CashCount({ role }) {
     <div className="cashcount">
       <div className="cchead">
         <div><h3 style={{ margin: 0 }}>Cash count</h3><small className="muted">{owner ? 'Every count that was saved' : "Your counts of today"}</small></div>
+        {owner && <button type="button" className="ccfilterbtn" data-testid="cc-filter" aria-expanded={showF} onClick={() => setShowF(!showF)}>Filter{(from || to || q || by) ? ' ●' : ''}</button>}
         <button type="button" className="ccplus" data-testid="cc-add" aria-label="Add a cash count" title="Add a cash count" onClick={() => { setAdding(true); setMsg(''); setErr(''); }}>＋</button>
       </div>
       {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
       {msg && !adding && <p className="ccok" role="status">✓ {msg}</p>}
 
-      {owner && (
+      {owner && showF && (
         <div className="row ccfilter">
           <label className="lbl">From<input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></label>
           <label className="lbl">To<input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></label>
-          <label className="lbl" style={{ flex: 2 }}>Name<input placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <label className="lbl" style={{ flex: 2 }}>Given by<input placeholder="Search a name" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+          <label className="lbl" style={{ flex: 2 }}>Counted by<input placeholder="Manager name" value={by} onChange={(e) => setBy(e.target.value)} /></label>
+          <button type="button" onClick={() => { setFrom(''); setTo(''); setQ(''); setBy(''); }}>Clear</button>
         </div>)}
       {recs === null && <div className="skel"><i className="card" /><i className="card" /></div>}
       {recs && !recs.length && <div className="card empty" data-testid="cc-empty"><b>💵</b>No cash counts yet.<button className="primary" onClick={() => setAdding(true)}>＋ Add the first count</button></div>}

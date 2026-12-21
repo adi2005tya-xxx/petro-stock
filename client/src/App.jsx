@@ -60,7 +60,7 @@ export default function App() {
   const owner = role === 'owner';
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
   const tabs = role === 'sales' ? [] : owner
-    ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['hist', 'History', 'history'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']]
+    ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']]
     : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['work', 'Workers', 'user'], ['att', 'Attendance', 'calendar']];
   const barOn = (k) => tab === k;
   return (
@@ -75,7 +75,7 @@ export default function App() {
       </header>
       <main>
         {owner && tab === 'home' && <OwnerHome role={role} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
-        {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} />}
+        {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} goClose={() => setTab('close')} />}
         {owner && tab === 'close' && <Close role="ledger" goTab={setTab} />}
         {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}
         {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}

@@ -63,8 +63,8 @@ function ShiftCard({ s, open, onToggle, reload, onEdit }) {
   );
 }
 
-export default function Tally({ initialId, onChanged, goEdit }) {
-  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState(''); const [more, setMore] = useState(10);
+export default function Tally({ initialId, onChanged, goEdit, goClose }) {
+  const [p, setP] = useState(null); const [sel, setSel] = useState(null); const [err, setErr] = useState(''); const [more, setMore] = useState(10); const [showDone, setShowDone] = useState(false);
   const loadP = (n = more) => api('shifts?pending=1&done=' + n).then((x) => { setP(x); setErr(''); return x; }).catch((e) => { setErr(e.message); return null; });
   useEffect(() => { loadP().then((x) => { if (!x) return; const all = [...x.pending, ...x.done]; const pick = initialId && all.find((s) => s.id === initialId); setSel(pick ? pick.key : null); }); }, []);      // nothing opens by itself   // eslint-disable-line react-hooks/exhaustive-deps
   if (!p) return err ? <div className="card"><p className="err">{err}</p></div> : <div className="skel"><i className="card" /><i className="card" /><i className="card" /></div>;
@@ -76,6 +76,10 @@ export default function Tally({ initialId, onChanged, goEdit }) {
   return (
     <div className="shiftlist">
       <div className="step tallytitle"><h3 style={{ margin: 0 }}>Shifts</h3></div>
+      <div className="row shiftactions">
+        {goClose && <button className="primary" data-testid="shifts-close" onClick={goClose}>Close shift</button>}
+        <button data-testid="shifts-done-toggle" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide completed and download' : `Completed and download (${p.done_total ?? p.done.length})`}</button>
+      </div>
       {err && <div className="warnbox bad">{err}</div>}
 
       <div className="step tallytitle"><h4 style={{ margin: 0 }}>Latest</h4>{latest.length > 0 && <span className="badge warn">{latest.length} to confirm</span>}</div>
@@ -83,12 +87,14 @@ export default function Tally({ initialId, onChanged, goEdit }) {
       {latest.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} onEdit={goEdit} />)}
       {!latest.length && <div className="card empty" data-testid="latest-empty"><b>✓</b>Nothing waiting. The next shift shows here when the manager closes it.</div>}
 
+      {showDone && (<>
       <div className="step tallytitle" style={{ marginTop: 10 }}><h4 style={{ margin: 0 }}>Completed</h4><span className="badge">{p.done_total ?? p.done.length}</span></div>
       <small className="muted">Every confirmed shift is saved here. Open one to see the report, edit it or download it.</small>
       <RangeDownload />
       <div className="donelist">{p.done.map((s) => <ShiftCard key={s.key} s={s} open={s.key === sel} onToggle={() => toggle(s.key)} reload={reload} onEdit={goEdit} />)}</div>
       {p.done_total > p.done.length && <button className="big" onClick={older}>{`Show older shifts (${p.done_total - p.done.length} more)`}</button>}
       {!p.done.length && <p className="muted" style={{ margin: 0 }}>No confirmed shifts yet.</p>}
+      </>)}
     </div>
   );
 }
