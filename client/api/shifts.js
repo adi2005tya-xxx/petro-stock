@@ -279,7 +279,7 @@ export default async function handler(req, res) {
         } else if (has(b, 'closing') && b.source !== 'scan') sets.push('photo=NULL');                      // a typed reading replaces a scanned one: the old picture no longer matches
         if (has(b, 'opening')) { vals.push(b.opening_source === 'scan' ? 'scan' : 'typed'); sets.push(`opening_source=$${vals.length}`); }
         if (has(b, 'worker_id')) { vals.push(b.worker_id ? Number(b.worker_id) : null); sets.push(`worker_id=$${vals.length}`); }
-        if (has(b, 'source')) { vals.push(b.source === 'scan' ? 'scan' : 'manual'); sets.push(`source=${vals.length}`); }
+        if (has(b, 'source')) { vals.push(b.source === 'scan' ? 'scan' : 'manual'); sets.push(`source=$${vals.length}`); }
         if (has(b, 'test_litres')) {                                                                   // fuel taken out for testing on this nozzle (counted as credit)
           const t = numOrNull(b.test_litres); if (t !== null && (Number.isNaN(t) || t < 0 || t > 1000)) return fail(res, 'Testing quantity must be between 0 and 1000 litres');
           vals.push(t || 0); sets.push(`test_litres=$${vals.length}`);
