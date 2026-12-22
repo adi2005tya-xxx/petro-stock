@@ -89,6 +89,9 @@ export async function makeCleanPdf(s, meta = {}) {
   }
   section('Meters', mrows.length + 1, () => table({ head: ['Meter', 'Opening', 'Closing', 'Diff (L)', 'Rate', 'Amount (Rs.)'], right: [1, 2, 3, 4, 5], totals: mtot, body: mrows }));
 
+  const onN = new Map(); for (const r of s.meters) { const k = r.worker || '-'; if (!onN.has(k)) onN.set(k, { n: [], l: 0 }); const e = onN.get(k); e.n.push(r.label); e.l += r.litres || 0; }
+  section('Who was on which nozzle', onN.size + 1, () => table({ head: ['Salesperson', 'Nozzles', 'Litres'], right: [2], body: [...onN].map(([k, e]) => [k, e.n.join(', '), lit(Math.round(e.l * 1000) / 1000)]) }));
+
   if (s.extras.items.length) section('Additional sales', s.extras.items.length + 2, () => table({
     head: ['Item', 'Salesperson', 'Amount (Rs.)'], right: [2], totals: [s.extras.items.length],
     body: [...s.extras.items.map((x) => [x.item, x.worker || '', num(x.amount)]), ['Total', '', num(s.extras.total)]] }));

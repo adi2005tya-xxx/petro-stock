@@ -16,7 +16,7 @@ export default function MachinesTable({ meters, fuelTotals, big, shiftId }) {
           {rows.map((m, i) => (
             <tr key={m.nozzle_id} className={m.opening != null && m.closing != null && m.closing < m.opening && !m.reset ? 'badrow' : ''}>
               <td className="hn"><span className={'fcode ' + f} title={m.label}>{(names[f] && names[f][i]) || m.label || f}</span></td>
-              <td>{fmtL(m.opening)}</td><td>{fmtL(m.closing)}</td><td className="hd">{fmtL(m.litres)}{m.opening != null && m.closing != null && m.closing < m.opening && !m.reset && <small className="rowerr">Closing is lower than opening</small>}</td><td>{fmtL(m.rate)}</td><td className="ht">{fmtR(m.amount)}</td>
+              <td data-l="Opening">{fmtL(m.opening)}</td><td data-l="Closing">{fmtL(m.closing)}</td><td className="hd" data-l="Diff">{fmtL(m.litres)}{m.opening != null && m.closing != null && m.closing < m.opening && !m.reset && <small className="rowerr">Closing is lower than opening</small>}</td><td data-l="Rate">{fmtL(m.rate)}</td><td className="ht" data-l="Total">{fmtR(m.amount)}</td>
               {shiftId && <td className="hr"><span className="srctag" title={m.source === 'scan' ? 'Read from the camera' : 'Typed by hand'}>{m.source === 'scan' ? 'scanned' : 'typed'}</span>{m.reset && <span className="badge reset" title={m.reset}>reset</span>}<PhotoThumb shiftId={shiftId} nozzleId={m.nozzle_id} has={!!m.has_photo} label={m.label} /></td>}
             </tr>))}
           {fuelTotals && fuelTotals[f] && <tr className="hsum"><td colSpan={3}>Total {f}</td><td className="hd">{fmtL(fuelTotals[f].litres)}</td><td /><td className="ht">{fmtR(fuelTotals[f].amount)}</td>{shiftId && <td />}</tr>}

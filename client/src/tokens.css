@@ -355,3 +355,35 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .ccsum-top{flex-wrap:wrap;gap:2px 8px}.ccsum-top span{font-size:12.5px;color:var(--text-muted)}.ccsum-top b{font-size:19px;order:3;width:100%}
 .ccsum-notes{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;font-size:12px}
 @media (max-width:700px){.ccsum{bottom:calc(74px + env(safe-area-inset-bottom))}}
+
+/* close shift: prices (pencil to change), salesperson (machines drawn), fuel load (bold tanker) */
+.pricegrid{display:grid;gap:10px}
+.pricecard .ratecard{border-color:var(--border)}
+.pencil{width:36px;height:36px;border-radius:50%;padding:0;display:grid;place-items:center;font-size:17px;line-height:1;background:var(--surface);border:1px solid var(--border);color:var(--text)}
+.crewcard{display:flex;flex-direction:column;gap:6px}
+.crewcard .crewrow{display:flex;flex-direction:row;align-items:center;gap:10px;padding:2px 0}.crewcard .crewlabel{flex:0 0 38%;font-weight:600;color:var(--text)}.crewcard .crewrow select{flex:1;min-width:0}
+.crewsum{display:flex;flex-direction:column;gap:8px}
+.crewsumrow{display:flex;align-items:center;gap:10px}.crewsumrow span{display:flex;flex-direction:column;min-width:0}.crewsumrow small{color:var(--text-muted)}
+.tanker.bold{max-width:300px;margin:4px auto}
+.wrapcell{white-space:normal;word-break:break-word}
+
+/* shift report on a phone: nothing wider than the screen, readable rows, no fuel colours */
+.rpt960{width:100%;min-width:0;box-sizing:border-box}
+.rpt960 .rsec{min-width:0;box-sizing:border-box}
+.rpt960 .histtbl tbody.mt td,.rpt960 .histtbl tbody.mt.Petrol td,.rpt960 .histtbl tbody.mt.Diesel td,.rpt960 .histtbl tbody.mt tr.hsum td,.rpt960 .histtbl tbody.mt.Petrol tr.hsum td,.rpt960 .histtbl tbody.mt.Diesel tr.hsum td{background:transparent}
+.rpt960 .histtbl tbody.mt tr.hsum td{border-top:1px solid var(--border)}
+.rpt960 .histtbl tbody.mt tr.badrow td{background:var(--danger-bg)}
+.rpt960 .fcode,.rpt960 .fcode.Petrol,.rpt960 .fcode.Diesel{background:none;color:var(--text);padding:0;font-size:inherit;font-weight:700;white-space:normal}
+@media (max-width:700px){
+  .rpt960{font-size:14px;gap:12px}.rpt960 .rsec{padding:12px}
+  .rpt960 .rtbl th,.rpt960 .rtbl td{padding:7px 4px;font-size:13px;text-transform:none;letter-spacing:0}
+  .rpt960 .histtbl,.rpt960 .histtbl tbody{display:block;width:100%}
+  .rpt960 .histtbl thead{display:none}
+  .rpt960 .histtbl tbody tr{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 4px;padding:8px 0;border-bottom:1px solid var(--border)}
+  .rpt960 .histtbl tbody td{display:block;padding:0;border:0;text-align:left!important;white-space:normal;font-size:13.5px;max-width:none}
+  .rpt960 .histtbl td[data-l]::before{content:attr(data-l);display:block;font-size:11px;color:var(--text-muted);font-weight:600}
+  .rpt960 .histtbl td.hn{grid-column:1/-1;font-size:14.5px}
+  .rpt960 .histtbl td.ht{font-weight:800}
+  .rpt960 .histtbl tbody tr.hsum{display:flex;justify-content:space-between;gap:12px;border-bottom:0}
+  .rpt960 .histtbl tbody tr.hsum td{font-weight:800}.rpt960 .histtbl tbody tr.hsum td:empty{display:none}
+}

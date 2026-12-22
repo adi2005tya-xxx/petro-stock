@@ -12,30 +12,36 @@ import Scanner from '../pages/Scanner.jsx';
 import PhotoThumb from './PhotoView.jsx';
 import { shrinkJpeg } from './shrink.js';
 import AddDebt from '../pages/AddDebt.jsx';
+import MachineView, { Person } from '../machine/MachineView.jsx';
+import { tr } from '../i18n.js';
 
 const Fuel = ({ f }) => <span className={'fuel ' + f}>{f}</span>;
 
-/* ---------- 1. Prices ---------- */
-export function PriceStep({ data, act, onDone }) {
+/* ---------- 1. Prices: the bar at the bottom confirms them; the pencil changes them ---------- */
+export function PriceStep({ data, act, bind }) {
   const { shift } = data;
   const [edit, setEdit] = useState(false);
   const [r, setR] = useState({ Petrol: String(shift.rates.Petrol), Diesel: String(shift.rates.Diesel) });
   useEffect(() => setR({ Petrol: String(shift.rates.Petrol), Diesel: String(shift.rates.Diesel) }), [shift.rates.Petrol, shift.rates.Diesel]);
-  const save = async () => { const d = await act({ action: 'prices', rates: { Petrol: num(r.Petrol), Diesel: num(r.Diesel) } }); if (d) { setEdit(false); onDone?.(); } };
+  const valid = num(r.Petrol) > 0 && num(r.Diesel) > 0;
+  // the button at the bottom of the screen calls this: it saves the typed prices when they are being changed, else confirms the ones shown
+  useEffect(() => {
+    bind?.(async () => {
+      if (edit) { if (!valid) return false; const d = await act({ action: 'prices', rates: { Petrol: num(r.Petrol), Diesel: num(r.Diesel) } }); if (d) setEdit(false); return !!d; }
+      if (shift.prices_confirmed) return true;
+      return !!(await act({ action: 'prices', keep: true }));
+    });
+  });
   return (
-    <div className="card">
-      <div className="step"><h3>Prices</h3>{shift.prices_confirmed && <span className="badge ok">✓ Confirmed</span>}</div>
+    <div className="card pricecard">
+      <div className="step"><h3>{tr('price.title')}</h3>
+        <span className="row" style={{ gap: 8 }}>{shift.prices_confirmed && !edit && <span className="badge ok">✓</span>}
+          <button type="button" className="pencil" data-testid="change-prices" aria-label={tr('price.edit')} title={tr('price.edit')} onClick={() => setEdit(!edit)}>{edit ? '✕' : '✎'}</button></span></div>
       <div className="pricegrid">{FUELS.map((f) => (
-        <div key={f} className={'ratecard ' + f}><Fuel f={f} />
-          {edit ? <input type="number" inputMode="decimal" step="0.01" value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}</div>
-      {shift.price_changed && !edit && <FieldMsg kind="idle">Price changed since the last shift. Check it.</FieldMsg>}
-      {!shift.price_changed && !edit && <FieldMsg kind="ok">Same as last shift</FieldMsg>}
-      {!edit ? (
-        <div className="row pricebtns">
-          <button className="primary big confirmprice" data-testid="confirm-prices" onClick={async () => { if (await act({ action: 'prices', keep: true })) onDone?.(); }}>✓ Confirm prices</button>
-          <button className="ghost" data-testid="change-prices" onClick={() => setEdit(true)}>Change price</button>
-        </div>)
-        : (<div className="row"><button onClick={() => setEdit(false)}>Cancel</button><button className="primary big confirmprice" disabled={!(num(r.Petrol) > 0 && num(r.Diesel) > 0)} onClick={save}>Confirm prices</button></div>)}
+        <div key={f} className="ratecard"><Fuel f={f} />
+          {edit ? <input type="number" inputMode="decimal" step="0.01" aria-label={f} value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}</div>
+      {shift.price_changed && !edit && <FieldMsg kind="idle">{tr('price.changed')}</FieldMsg>}
+      {!shift.price_changed && !edit && <FieldMsg kind="ok">{tr('price.same')}</FieldMsg>}
     </div>
   );
 }
@@ -178,27 +184,43 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
   );
 }
 
-/* ---------- 4. Salesperson per nozzle ---------- */
+/* ---------- 4. Salesperson per nozzle: the machines drawn from above, a list to choose who is on each nozzle ---------- */
 export function CrewStep({ data, act, workers, goWorkers }) {
   const sp = workers.filter((w) => w.active && w.role !== 'other');
-  const free = () => NOZZLES.filter((n) => !(data.meters.find((x) => x.nozzle_id === n.id) || {}).worker_id);
+  const m = (id) => data.meters.find((x) => x.nozzle_id === id) || {};
+  const free = () => NOZZLES.filter((n) => !m(n.id).worker_id);
   async function choose(id, wid) {                           // the person picked also covers every meter that has nobody yet
-    const cur = data.meters.find((x) => x.nozzle_id === id) || {};
+    const cur = m(id);
     if (cur.worker_id && String(cur.worker_id) !== String(wid)) {          // somebody was already given: ask before changing
-      const to = (sp.find((w) => String(w.id) === String(wid)) || {}).name || 'nobody';
-      if (!window.confirm(`${(NOZZLES.find((n) => n.id === id) || {}).label}: change the salesperson from ${cur.worker || 'the current person'} to ${to}?`)) return;
+      const to = (sp.find((w) => String(w.id) === String(wid)) || {}).name || '-';
+      if (!window.confirm(tr('crew.change', { nozzle: (NOZZLES.find((n) => n.id === id) || {}).label, from: cur.worker || '-', to }))) return;
     }
     await act({ action: 'meter', nozzle_id: id, worker_id: wid || null });
     if (wid) for (const n of free()) if (n.id !== id) await act({ action: 'meter', nozzle_id: n.id, worker_id: wid });
   }
+  // the nozzles of each machine, in the machine's order; a pump set up without sides is drawn as one side
+  const machines = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => {
+    const list = NOZZLES.filter((n) => n.machine === no);
+    return { no, name: (list[0] && list[0].machine_name) || tr('crew.machine', { n: no }), list };
+  });
+  const draw = (list) => list.map((n, i) => ({ key: String(n.id), side: n.side || 'A', slot: n.slot ?? i, fuel: n.fuel }));
+  const staff = Object.fromEntries(NOZZLES.filter((n) => m(n.id).worker).map((n) => [String(n.id), { name: m(n.id).worker }]));
+  const people = [...new Set(NOZZLES.map((n) => m(n.id).worker).filter(Boolean))].map((name) => ({ name, nozzles: NOZZLES.filter((n) => m(n.id).worker === name) }));
+  if (sp.length === 0) return <div className="card"><h3>{tr('crew.title')}</h3><button className="big" onClick={goWorkers}>{tr('crew.first')}</button></div>;
   return (
-    <div className="card">
-      <h3>Salesperson</h3>
-      {sp.length === 0 ? <button className="big" onClick={goWorkers}>Add workers first →</button> : NOZZLES.map((n) => { const m = data.meters.find((x) => x.nozzle_id === n.id) || {};
-        return (<div key={n.id} className="crewrow"><span className="crewlabel">{n.label} <Fuel f={n.fuel} /></span>
-          <select value={m.worker_id || ''} onChange={(e) => choose(n.id, e.target.value)}>
-            <option value="">Choose</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></div>); })}
-    </div>
+    <>
+      {machines.map((mc) => (
+        <div key={mc.no} className="card crewcard">
+          <MachineView name={mc.name} size="compact" nozzles={draw(mc.list)} staff={staff} onNozzle={(z) => { const el = document.getElementById('crew-' + z.key); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus(); } }} />
+          {mc.list.map((n) => (
+            <label key={n.id} className="crewrow"><span className="crewlabel">{n.label}</span>
+              <select id={'crew-' + n.id} value={m(n.id).worker_id || ''} onChange={(e) => choose(n.id, e.target.value)}>
+                <option value="">{tr('crew.choose')}</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>))}
+        </div>))}
+      {people.length > 0 && (
+        <div className="card crewsum"><b>{tr('crew.who')}</b>
+          {people.map((p) => <div key={p.name} className="crewsumrow"><Person p={{ name: p.name }} size={28} /><span><b>{p.name}</b><small>{p.nozzles.map((n) => n.label).join(' · ')}</small></span></div>)}</div>)}
+    </>
   );
 }
 
@@ -282,15 +304,15 @@ export function ExtrasStep({ data, act, workers }) {
 
 /* ---------- Fuel load: asked only when a tank's stock rose more than the sales explain ---------- */
 const LOAD_CHOICES = [3000, 6000, 9000, 12000, 15000, 18000, 21000, 24000];
-// A tanker drawn from the chosen quantity: one compartment per 3 kL, filled in the fuel's colour
-function Tanker({ litres, fuel }) {
-  const n = Math.max(1, Math.min(8, Math.ceil(litres / 3000))), w = 150 / n, col = fuel === 'Diesel' ? 'var(--diesel)' : 'var(--petrol)';
+// A bold tanker, one compartment per 3 kL of the chosen quantity
+function Tanker({ litres }) {
+  const n = Math.max(1, Math.min(8, Math.ceil(litres / 3000))), w = 150 / n;
   return (
-    <svg className="tanker" viewBox="0 0 230 70" role="img" aria-label={`Tanker with ${fmtL(litres)} litres`}>
-      <rect x="4" y="8" width="170" height="38" rx="14" fill="var(--surface-2)" stroke="var(--border)" strokeWidth="2" />
-      {Array.from({ length: n }, (_, i) => <rect key={i} x={12 + i * w + 2} y="16" width={w - 4} height="22" rx="5" fill={col} opacity=".85" />)}
-      <rect x="178" y="20" width="44" height="26" rx="6" fill="var(--accent-soft)" stroke="var(--border)" strokeWidth="2" /><rect x="198" y="24" width="18" height="10" rx="2" fill="var(--surface)" />
-      <circle cx="40" cy="54" r="9" fill="var(--text)" /><circle cx="70" cy="54" r="9" fill="var(--text)" /><circle cx="196" cy="54" r="9" fill="var(--text)" />
+    <svg className="tanker bold" viewBox="0 0 230 70" role="img" aria-label={`${fmtL(litres)} L`}>
+      <rect x="4" y="8" width="170" height="38" rx="14" fill="none" stroke="var(--text)" strokeWidth="5" />
+      {Array.from({ length: n }, (_, i) => <rect key={i} x={12 + i * w + 2} y="16" width={w - 4} height="22" rx="5" fill="var(--text)" />)}
+      <path d="M178 20h26l16 14v12h-42z" fill="var(--text)" /><rect x="196" y="24" width="14" height="9" rx="2" fill="var(--surface)" />
+      <circle cx="40" cy="55" r="9" fill="var(--text)" /><circle cx="70" cy="55" r="9" fill="var(--text)" /><circle cx="196" cy="55" r="9" fill="var(--text)" />
     </svg>
   );
 }
@@ -301,27 +323,24 @@ export function LoadStep({ data, act, suggestions, onNoLoad }) {
   const yes = async (t, q) => { setBusy(t.tank); await act({ action: 'add_receipt', tank: t.tank, litres: q, note: 'tanker load' }); setBusy(''); };
   return (
     <>
-      <div className="card">
-        <div className="step"><h3>Was there a fuel load?</h3></div>
-        <small className="muted">The stock went up by more than the sales explain, so a tanker may have unloaded. Loads come in multiples of 3 kL. Confirm the quantity, or say there was none.</small>
-      </div>
+      <div className="card"><div className="step"><h3>{tr('load.title')}</h3></div></div>
       <div className="dipgrid">
         {suggestions.map((t) => { const q = qty[t.tank] ?? t.suggested; return (
-          <div key={t.tank} className={'card tankcard ' + t.fuel} data-testid={'load-' + t.tank}>
-            <div className="step"><h3>{t.label}</h3><Fuel f={t.fuel} /></div>
-            <Tanker litres={q} fuel={t.fuel} />
-            <p style={{ margin: 0 }}>Stock rose by about <b>{fmtL(Math.round(t.rise))} litres</b> beyond the sales. Was a load of <b>{fmtL(q)} litres</b> received?</p>
+          <div key={t.tank} className="card tankcard" data-testid={'load-' + t.tank}>
+            <div className="step"><h3>{t.label}</h3></div>
+            <Tanker litres={q} />
+            <b>{tr('load.expected')}</b>
             <div className="loadchips">{LOAD_CHOICES.map((v) => <button type="button" key={v} className={q === v ? 'on' : ''} onClick={() => setQty({ ...qty, [t.tank]: v })}>{v / 1000} kL</button>)}</div>
-            <input inputMode="numeric" placeholder="or type the litres" value={LOAD_CHOICES.includes(q) ? '' : q} onChange={(e) => setQty({ ...qty, [t.tank]: Math.max(0, Math.floor(Number(e.target.value.replace(/\D/g, '')) || 0)) })} />
-            <div className="row"><button type="button" onClick={() => onNoLoad(t.tank)}>No load</button><button type="button" className="primary" disabled={busy === t.tank || !(q > 0)} data-testid={'load-yes-' + t.tank} onClick={() => yes(t, q)}>{busy === t.tank ? 'Saving…' : `Yes, ${fmtL(q)} L received ✓`}</button></div>
+            <input inputMode="numeric" placeholder={tr('load.other')} value={LOAD_CHOICES.includes(q) ? '' : q} onChange={(e) => setQty({ ...qty, [t.tank]: Math.max(0, Math.floor(Number(e.target.value.replace(/\D/g, '')) || 0)) })} />
+            <div className="row"><button type="button" onClick={() => onNoLoad(t.tank)}>{tr('load.none')}</button><button type="button" className="primary" disabled={busy === t.tank || !(q > 0)} data-testid={'load-yes-' + t.tank} onClick={() => yes(t, q)}>{busy === t.tank ? tr('load.saving') : tr('load.yes', { l: fmtL(q) })}</button></div>
           </div>); })}
       </div>
       {(data.receipts || []).length > 0 && (
         <div className="card">
-          <b>Received this shift</b>
-          {data.receipts.map((r) => <div key={r.id} className="rowbtn" style={{ cursor: 'default' }}><span>{tank(r.tank).label} <Fuel f={tank(r.tank).fuel} /></span><b>{fmtL(r.litres)} L <button type="button" className="mini" aria-label="Remove this load" onClick={() => act({ action: 'del_receipt', receipt_id: r.id })}>✕</button></b></div>)}
+          <b>{tr('load.received')}</b>
+          {data.receipts.map((r) => <div key={r.id} className="rowbtn" style={{ cursor: 'default' }}><span>{tank(r.tank).label}</span><b>{fmtL(r.litres)} L <button type="button" className="mini" aria-label="Remove this load" onClick={() => act({ action: 'del_receipt', receipt_id: r.id })}>✕</button></b></div>)}
         </div>)}
-      {suggestions.length === 0 && <div className="card empty"><b>✓</b>Loads are recorded. Press Next.</div>}
+      {suggestions.length === 0 && <div className="card empty"><b>✓</b>{tr('load.done')}</div>}
     </>
   );
 }

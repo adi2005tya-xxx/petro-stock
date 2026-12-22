@@ -140,13 +140,6 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
       <div className={'tanktabs' + (TANKS.length > 3 ? ' scroll' : '')} role="tablist">
         {info.map((x, i) => <button key={x.t.id} type="button" role="tab" aria-selected={i === active} className={i === active ? 'on' : ''} data-testid={'tank-tab-' + x.t.id} onClick={() => setActive(i)}>{x.t.label}{saved(x) && <i className="tick" aria-label="saved">✓</i>}</button>)}
       </div>
-      <div className="card tankcard2">
-        {!simple ? <TankPicture cm={cur.cm} height={cur.height} label={cur.cm != null ? cur.cm + ' cm' : ''} aria={aria} />
-          : <div className="simplebar" role="img" aria-label={aria}><div style={{ width: (pct ?? 0) + '%' }} /><span>{pct != null ? pct + '%' : '—'} · {cur.litres != null ? fmtL(round10(cur.litres)) : '—'} L</span></div>}
-        <div className="tankfoot"><small>{tr('tank.capacity', { cap: fmtL(tank.capacity) })}</small><small>{tr('tank.number', { n, fuel: tank.fuel })}</small>
-          <button type="button" className="linkbtn" onClick={() => { const v = !simple; setSimple(v); try { localStorage.setItem(viewKey(), v ? '1' : '0'); } catch { /* ignore */ } }}>{simple ? tr('tank.picture') : tr('tank.simple')}</button></div>
-        {!cur.real && <span className="chip2 neutral">{tr('tank.approx')}</span>}
-      </div>
       <div className="herorow">
         <div className="tankhero" data-testid="tank-litres"><small>{tr('tank.fuelIn')}</small><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b>
           <small>{pct != null ? tr('tank.full', { pct }) : tr('tank.empty')}{sold ? ' · ' + sold : ''}</small></div>

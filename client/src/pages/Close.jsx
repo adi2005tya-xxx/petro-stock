@@ -5,6 +5,7 @@ import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
 import { NOZZLES, TANKS, SHIFT_NAMES } from '../config.js';
 import { LAYOUT } from '../../shared/pump.js';
+import { tr } from '../i18n.js';
 import TankReading from '../close/TankReading.jsx';
 import { PriceStep, MeterStep, LoadStep, CrewStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
 import { loadSuggestions } from '../close/load.js';
@@ -141,7 +142,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   // "Fuel load" only appears when a tank's stock rose more than the sales explain; "Other sales" can be switched off
   const [noLoad, setNoLoad] = useState([]);
   const loads = loadSuggestions(data).filter((t) => !noLoad.includes(t.tank));
-  const skipped = (i) => (i === 3 && loads.length === 0 && stepRef.current !== 3) || (i === 6 && !F.extras);
+  const skipped = (i) => (i === 3 && loads.length === 0 && stepRef.current !== 3) || i === 6;
   const nxt = (s) => { let n = s + 1; while (n < STEPS.length - 1 && skipped(n)) n++; return n; };
   const prv = (s) => { let n = s - 1; while (n > 0 && skipped(n)) n--; return n; };
 
@@ -161,13 +162,14 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   async function addWorker(name) { try { const { worker } = await api('workers', { method: 'POST', body: { name } }); setWorkers((w) => [...w, worker]); return worker; } catch (e) { setErr(e.message); return null; } }
 
   const stepRef = useRef(step); stepRef.current = step;
+  const priceFn = useRef(null);                        // set by the price step: confirms (or saves the changed) prices
   const okRef = useRef(false);
   const nc = data.shift.next_crew || {}, crewSet = data.meters.every((m) => nc[m.nozzle_id]);       // the next shift's people are set (they default to the current ones)
   const dipsSaved = data.dips.every((x) => x.litres != null && x.opening_litres != null);
   const crewDone = data.meters.every((m) => m.worker_id), entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
   // `ready` lights the Next button the moment the last value is typed; `ok` is true once everything is saved, and only then does the step change
-  const ready = [data.shift.prices_confirmed, dipState.ready || dipsSaved, meterState.ready, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
-  const ok = [data.shift.prices_confirmed, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
+  const ready = [true, dipState.ready || dipsSaved, meterState.ready, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
+  const ok = [true, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
   const hint = ['Confirm prices', 'Enter the tank readings', 'Enter readings', 'Confirm the fuel load', 'Choose salesperson', 'Confirm entries', '', 'Choose the next workers', ''][step];
 
   okRef.current = ok;
@@ -179,6 +181,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   // Next: goes at once when everything is saved; if the last value is still being saved it waits a moment for it
   async function go() {
     const from = stepRef.current;
+    if (from === 0) { setWaiting(true); const done = await (priceFn.current ? priceFn.current() : true); setWaiting(false); if (done) setStep(nxt(0)); return; }
     if (okRef.current) return setStep(nxt(from));
     setWaiting(true);
     for (let i = 0; i < 24; i++) { await new Promise((r) => setTimeout(r, 150)); if (stepRef.current !== from) break; if (okRef.current) { setStep(nxt(from)); break; } }
@@ -198,7 +201,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
           <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={`Step ${STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}: ${t}`}><span>{STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
       <div className="wizwrap">
       {err && <div className="warnbox bad">{err}</div>}
-      {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
+      {step === 0 && <PriceStep data={data} act={act} bind={(f) => { priceFn.current = f; }} />}
       {step === 1 && <TankReading data={data} act={act} onAdvance={advance} onReady={setDip} />}
       {step === 2 && <MeterStep data={data} act={act} onReady={setMeter} onAdvance={advance} />}
       {step === 3 && <LoadStep data={data} act={act} suggestions={loads} onNoLoad={(tank) => setNoLoad((x) => [...x, tank])} />}
@@ -214,7 +217,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <small className="wizhint">Press Enter or → to continue</small>
-          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? `Next: ${STEP_NEXT[nxt(step)]} →` : hint}</button>
+          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? (step === 0 && !data.shift.prices_confirmed ? tr('price.confirm') : `Next: ${STEP_NEXT[nxt(step)]} →`) : hint}</button>
         </div>)}
       {step === 8 && <div className="wizbar"><button onClick={() => setStep(prv(8))}>← Back</button><button className="primary ready" data-testid="close-shift-final" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
       </div>

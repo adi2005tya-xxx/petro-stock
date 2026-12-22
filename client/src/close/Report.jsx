@@ -1,5 +1,6 @@
 import { fmtL, fmtR, fmtSigned, signClass } from './fmt.js';
 import MachinesTable from './MachinesTable.jsx';
+import { tr } from '../i18n.js';
 
 const when = (t) => (t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
@@ -7,6 +8,8 @@ const when = (t) => (t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', m
 export const badMeters = (s) => (s.meters || []).filter((m) => m.opening != null && m.closing != null && m.closing < m.opening && !m.reset);
 
 // The shift report, calculated by the server from the saved readings. Sections: Summary, Tank readings, Meters, Credit, Cash to collect, Signed / confirmed by.
+// who was on which nozzle, from the saved meters
+export const onNozzles = (meters) => { const m = new Map(); for (const r of meters || []) { const k = r.worker || ''; if (!m.has(k)) m.set(k, { name: k, nozzles: [], litres: 0 }); const e = m.get(k); e.nozzles.push(r.label); e.litres += r.litres || 0; } return [...m.values()]; };
 export default function ShiftReport({ s, tally, signoff }) {
   const final = !!(tally && tally.tallied_at);
   const dt = new Date(s.shift.date + 'T00:00:00');
@@ -43,6 +46,11 @@ export default function ShiftReport({ s, tally, signoff }) {
           <h4>Additional sales</h4>
           <table className="rtbl"><tbody>{s.extras.items.map((x, i) => <tr key={i}><td>{x.item} <small className="muted">{x.worker || ''}</small></td><td>{fmtR(x.amount)}</td></tr>)}
             <tr className="rtot"><td>Total</td><td>{fmtR(s.extras.total)}</td></tr></tbody></table></>)}
+      </section>
+
+      <section className="rsec"><h3>{tr('rep.who')}</h3>
+        <table className="rtbl"><thead><tr><th>{tr('rep.person')}</th><th>{tr('rep.nozzles')}</th><th>{tr('rep.litres')}</th></tr></thead>
+          <tbody>{onNozzles(s.meters).map((p) => <tr key={p.name}><td>{p.name || '-'}</td><td className="wrapcell">{p.nozzles.join(', ')}</td><td>{fmtL(p.litres)}</td></tr>)}</tbody></table>
       </section>
 
       <section className="rsec"><h3>Credit</h3>
