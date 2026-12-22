@@ -7,7 +7,7 @@ import { NOZZLES, TANKS, SHIFT_NAMES } from '../config.js';
 import { LAYOUT } from '../../shared/pump.js';
 import { tr } from '../i18n.js';
 import TankReading from '../close/TankReading.jsx';
-import { PriceStep, MeterStep, LoadStep, CrewStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
+import { PriceStep, MeterStep, LoadStep, CrewStep, CrewGrid, DebtStep, ExtrasStep } from '../close/Steps.jsx';
 import { loadSuggestions } from '../close/load.js';
 import ShiftReport from '../close/Report.jsx';
 import Statements from '../close/Statements.jsx';
@@ -113,10 +113,7 @@ function NextCrew({ data, act, workers }) {
       <div className="step"><h3>Who is on duty next shift?</h3><span className="badge warn">Before closing</span></div>
       <p className="nextwhen">{nextLabel(data.shift.shift_date, data.shift.shift_no)}</p>
       <small className="muted">Agle shift mein kaun duty par hai? Choose for each machine. Their names then appear for the owner to collect cash, and they start on the meters. Leave it as it is if the same people continue.</small>
-      {data.meters.map((m) => { const n = NOZZLES.find((x) => x.id === m.nozzle_id) || {}; return (
-        <label key={m.nozzle_id} className="lbl">{n.label}
-          <select value={eff(m)} onChange={(e) => act({ action: 'next_crew', crew: { ...defaults, [m.nozzle_id]: e.target.value } })}>
-            <option value="">— choose —</option>{people.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>); })}
+      <CrewGrid sp={people} value={(id) => cur[id] ?? (data.meters.find((x) => x.nozzle_id === id) || {}).worker_id ?? ''} onPick={(id, wid) => act({ action: 'next_crew', crew: { ...defaults, [id]: wid } })} />
     </div>
   );
 }

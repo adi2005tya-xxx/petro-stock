@@ -12,7 +12,7 @@ import Scanner from '../pages/Scanner.jsx';
 import PhotoThumb from './PhotoView.jsx';
 import { shrinkJpeg } from './shrink.js';
 import AddDebt from '../pages/AddDebt.jsx';
-import MachineView, { Person } from '../machine/MachineView.jsx';
+import { Person, shortName } from '../machine/MachineView.jsx';
 import { tr } from '../i18n.js';
 
 const Fuel = ({ f }) => <span className={'fuel ' + f}>{f}</span>;
@@ -184,6 +184,33 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
   );
 }
 
+/* every machine as [nozzles on side A] machine name [nozzles on side B], a fuel-coloured short code above each dropdown (used for this shift and for the next shift's people) */
+export function CrewGrid({ sp, value, onPick }) {
+  // the nozzles of each machine, in the machine's order; a pump set up without sides is drawn as one side
+  const machines = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => {
+    const list = NOZZLES.filter((n) => n.machine === no);
+    return { no, name: (list[0] && list[0].machine_name) || tr('crew.machine', { n: no }), list };
+  });
+  const draw = (list) => list.map((n, i) => ({ key: String(n.id), side: n.side || 'A', slot: n.slot ?? i, fuel: n.fuel, label: n.label }));
+  // a machine has a face on each side: side A on the left, side B on the right; a one-sided machine is split in two so the screen stays balanced
+  const faces = (d) => { const A = d.filter((x) => x.side === 'A'), B = d.filter((x) => x.side === 'B'); if (B.length) return [A, B]; const k = Math.ceil(d.length / 2); return [d.slice(0, k), d.slice(k)]; };
+  return <>
+      {machines.map((mc) => {
+        const dl = draw(mc.list), [L, R] = faces(dl);
+        const cell = (z) => (
+          <label key={z.key} className="crewcell"><span className={'fcode ' + z.fuel} title={z.label}>{shortName(z, dl)}</span>
+            <select id={'crew-' + z.key} aria-label={z.label} value={value(Number(z.key))} onChange={(e) => onPick(Number(z.key), e.target.value)}>
+              <option value="">{tr('crew.choose')}</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>);
+        return (
+          <div key={mc.no} className="card crewgrid">
+            <div className="crewface">{L.map(cell)}</div>
+            <div className="crewmid" aria-label={mc.name}><span>{mc.name}</span></div>
+            <div className="crewface">{R.map(cell)}</div>
+          </div>);
+      })}
+  </>;
+}
+
 /* ---------- 4. Salesperson per nozzle: the machines drawn from above, a list to choose who is on each nozzle ---------- */
 export function CrewStep({ data, act, workers, goWorkers }) {
   const sp = workers.filter((w) => w.active && w.role !== 'other');
@@ -198,25 +225,11 @@ export function CrewStep({ data, act, workers, goWorkers }) {
     await act({ action: 'meter', nozzle_id: id, worker_id: wid || null });
     if (wid) for (const n of free()) if (n.id !== id) await act({ action: 'meter', nozzle_id: n.id, worker_id: wid });
   }
-  // the nozzles of each machine, in the machine's order; a pump set up without sides is drawn as one side
-  const machines = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => {
-    const list = NOZZLES.filter((n) => n.machine === no);
-    return { no, name: (list[0] && list[0].machine_name) || tr('crew.machine', { n: no }), list };
-  });
-  const draw = (list) => list.map((n, i) => ({ key: String(n.id), side: n.side || 'A', slot: n.slot ?? i, fuel: n.fuel }));
-  const staff = Object.fromEntries(NOZZLES.filter((n) => m(n.id).worker).map((n) => [String(n.id), { name: m(n.id).worker }]));
   const people = [...new Set(NOZZLES.map((n) => m(n.id).worker).filter(Boolean))].map((name) => ({ name, nozzles: NOZZLES.filter((n) => m(n.id).worker === name) }));
   if (sp.length === 0) return <div className="card"><h3>{tr('crew.title')}</h3><button className="big" onClick={goWorkers}>{tr('crew.first')}</button></div>;
   return (
     <>
-      {machines.map((mc) => (
-        <div key={mc.no} className="card crewcard">
-          <MachineView name={mc.name} size="compact" nozzles={draw(mc.list)} staff={staff} onNozzle={(z) => { const el = document.getElementById('crew-' + z.key); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus(); } }} />
-          {mc.list.map((n) => (
-            <label key={n.id} className="crewrow"><span className="crewlabel">{n.label}</span>
-              <select id={'crew-' + n.id} value={m(n.id).worker_id || ''} onChange={(e) => choose(n.id, e.target.value)}>
-                <option value="">{tr('crew.choose')}</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>))}
-        </div>))}
+      <CrewGrid sp={sp} value={(id) => m(id).worker_id || ''} onPick={choose} />
       {people.length > 0 && (
         <div className="card crewsum"><b>{tr('crew.who')}</b>
           {people.map((p) => <div key={p.name} className="crewsumrow"><Person p={{ name: p.name }} size={28} /><span><b>{p.name}</b><small>{p.nozzles.map((n) => n.label).join(' · ')}</small></span></div>)}</div>)}
