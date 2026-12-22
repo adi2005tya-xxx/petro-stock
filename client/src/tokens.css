@@ -166,7 +166,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .pinbtn.on{background:var(--accent-soft)}.remind{background:var(--accent-soft);border-color:var(--accent)}
 .shiftshead{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);flex-wrap:wrap}
 .shiftactions{display:flex;gap:var(--s2);margin:0}.shiftactions>button{flex:0 0 auto}
-@media(min-width:960px){.dash .dtop,.dash .dnet{grid-column:1 / -1}.dash .dstock .tanks{display:flex;gap:var(--s3);justify-content:flex-start}.dash .dstock .tank{flex:0 1 280px}}
+@media(min-width:960px){.dash .dtop{grid-column:span 3}.dash .dnet{grid-column:span 3;align-self:start}.dash .dstock .tanks{display:flex;gap:var(--s3);justify-content:flex-start}.dash .dstock .tank{flex:0 1 280px}}
 
 /* ---- owner: double-tap cash counts to add them up ---- */
 .cccard.selectable{touch-action:manipulation;user-select:none;cursor:pointer}
