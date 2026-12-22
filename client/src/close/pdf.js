@@ -51,7 +51,8 @@ const fmtOf = (u) => (/^data:image\/png/i.test(u) ? 'PNG' : /^data:image\/webp/i
 // Builds the shift report as a PDF (jsPDF is loaded only when the button is pressed). Sections, order, columns, labels, letterhead and the print area
 // come from the pump's report layout. `meta.logos` = { left, right } (data URLs or site paths); `meta.tally` adds the cash tally (final PDF).
 export async function makeShiftPdf(s, meta = {}) {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
+  let mods; try { mods = await Promise.all([import('jspdf'), import('jspdf-autotable')]); } catch (e) { if (/dynamically imported module|Importing a module script failed/i.test(String(e && e.message))) { try { sessionStorage.removeItem('reloaded-for-update'); } catch { /* ignore */ } throw new Error('The app was updated. Reload the page (Ctrl+R) and try again.'); } throw e; }
+  const [{ jsPDF }, { default: autoTable }] = mods;
   const R = mergeReport(meta.report), SCALE = { small: 0.88, normal: 1, large: 1.12 }[R.text_size];
   const rgb = [1, 3, 5].map((i) => parseInt(R.head_color.slice(i, i + 2), 16));
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });

@@ -25,3 +25,9 @@ class Guard extends React.Component {
   }
 }
 createRoot(document.getElementById('root')).render(<Guard>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</Guard>);
+
+// After a new version is published, an open tab can still ask for files of the old version that no longer exist: load the new version once instead of failing
+window.addEventListener('vite:preloadError', (e) => {
+  try { if (sessionStorage.getItem('reloaded-for-update')) return; sessionStorage.setItem('reloaded-for-update', '1'); } catch { /* ignore */ }
+  e.preventDefault(); location.reload();
+});
