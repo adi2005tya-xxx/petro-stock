@@ -63,17 +63,15 @@ export function TankPicture({ cm, height, label, aria, fuel, uid = 'tp' }) {
 export default function TankReading({ data, act, onAdvance, onReady }) {
   const shiftId = data.shift.id, KEY = 'tank-reading-v1-' + shiftId;
   const [charts, setCharts] = useState({});
-  const [active, setActive] = useState(0);
-  const [simple, setSimple] = useState(() => { try { return localStorage.getItem(viewKey()) === '1'; } catch { return false; } });
   const [vals, setVals] = useState(() => {                                     // the phone's copy first, then what the server has
     let local = {}; try { local = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* ignore */ }
     const o = {}; for (const t of TANKS) { const d = data.dips.find((x) => x.tank === t.id) || {}; o[t.id] = local[t.id] != null ? String(local[t.id]) : d.dip != null ? String(d.dip) : ''; }
     return o;
   });
   const [sync, setSync] = useState({});                                          // tank -> 'saving' | 'saved' | 'offline'
-  const box = useRef(null), timers = useRef({}), tries = useRef({});
+  const boxes = useRef([]), timers = useRef({}), tries = useRef({});
   useEffect(() => { api('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
-  useEffect(() => { const t = setTimeout(() => box.current && box.current.focus(), 250); return () => clearTimeout(t); }, [active]);
+  useEffect(() => { const t = setTimeout(() => boxes.current[0] && boxes.current[0].focus(), 250); return () => clearTimeout(t); }, []);
 
   const info = useMemo(() => TANKS.map((t) => {
     const rows = charts[t.id] || [], real = rows.length >= 2, chart = real ? rows : DEFAULT_DIP_CHART, text = vals[t.id];
@@ -118,43 +116,40 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
   const opened = data.dips.every((z) => z.opening_litres != null);
   useEffect(() => { onReady?.({ ready: opened && info.every((x) => x.litres != null), saved: opened && info.every(saved) }); });      // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cur = info[active], tank = cur.t, d = data.dips.find((z) => z.tank === tank.id) || {};
-  const last = d.opening_litres, avg = (data.tank_avg || {})[tank.id];
-  const pct = cur.litres != null ? Math.round((cur.litres / tank.capacity) * 100) : null;
-  const diff = cur.litres != null && last != null ? last - cur.litres : null;               // positive: stock went down (sold)
-  let chip = null, banner = null, sold = null;
-  if (diff != null) {
-    if (diff > 0) sold = tr('tank.sold', { l: fmtL(round10(diff)) });
-    else if (diff < 0) sold = tr('tank.up', { l: fmtL(round10(-diff)) });
-    if (diff < -500) banner = tr('tank.tanker', { l: fmtL(round10(-diff)) });
-    else if (avg > 0) chip = diff >= avg * 0.6 && diff <= avg * 1.4 ? 'ok' : diff >= 0 ? 'warn' : null;
-  }
-  const status = sync[tank.id] === 'offline' ? tr('tank.offline') : saved(cur) ? tr('tank.saved') : sync[tank.id] === 'saving' || (cur.text !== '' && !cur.error) ? tr('tank.saving') : '';
-  const emptyOther = info.findIndex((x, i) => i !== active && x.litres == null);
-  const aria = tr('tank.aria', { name: tank.label, cm: cur.cm ?? 0, l: cur.litres != null ? fmtL(round10(cur.litres)) : 0 });
-  const n = active + 1;
-
-  return (
-    <div className="tankstep">
-      <div className="card"><h3 style={{ margin: 0 }}>{tr('tank.title')}</h3><small className="muted">{tr('tank.help')}</small></div>
-      <div className={'tanktabs' + (TANKS.length > 3 ? ' scroll' : '')} role="tablist">
-        {info.map((x, i) => <button key={x.t.id} type="button" role="tab" aria-selected={i === active} className={i === active ? 'on' : ''} data-testid={'tank-tab-' + x.t.id} onClick={() => setActive(i)}>{x.t.label}{saved(x) && <i className="tick" aria-label="saved">✓</i>}</button>)}
-      </div>
-      <div className="herorow">
-        <div className="tankhero" data-testid="tank-litres"><small>{tr('tank.fuelIn')}</small><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b>
-          <small>{pct != null ? tr('tank.full', { pct }) : tr('tank.empty')}{sold ? ' · ' + sold : ''}</small></div>
-        {emptyOther >= 0 && cur.litres != null && <button type="button" className="primary" data-testid="tank-next" onClick={() => setActive(emptyOther)}>{tr('tank.next', { name: info[emptyOther].t.label })} →</button>}
-      </div>
-      {banner && <div className="warnbox" role="status">{banner}</div>}
-      <div className="card">
-        <div className="step"><label htmlFor="tank-in"><b>{tr('tank.label')}</b></label><small className="muted" aria-live="polite">{status}</small></div>
-        <input id="tank-in" ref={box} className={'bigin' + (cur.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder="0.0" value={cur.text} data-testid="tank-input" enterKeyHint={emptyOther >= 0 ? 'next' : 'done'}
-          onChange={(e) => change(tank.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (emptyOther >= 0) setActive(emptyOther); else { box.current && box.current.blur(); onAdvance?.(); } } }} />
+  // every tank on one screen: its dip, the stock that dip means, and how it compares with the last shift
+  const card = (cur, i) => {
+    const tank = cur.t, d = data.dips.find((z) => z.tank === tank.id) || {};
+    const last = d.opening_litres, avg = (data.tank_avg || {})[tank.id];
+    const pct = cur.litres != null ? Math.round((cur.litres / tank.capacity) * 100) : null;
+    const diff = cur.litres != null && last != null ? last - cur.litres : null;               // positive: stock went down (sold)
+    let chip = null, banner = null, sold = null;
+    if (diff != null) {
+      if (diff > 0) sold = tr('tank.sold', { l: fmtL(round10(diff)) });
+      else if (diff < 0) sold = tr('tank.up', { l: fmtL(round10(-diff)) });
+      if (diff < -500) banner = tr('tank.tanker', { l: fmtL(round10(-diff)) });
+      else if (avg > 0) chip = diff >= avg * 0.6 && diff <= avg * 1.4 ? 'ok' : diff >= 0 ? 'warn' : null;
+    }
+    const status = sync[tank.id] === 'offline' ? tr('tank.offline') : saved(cur) ? tr('tank.saved') : sync[tank.id] === 'saving' || (cur.text !== '' && !cur.error) ? tr('tank.saving') : '';
+    const next = i < info.length - 1;
+    return (
+      <div key={tank.id} className="card tankone">
+        <div className="step"><label htmlFor={'tank-in-' + tank.id}><b>{tank.label}</b></label><small className="muted" aria-live="polite">{status}</small></div>
+        <input id={'tank-in-' + tank.id} ref={(el) => { boxes.current[i] = el; }} className={'bigin' + (cur.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder={tr('tank.label')} value={cur.text} data-testid={'tank-input-' + tank.id} enterKeyHint={next ? 'next' : 'done'}
+          onChange={(e) => change(tank.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (next) boxes.current[i + 1] && boxes.current[i + 1].focus(); else { boxes.current[i] && boxes.current[i].blur(); onAdvance?.(); } } }} />
         {cur.error && <FieldMsg kind="bad">{cur.error}</FieldMsg>}
+        <div className="tankhero" data-testid={'tank-litres-' + tank.id}><small>{tr('tank.fuelIn')}</small><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b>
+          <small>{pct != null ? tr('tank.full', { pct }) : tr('tank.empty')}{sold ? ' · ' + sold : ''}</small></div>
+        {banner && <div className="warnbox" role="status">{banner}</div>}
         {!cur.error && chip === 'ok' && <span className="chip2 ok">{tr('tank.ok')}</span>}
         {!cur.error && chip === 'warn' && <span className="chip2 warn">{tr('tank.unusual')}</span>}
         {last != null && <small className="faint">{tr('tank.last', { litres: fmtL(round10(last)) })}</small>}
       </div>
+    );
+  };
+  return (
+    <div className="tankstep">
+      <div className="card"><h3 style={{ margin: 0 }}>{tr('tank.title')}</h3><small className="muted">{tr('tank.help')}</small></div>
+      {info.map(card)}
     </div>
   );
 }

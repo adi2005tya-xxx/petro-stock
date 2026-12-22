@@ -32,7 +32,7 @@ export async function nextInfo() {
 export async function loadShift(id) {
   const s = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE id=$1`, [id])).rows[0];
   if (!s) return null;
-  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.source, m.opening_source, m.reset_reason, m.reset_by, (m.photo IS NOT NULL) AS has_photo, w.name AS worker
+  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.test_litres::float8 AS test_litres, m.source, m.opening_source, m.reset_reason, m.reset_by, (m.photo IS NOT NULL) AS has_photo, w.name AS worker
     FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id])).rows;
   const dips = (await query(`SELECT tank, dip::float8 AS dip, litres::float8 AS litres, opening_litres::float8 AS opening_litres, source, opening_source FROM shift_dips WHERE shift_id=$1 ORDER BY tank`, [id])).rows;
   const receipts = (await query(`SELECT id, tank, litres::float8 AS litres, note FROM shift_receipts WHERE shift_id=$1 ORDER BY id`, [id])).rows;
@@ -122,7 +122,8 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
     const m = meters.find((x) => x.nozzle_id === n.id) || {};
     const ok = m.closing != null && m.opening != null;
     const litres = ok ? (m.reset_reason && m.closing < m.opening ? r3(m.closing) : r3(m.closing - m.opening)) : null;       // a reset meter counts again from zero
-    return { nozzle_id: n.id, label: n.label, fuel: n.fuel, tank: n.tank, opening: m.opening ?? null, closing: m.closing ?? null, litres,
+    const test = Number(m.test_litres) || 0;
+    return { nozzle_id: n.id, label: n.label, fuel: n.fuel, tank: n.tank, test, test_amount: r2(test * rates[n.fuel]), opening: m.opening ?? null, closing: m.closing ?? null, litres,
       rate: rates[n.fuel], amount: litres === null ? null : r2(litres * rates[n.fuel]), worker_id: m.worker_id ?? null, worker: m.worker ?? null, source: m.source ?? null, reset: m.reset_reason || null, has_photo: !!m.has_photo, opening_assumed: m.opening_source === 'assumed' };
   });
   const fuelTotals = {};
@@ -167,11 +168,16 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
     const L = sum(rs, (r) => r.litres);
     for (const r of rs) {
       const w = W(r.worker_id, r.worker); w.fuel += r.amount;
-      w.credit += L > 0 ? (debt[f].amount * r.litres) / L : rs.length ? debt[f].amount / rs.length : 0;
+      w.credit += (L > 0 ? (debt[f].amount * r.litres) / L : rs.length ? debt[f].amount / rs.length : 0) + (r.test_amount || 0);
     }
   }
   for (const e of extras) W(e.worker_id, e.worker).extras += e.amount;
   const workers = [...wmap.values()].map((w) => ({ worker_id: w.worker_id, name: w.name, fuel: r2(w.fuel), extras: r2(w.extras), sales: r2(w.fuel + w.extras), credit: r2(w.credit), collection: r2(w.fuel + w.extras - w.credit) }));
+  // fuel taken for testing is assumed to be credit: it shows in the credit list as "Testing" and is not cash to collect
+  for (const r of rows.filter((x) => x.test > 0)) {
+    debt[r.fuel].litres = r3(debt[r.fuel].litres + r.test); debt[r.fuel].amount = r2(debt[r.fuel].amount + r.test_amount); debt.total = r2(debt.total + r.test_amount);
+    debt.entries.push({ name: 'Testing', fuel: r.fuel, litres: r.test, amount: r.test_amount, by: null, testing: true, label: r.label });
+  }
   const extrasTotal = r2(sum(extras, (e) => e.amount));
   const fuel = r2(sum(FUELS, (f) => fuelTotals[f].amount));
   const sales = r2(fuel + extrasTotal);

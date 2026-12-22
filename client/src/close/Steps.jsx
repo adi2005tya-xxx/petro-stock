@@ -185,7 +185,7 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
 }
 
 /* every machine as [nozzles on side A] machine name [nozzles on side B], a fuel-coloured short code above each dropdown (used for this shift and for the next shift's people) */
-export function CrewGrid({ sp, value, onPick }) {
+export function CrewGrid({ sp, value, onPick, control }) {
   // the nozzles of each machine, in the machine's order; a pump set up without sides is drawn as one side
   const machines = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => {
     const list = NOZZLES.filter((n) => n.machine === no);
@@ -199,8 +199,8 @@ export function CrewGrid({ sp, value, onPick }) {
         const dl = draw(mc.list), [L, R] = faces(dl);
         const cell = (z) => (
           <label key={z.key} className="crewcell"><span className={'fcode ' + z.fuel} title={z.label}>{shortName(z, dl)}</span>
-            <select id={'crew-' + z.key} aria-label={z.label} value={value(Number(z.key))} onChange={(e) => onPick(Number(z.key), e.target.value)}>
-              <option value="">{tr('crew.choose')}</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select></label>);
+            {control ? control(z) : <select id={'crew-' + z.key} aria-label={z.label} value={value(Number(z.key))} onChange={(e) => onPick(Number(z.key), e.target.value)}>
+              <option value="">{tr('crew.choose')}</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}</label>);
         return (
           <div key={mc.no} className="card crewgrid">
             <div className="crewface">{L.map(cell)}</div>
@@ -354,6 +354,33 @@ export function LoadStep({ data, act, suggestions, onNoLoad }) {
           {data.receipts.map((r) => <div key={r.id} className="rowbtn" style={{ cursor: 'default' }}><span>{tank(r.tank).label}</span><b>{fmtL(r.litres)} L <button type="button" className="mini" aria-label="Remove this load" onClick={() => act({ action: 'del_receipt', receipt_id: r.id })}>✕</button></b></div>)}
         </div>)}
       {suggestions.length === 0 && <div className="card empty"><b>✓</b>{tr('load.done')}</div>}
+    </>
+  );
+}
+
+/* ---------- Testing: fuel taken out of a nozzle for testing and poured back. Counted as credit, not cash. The manager sets a default per nozzle. ---------- */
+export function TestingStep({ data, act }) {
+  const mt = (id) => data.meters.find((x) => x.nozzle_id === id) || {};
+  const [vals, setVals] = useState(() => Object.fromEntries(NOZZLES.map((n) => [n.id, mt(n.id).test_litres ? String(mt(n.id).test_litres) : ''])));
+  const [done, setDone] = useState(false);
+  const timers = useRef({}), pending = useRef({});
+  const send = (id, v) => act({ action: 'meter', nozzle_id: id, test_litres: v === '' ? 0 : Number(v) }, { quiet: true });
+  const change = (id, raw) => {
+    const v = raw.replace(/[^0-9.]/g, ''); setVals((p) => ({ ...p, [id]: v })); setDone(false); pending.current[id] = v;
+    clearTimeout(timers.current[id]); timers.current[id] = setTimeout(() => { delete pending.current[id]; send(id, v); }, 400);
+  };
+  useEffect(() => () => { Object.values(timers.current).forEach(clearTimeout); for (const [id, v] of Object.entries(pending.current)) send(Number(id), v); }, []);       // eslint-disable-line react-hooks/exhaustive-deps
+  const rate = data.shift.rates || {};
+  const litres = NOZZLES.reduce((a, n) => a + (Number(vals[n.id]) || 0), 0), amount = NOZZLES.reduce((a, n) => a + (Number(vals[n.id]) || 0) * (rate[n.fuel] || 0), 0);
+  async function makeDefault() { for (const n of NOZZLES) await act({ action: 'meter', nozzle_id: n.id, test_litres: Number(vals[n.id]) || 0, test_default: true }, { quiet: true }); setDone(true); }
+  return (
+    <>
+      <div className="card"><div className="step"><h3>{tr('test.title')}</h3></div><small className="muted">{tr('test.help')}</small></div>
+      <CrewGrid sp={[]} value={() => ''} onPick={() => {}} control={(z) => (
+        <span className="testin"><input inputMode="decimal" placeholder="0" aria-label={z.label} value={vals[z.key] ?? ''} onChange={(e) => change(Number(z.key), e.target.value)} /><small>L</small></span>)} />
+      <div className="card testsum"><b>{tr('test.total', { l: fmtL(litres), amt: fmtR(amount) })}</b>
+        <button type="button" className="ghost" onClick={makeDefault}>{tr('test.default')}</button>
+        {done && <small className="ok">{tr('test.defaultDone')}</small>}</div>
     </>
   );
 }

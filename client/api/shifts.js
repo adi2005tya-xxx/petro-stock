@@ -171,11 +171,12 @@ export default async function handler(req, res) {
       try { sid = (await query('INSERT INTO shifts (shift_date, shift_no, rates, opened_by) VALUES ($1,$2,$3::jsonb,$4) RETURNING id', [date, no, JSON.stringify(info.rates), user.role])).rows[0].id; }
       catch (e) { if (e.code === '23505') return fail(res, 'That shift already exists', 409); throw e; }
       const prevCrew = ((await query(`SELECT next_crew FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0] || {}).next_crew;
+      const defTest = Object.fromEntries((await query('SELECT nozzle_id, litres::float8 AS litres FROM test_defaults')).rows.map((r) => [r.nozzle_id, r.litres]));
       for (const n of NOZZLES) {
         // default salesperson = whoever worked this nozzle in the same shift number last time
         const planned = prevCrew && prevCrew[n.id] ? Number(prevCrew[n.id]) : null;          // chosen when the last shift was closed
         const w = planned ? { worker_id: planned } : (await query(`SELECT m.worker_id FROM shift_meters m JOIN shifts x ON x.id = m.shift_id WHERE m.nozzle_id=$1 AND x.shift_no=$2 AND x.status='locked' AND m.worker_id IS NOT NULL ORDER BY x.shift_date DESC LIMIT 1`, [n.id, no])).rows[0];
-        await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening, opening_source, worker_id) VALUES ($1,$2,$3,$4,$5)', [sid, n.id, info.openings[n.id] ?? null, info.first ? 'assumed' : 'carried', w ? w.worker_id : null]);
+        await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening, opening_source, worker_id, test_litres) VALUES ($1,$2,$3,$4,$5,$6)', [sid, n.id, info.openings[n.id] ?? null, info.first ? 'assumed' : 'carried', w ? w.worker_id : null, defTest[n.id] || 0]);
       }
       for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank, opening_litres, opening_source) VALUES ($1,$2,$3,$4)', [sid, t.id, info.opening_litres[t.id] ?? null, info.first ? 'assumed' : 'carried']);
       await audit(sid, 'start');
@@ -278,7 +279,12 @@ export default async function handler(req, res) {
         } else if (has(b, 'closing') && b.source !== 'scan') sets.push('photo=NULL');                      // a typed reading replaces a scanned one: the old picture no longer matches
         if (has(b, 'opening')) { vals.push(b.opening_source === 'scan' ? 'scan' : 'typed'); sets.push(`opening_source=$${vals.length}`); }
         if (has(b, 'worker_id')) { vals.push(b.worker_id ? Number(b.worker_id) : null); sets.push(`worker_id=$${vals.length}`); }
-        if (has(b, 'source')) { vals.push(b.source === 'scan' ? 'scan' : 'manual'); sets.push(`source=$${vals.length}`); }
+        if (has(b, 'source')) { vals.push(b.source === 'scan' ? 'scan' : 'manual'); sets.push(`source=${vals.length}`); }
+        if (has(b, 'test_litres')) {                                                                   // fuel taken out for testing on this nozzle (counted as credit)
+          const t = numOrNull(b.test_litres); if (t !== null && (Number.isNaN(t) || t < 0 || t > 1000)) return fail(res, 'Testing quantity must be between 0 and 1000 litres');
+          vals.push(t || 0); sets.push(`test_litres=$${vals.length}`);
+          if (b.test_default === true) await query('INSERT INTO test_defaults (nozzle_id, litres, set_by, updated_at) VALUES ($1,$2,$3,now()) ON CONFLICT (nozzle_id) DO UPDATE SET litres=$2, set_by=$3, updated_at=now()', [Number(b.nozzle_id), t || 0, user.name || user.role]);
+        }
         if (!sets.length) return fail(res, 'Nothing to save');
         try { await query(`UPDATE shift_meters SET ${sets.join(', ')} WHERE shift_id=$1 AND nozzle_id=$2`, vals); }
         catch (e) { if (e.code === '23503') return fail(res, 'Unknown salesperson'); throw e; }

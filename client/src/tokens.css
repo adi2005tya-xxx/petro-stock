@@ -395,3 +395,13 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .crewcell select{width:100%;min-width:0;font-size:14px;padding:9px 6px}
 .crewcell .fcode{align-self:flex-start;font-size:12px;padding:2px 9px}
 .crewmid{display:grid;place-items:center;text-align:center;min-width:72px;max-width:96px;padding:10px 6px;border:2px solid var(--border);border-radius:14px;background:var(--surface-2,var(--surface));font-weight:700;font-size:14px;word-break:break-word}
+
+/* testing quantities, and the report's meter block as a plain list: closing, opening, diff, rate, total */
+.testin{display:flex;align-items:center;gap:6px}.testin input{width:100%;min-width:0;font-size:16px;padding:9px 8px;text-align:right}.testin small{color:var(--text-muted)}
+.testsum{display:flex;flex-direction:column;gap:8px}
+@media (max-width:700px){
+  .rpt960 .histtbl tbody tr:not(.hsum){grid-template-columns:1fr;gap:3px}
+  .rpt960 .histtbl tbody tr:not(.hsum) td[data-l]{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+  .rpt960 .histtbl td[data-l]::before{display:inline;font-size:13px}
+  .rpt960 .histtbl td[data-l="Closing"]{order:1}.rpt960 .histtbl td[data-l="Opening"]{order:2}.rpt960 .histtbl td[data-l="Diff"]{order:3}.rpt960 .histtbl td[data-l="Rate"]{order:4}.rpt960 .histtbl td[data-l="Total"]{order:5}
+}
