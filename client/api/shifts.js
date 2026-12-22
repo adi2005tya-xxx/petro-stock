@@ -291,6 +291,7 @@ export default async function handler(req, res) {
         if (has(b, 'opening_litres')) sets.push("opening_source='typed'");
         if (!sets.length) return fail(res, 'Nothing to save');
         await query(`UPDATE shift_dips SET ${sets.join(', ')} WHERE shift_id=$1 AND tank=$2`, vals);
+        if (b.lean === true) return res.json({ lean: true, tank: b.tank, dip: numOrNull(b.dip), litres: numOrNull(b.litres) });      // the tank reading screen only needs this back, not the whole shift
         break;
       }
       case 'add_receipt': {

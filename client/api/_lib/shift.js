@@ -42,9 +42,10 @@ export async function loadShift(id) {
     FROM ledger l JOIN customers c ON c.id = l.customer_id
     WHERE NOT l.voided AND ${where} ORDER BY l.created_at, l.id`, [id])).rows;
   const prev = await nextInfoBefore(s);
+  const tank_avg = await tankAverages(s);
   const data = { shift: s, meters, dips, receipts, extras, entries };
   const summary = s.status === 'locked' && s.summary ? s.summary : buildSummary(data);
-  return { ...data, prev_litres: prev, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
+  return { ...data, prev_litres: prev, tank_avg, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
 }
 
 // The owner's cash count for a closed shift: what each worker needed to hand in (from the closed summary) and what the owner counted.
@@ -93,6 +94,16 @@ export async function loadTally(id, summary) {
     return { worker_id: w.worker_id, name: w.name, needed: w.collection, handed: collected !== null ? collected : r ? r.handed : null, note: r ? r.note || '' : '', collections: mine, extra: !!w.extra };
   });
   return { rows: list, tallied_at: sh.tallied_at || null, tallied_by: sh.tallied_by || null };
+}
+
+// typical litres sold per shift from each tank: the average of the last 14 closed shifts (used to judge the tank reading)
+async function tankAverages(s) {
+  const r = (await query(`SELECT m.nozzle_id, (m.closing - m.opening)::float8 AS litres FROM shift_meters m JOIN shifts x ON x.id = m.shift_id
+    WHERE x.status='locked' AND m.closing IS NOT NULL AND m.opening IS NOT NULL AND m.closing >= m.opening AND (x.shift_date, x.shift_no) < ($1::date, $2)
+    ORDER BY x.shift_date DESC, x.shift_no DESC LIMIT 40`, [s.shift_date, s.shift_no])).rows;
+  const out = {};
+  for (const n of NOZZLES) { const v = r.filter((x) => x.nozzle_id === n.id).slice(0, 14).map((x) => x.litres); if (v.length) out[n.tank] = Math.round(v.reduce((a, b) => a + b, 0) / v.length); }
+  return out;
 }
 
 // litres per nozzle in the shift before this one (used to flag odd numbers)

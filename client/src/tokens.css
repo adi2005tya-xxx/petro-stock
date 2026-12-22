@@ -247,3 +247,20 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .ledgerwrap tr.lg-petrol td,.ledgerwrap tr.lg-diesel td,.ledgerwrap tr.lg-pay td{background:color-mix(in srgb,var(--lc) 9%,var(--surface))}
 .ledgerwrap tr.lg-petrol td:first-child,.ledgerwrap tr.lg-diesel td:first-child,.ledgerwrap tr.lg-pay td:first-child{box-shadow:inset 4px 0 0 var(--lc)}
 .ledgerwrap tr.lg-petrol td.r,.ledgerwrap tr.lg-diesel td.r,.ledgerwrap tr.lg-pay td.r{color:var(--lc);font-weight:700}
+/* tank reading step */
+.tankstep{display:flex;flex-direction:column;gap:12px;max-width:640px;margin:0 auto}
+.tanktabs{display:flex;gap:8px}.tanktabs.scroll{overflow-x:auto}
+.tanktabs button{flex:1;min-width:0;white-space:nowrap;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text-muted);font-weight:600}
+.tanktabs button.on{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent-text)}
+.tanktabs .tick{font-style:normal;margin-left:6px;color:var(--success-text);font-weight:800}
+.tankcard2{padding:12px;border-radius:16px;display:flex;flex-direction:column;gap:8px}
+.tankpic{width:100%;height:auto;display:block;border-radius:12px;overflow:hidden}
+.tankfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;color:var(--text-muted)}
+.linkbtn{background:none;border:0;color:var(--primary);font-weight:600;padding:2px 0;min-height:0;text-decoration:underline}
+.simplebar{position:relative;height:44px;border-radius:12px;background:var(--surface-raised);border:1px solid var(--border);overflow:hidden}
+.simplebar div{position:absolute;inset:0 auto 0 0;background:var(--primary);opacity:.85;transition:width 200ms ease-out}.simplebar span{position:relative;display:block;text-align:center;line-height:42px;font-weight:700;color:var(--text)}
+.tankhero{text-align:center;display:flex;flex-direction:column;gap:2px}.tankhero b{font-size:34px;line-height:1.1}.tankhero b span{font-size:16px;font-weight:600;color:var(--text-muted)}.tankhero small{color:var(--text-muted)}
+.chip2{align-self:flex-start;border-radius:999px;padding:4px 10px;font-size:13px;font-weight:600}
+.chip2.ok{background:var(--success-bg);color:var(--success-text)}.chip2.warn{background:var(--warning-bg);color:var(--warning-text)}.chip2.neutral{background:var(--neutral-bg);color:var(--neutral-text)}
+.faint{color:var(--text-faint,var(--text-muted))}
+@media (prefers-reduced-motion:reduce){.simplebar div{transition:none}}

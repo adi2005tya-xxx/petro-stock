@@ -4,7 +4,8 @@ import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
 import { NOZZLES, TANKS, SHIFT_NAMES } from '../config.js';
-import { PriceStep, DipStep, MeterStep, LoadStep, CrewStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
+import TankReading from '../close/TankReading.jsx';
+import { PriceStep, MeterStep, LoadStep, CrewStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
 import { loadSuggestions } from '../close/load.js';
 import ShiftReport from '../close/Report.jsx';
 import Statements from '../close/Statements.jsx';
@@ -144,10 +145,15 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const prv = (s) => { let n = s - 1; while (n > 0 && skipped(n)) n--; return n; };
 
   useEffect(() => { api('workers').then((d) => setWorkers(d.workers)).catch(() => {}); }, []);
-  const act = async (body) => {
-    setErr(''); setSaving((n) => n + 1);
-    try { const d = await api('shifts', { method: 'POST', body: { id, ...body } }); setData(d); setSavedAt(Date.now()); return d; }
-    catch (e) { setErr(e.message); window.scrollTo({ top: 0, behavior: 'smooth' }); return null; }
+  const act = async (body, { quiet = false } = {}) => {
+    if (!quiet) setErr(''); setSaving((n) => n + 1);
+    try {
+      const d = await api('shifts', { method: 'POST', body: { id, ...body } });
+      if (d && d.lean) setData((p) => ({ ...p, dips: p.dips.map((x) => (x.tank === d.tank ? { ...x, dip: d.dip, litres: d.litres } : x)) }));      // a one-tank save: only that tank changes
+      else setData(d);
+      setSavedAt(Date.now()); return d;
+    }
+    catch (e) { if (quiet) return null; setErr(e.message); window.scrollTo({ top: 0, behavior: 'smooth' }); return null; }
     finally { setSaving((n) => Math.max(0, n - 1)); }
   };
   const reload = async () => { try { setData(await api('shifts?id=' + id)); } catch (e) { setErr(e.message); } };
@@ -161,7 +167,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   // `ready` lights the Next button the moment the last value is typed; `ok` is true once everything is saved, and only then does the step change
   const ready = [data.shift.prices_confirmed, dipState.ready || dipsSaved, meterState.ready, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
   const ok = [data.shift.prices_confirmed, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
-  const hint = ['Confirm prices', 'Enter the dips', 'Enter readings', 'Confirm the fuel load', 'Choose salesperson', 'Confirm entries', '', 'Choose the next workers', ''][step];
+  const hint = ['Confirm prices', 'Enter the tank readings', 'Enter readings', 'Confirm the fuel load', 'Choose salesperson', 'Confirm entries', '', 'Choose the next workers', ''][step];
 
   okRef.current = ok;
   // The keyboard's → / Enter key: go to the next step as soon as this step is complete (it waits a moment for the last value to be saved).
@@ -192,7 +198,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       <div className="wizwrap">
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} onDone={() => setStep(1)} />}
-      {step === 1 && <DipStep data={data} act={act} onAdvance={advance} onReady={setDip} />}
+      {step === 1 && <TankReading data={data} act={act} onAdvance={advance} onReady={setDip} />}
       {step === 2 && <MeterStep data={data} act={act} onReady={setMeter} onAdvance={advance} />}
       {step === 3 && <LoadStep data={data} act={act} suggestions={loads} onNoLoad={(tank) => setNoLoad((x) => [...x, tank])} />}
       {step === 4 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
