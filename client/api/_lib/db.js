@@ -198,6 +198,47 @@ CREATE TABLE IF NOT EXISTS pump_users (
   last_login TIMESTAMPTZ
 );
 ALTER TABLE pumps ADD COLUMN IF NOT EXISTS settings JSONB NOT NULL DEFAULT '{}'::jsonb;
+-- machine setup (admin "Add machine"): products sold, machines with a layout, and their nozzles. Changes apply from the next shift: rows carry an effective-from date.
+CREATE TABLE IF NOT EXISTS pump_products (
+  id SERIAL PRIMARY KEY,
+  pump_id INT NOT NULL REFERENCES pumps(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  base_type TEXT NOT NULL,
+  unit TEXT NOT NULL DEFAULT 'Litres',
+  rate NUMERIC(12,2),
+  tank_required BOOLEAN NOT NULL DEFAULT true,
+  is_custom BOOLEAN NOT NULL DEFAULT false,
+  active BOOLEAN NOT NULL DEFAULT true,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pump_products_name ON pump_products (pump_id, lower(name));
+CREATE TABLE IF NOT EXISTS pump_product_rates (
+  id SERIAL PRIMARY KEY,
+  product_id INT NOT NULL REFERENCES pump_products(id) ON DELETE CASCADE,
+  rate NUMERIC(12,2) NOT NULL,
+  effective_from DATE NOT NULL DEFAULT CURRENT_DATE
+);
+ALTER TABLE pump_machines ADD COLUMN IF NOT EXISTS brand TEXT;
+ALTER TABLE pump_machines ADD COLUMN IF NOT EXISTS layout_id TEXT;
+ALTER TABLE pump_machines ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE pump_machines ADD COLUMN IF NOT EXISTS effective_from DATE NOT NULL DEFAULT CURRENT_DATE;
+CREATE TABLE IF NOT EXISTS pump_nozzles (
+  id SERIAL PRIMARY KEY,
+  pump_id INT NOT NULL REFERENCES pumps(id) ON DELETE CASCADE,
+  machine_id INT NOT NULL REFERENCES pump_machines(id) ON DELETE CASCADE,
+  side TEXT NOT NULL CHECK (side IN ('A','B')),
+  slot INT NOT NULL,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  product_id INT REFERENCES pump_products(id) ON DELETE SET NULL,
+  tank_id INT REFERENCES pump_tanks(id) ON DELETE SET NULL,
+  has_own_meter BOOLEAN NOT NULL DEFAULT true,
+  master_slot TEXT,
+  opening_reading NUMERIC(14,3),
+  active BOOLEAN NOT NULL DEFAULT true,
+  effective_from DATE NOT NULL DEFAULT CURRENT_DATE,
+  UNIQUE (machine_id, side, slot)
+);
 CREATE TABLE IF NOT EXISTS collections (
   id SERIAL PRIMARY KEY,
   shift_date DATE NOT NULL,

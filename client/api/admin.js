@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { query, tx, init, errMsg } from './_lib/db.js';
 import { authed, sign } from './_lib/auth.js';
 import { mergeSettings } from '../shared/brand.js';
+import { machineAction, MACHINE_ACTIONS } from './_lib/machines.js';
 import { hashPw, genPassword, cleanUsername, slug, KINDS, FUEL_CHOICES } from './_lib/users.js';
 
 // Admin portal API (platform admin only): pumps, their machines / meters / tanks (the naming), and the logins of owner, managers, workers.
@@ -17,10 +18,12 @@ async function detail(pumpId) {
   const pump = (await query('SELECT * FROM pumps WHERE id=$1', [pumpId])).rows[0];
   if (!pump) return null;
   const tanks = (await query('SELECT id, name, fuel, capacity_litres::float8 AS capacity_litres FROM pump_tanks WHERE pump_id=$1 ORDER BY id', [pumpId])).rows;
-  const machines = (await query('SELECT id, name, position FROM pump_machines WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
+  const machines = (await query('SELECT id, name, position, brand, layout_id FROM pump_machines WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
   const meters = (await query('SELECT id, machine_id, name, fuel, tank_id, position FROM pump_meters WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
+  const products = (await query('SELECT id, name, base_type, unit, rate::float8 AS rate, tank_required, is_custom, active FROM pump_products WHERE pump_id=$1 ORDER BY id', [pumpId])).rows;
+  const nozzles = (await query('SELECT id, machine_id, side, slot, code, name, product_id, tank_id, has_own_meter, master_slot, opening_reading::float8 AS opening_reading FROM pump_nozzles WHERE pump_id=$1 AND active ORDER BY side, slot', [pumpId])).rows;
   const users = (await query('SELECT id, role, name, username, active, last_login FROM pump_users WHERE pump_id=$1 ORDER BY (role=\'owner\') DESC, (role=\'manager\') DESC, lower(name)', [pumpId])).rows;
-  return { pump: { ...pump, settings: mergeSettings(pump.settings) }, tanks, machines: machines.map((m) => ({ ...m, meters: meters.filter((x) => x.machine_id === m.id) })), users };
+  return { pump: { ...pump, settings: mergeSettings(pump.settings) }, tanks, machines: machines.map((m) => ({ ...m, meters: meters.filter((x) => x.machine_id === m.id), nozzles: nozzles.filter((x) => x.machine_id === m.id) })), products, users };
 }
 
 // What deleting one shift would remove (used for the preview and again, inside the transaction, for the audit line)
@@ -92,6 +95,13 @@ export default async function handler(req, res) {
       return res.json({ pumps: r.rows });
     }
     if (req.method !== 'POST') return fail(res, 'Method not allowed', 405);
+
+    if (MACHINE_ACTIONS.has(b.action)) {                                  // products, saving and copying a machine with its nozzles
+      const r = await machineAction(b);
+      if (r && r.code) return res.status(r.code).json(r.body);
+      const pid = r.pump;
+      return res.json({ ...(await detail(pid)), ...(r && r.body ? { created: r.body } : {}) });
+    }
 
     switch (b.action) {
       case 'shift_preview': {

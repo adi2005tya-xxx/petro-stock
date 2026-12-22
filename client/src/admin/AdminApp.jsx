@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { adminGet, adminPost, getAdmin, setAdmin, clearAdmin } from './adminApi.js';
 import { useBackStep } from '../nav.js';
+import { useTheme, ThemeSwitch } from '../themeMode.jsx';
 import { Icon } from '../components.jsx';
 import Overview from './Overview.jsx';
 import NewPump from './NewPump.jsx';
@@ -27,6 +28,7 @@ function AdminLogin({ onDone }) {
 // Admin console: pump list on the left, the chosen pump's work area on the right. (Only the PDF report is a spreadsheet.)
 export default function AdminApp() {
   const [auth, setAuth] = useState(getAdmin);
+  useTheme('admin');                                         // the same light / dark theme as the rest of the app
   const [view, setView] = useState({ name: 'home' });          // home | new | pump (+ id, tab)
   const [pumps, setPumps] = useState(null);
   const [cred, setCred] = useState(null);
@@ -50,6 +52,7 @@ export default function AdminApp() {
           <div className="ac-navlist">{(pumps || []).map((p) => <button key={p.id} className={'ac-nav sub' + (view.name === 'pump' && view.id === p.id ? ' on' : '') + (p.active ? '' : ' off')} onClick={() => openPump(p.id)}>{p.name}</button>)}</div>
           <button className={'ac-nav add' + (view.name === 'new' ? ' on' : '')} onClick={() => setView({ name: 'new' })}>＋ Add petrol pump</button>
         </nav>
+        <div className="ac-themebox"><ThemeSwitch /></div>
         <button className="ac-nav out" onClick={() => { clearAdmin(); setAuth(null); }}>Sign out</button>
       </aside>
       <div className="ac-main">

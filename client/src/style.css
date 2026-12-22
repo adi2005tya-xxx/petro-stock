@@ -582,7 +582,7 @@ table.xl .xb{white-space:nowrap}
 .xlpreview iframe{height:calc(100vh - 200px)}
 
 /* ================= admin console (clean UI; the PDF report is the only spreadsheet) ================= */
-.ac{--ac:#0f7a3d;--ac-d:#0b5f2f;--bg:#f3f6f4;--surface:#fff;--text:#14231b;--muted:#66776d;--line:#e1e8e3;--brand:#0f7a3d;--brand-50:#e7f5ec;--brand-100:#cdebd8;--brand-700:#0b5f2f;--surface-2:#f7faf8;
+.ac{--ac:var(--primary);--ac-d:var(--accent-text);
   display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh;background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,sans-serif}
 .ac *{box-sizing:border-box}
 .ac-side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px;padding:18px 12px;background:linear-gradient(180deg,#0b3d22,#0f5a30);color:#fff;overflow:auto}

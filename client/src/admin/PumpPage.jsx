@@ -5,6 +5,9 @@ import { Chip, Toggle, Field, Copy, initials } from './Pieces.jsx';
 import Look from './Look.jsx';
 import ReportSheet from './ReportSheet.jsx';
 import ShiftsTab from './ShiftsTab.jsx';
+import AddMachine from './AddMachine.jsx';
+import MachineView from '../machine/MachineView.jsx';
+import { tr } from '../i18n.js';
 
 export const TABS = [['machines', 'Machines'], ['people', 'People'], ['look', 'Look & settings'], ['report', 'PDF report'], ['shifts', 'Shifts'], ['details', 'Details']];
 
@@ -39,12 +42,14 @@ export default function PumpPage({ id, tab, onTab, onCred, onChanged }) {
 }
 
 function Machines({ d, act }) {
-  const [nm, setNm] = useState('');
+  const [adding, setAdding] = useState(false);
   const [mt, setMt] = useState({});
   const [tk, setTk] = useState({ name: '', fuel: 'Petrol', capacity_litres: '' });
   const fuelSel = (v, on) => <select value={v} onChange={(e) => on(e.target.value)}>{FUELS.map((x) => <option key={x}>{x}</option>)}</select>;
+  if (adding) return <AddMachine d={d} act={act} onClose={() => setAdding(false)} />;
   return (
     <>
+      <div className="ac-row between wrap"><span className="ac-muted">{tr('mach.effective')}</span><button className="ac-btn primary" onClick={() => setAdding(true)}>{tr('mach.add')}</button></div>
       <div className="ac-grid2">
         {d.machines.map((m) => {
           const f = mt[m.id] || { name: '', fuel: 'Petrol' };
@@ -52,6 +57,8 @@ function Machines({ d, act }) {
             <section key={m.id} className="ac-card">
               <div className="ac-row between"><Editable className="ac-mname" value={m.name} onSave={(v) => v && act({ action: 'rename_machine', id: m.id, name: v })} />
                 <button className="ac-btn ghost sm danger" onClick={() => window.confirm(`Delete ${m.name} and its meters?`) && act({ action: 'delete_machine', id: m.id })}>Delete</button></div>
+              {m.nozzles && m.nozzles.length > 0 && <MachineView name={m.name} brand={m.brand} size="compact" nozzles={m.nozzles.map((n) => ({ key: String(n.id), side: n.side, slot: n.slot, fuel: (d.products.find((p) => p.id === n.product_id) || {}).base_type || 'Other', product: (d.products.find((p) => p.id === n.product_id) || {}).name || '', master: n.has_own_meter ? null : n.master_slot }))} />}
+              {m.nozzles && m.nozzles.length > 0 && <button className="ac-btn ghost sm" onClick={() => act({ action: 'copy_machine', id: m.id })}>{tr('mach.copy')}</button>}
               {m.meters.map((t) => (
                 <div key={t.id} className="ac-meterrow">
                   <Chip fuel={t.fuel} />
@@ -66,11 +73,6 @@ function Machines({ d, act }) {
               </div>
             </section>);
         })}
-        <section className="ac-card dashed">
-          <h3>Add a machine</h3>
-          <div className="ac-row"><input placeholder={`Machine ${d.machines.length + 1}`} value={nm} onChange={(e) => setNm(e.target.value)} />
-            <button className="ac-btn primary" onClick={async () => { if (await act({ action: 'add_machine', pump_id: d.pump.id, name: nm || `Machine ${d.machines.length + 1}` })) setNm(''); }}>Add machine</button></div>
-        </section>
       </div>
       <section className="ac-card">
         <h3>Tanks</h3>
