@@ -26,6 +26,8 @@ export const DEFAULT_SETTINGS = {
   logo_right: '',            // the firm's logo
   footer_text: '',
   footer_color: '#64748b',
+  shift_hours: 12,                     // length of one shift: 6, 8, 12 or 24 hours (sets how many shifts a day)
+  phone: '', email: '', address: '',   // printed at the top right of the PDF report (the letterhead)
   features: { extras: true, whatsapp: true, pdf: true },
   calc: { big_jump: 3000 },
   report: DEFAULT_REPORT,     // layout of the PDF shift report
@@ -45,6 +47,8 @@ export function mergeSettings(raw) {
     heading_color: hex(r.heading_color, D.heading_color), header_bg: r.header_bg ? hex(r.header_bg, '') : '',
     logo_left: img(r.logo_left), logo_right: img(r.logo_right),
     footer_text: str(r.footer_text, 140), footer_color: hex(r.footer_color, D.footer_color),
+    shift_hours: [6, 8, 12, 24].includes(Number(r.shift_hours)) ? Number(r.shift_hours) : D.shift_hours,
+    phone: str(r.phone, 40), email: str(r.email, 80), address: str(r.address, 160),
     features: { extras: f.extras !== false, whatsapp: f.whatsapp !== false, pdf: f.pdf !== false },
     report: mergeReport(r.report),
     calc: { big_jump: Number.isFinite(bj) && bj >= 100 && bj <= 100000 ? Math.round(bj) : D.calc.big_jump },

@@ -273,6 +273,7 @@ ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS photo TEXT;
+ALTER TABLE shifts DROP CONSTRAINT IF EXISTS shifts_shift_no_check;     -- a pump can have 1 to 4 shifts a day (shift length is set under Machines)
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS reset_reason TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS reset_by TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS reset_at TIMESTAMPTZ;

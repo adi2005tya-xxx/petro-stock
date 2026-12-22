@@ -29,6 +29,10 @@ export async function makeCleanPdf(s, meta = {}) {
   const shiftName = SHIFT_NAMES && SHIFT_NAMES[s.shift.no] ? ` (${SHIFT_NAMES[s.shift.no]})` : '';
   const d = new Date(s.shift.date + 'T00:00:00');
   text(name, tx, y + 13, { size: 14, bold: true });
+  // contact details at the top right: phone, email, address (only those that are filled in)
+  const c = meta.contact || {}, right = [c.phone, c.email].filter(Boolean);
+  if (c.address) right.push(...doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(String(c.address), CW * 0.34));
+  right.forEach((t, i) => text(t, W - M, y + 11 + i * 12, { size: 9, grey: true, align: 'right' }));
   text('Shift report', tx, y + 29, { size: 13 });
   text(`${d.toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}  ·  Shift ${s.shift.no}${shiftName}`, tx, y + 43, { size: 10.5 });
   if (meta.lockedBy || meta.lockedAt) text(`Closed by ${meta.lockedBy || '—'}${meta.lockedAt ? ' on ' + when(meta.lockedAt) : ''}`, tx, y + 56, { size: 9.5, grey: true });

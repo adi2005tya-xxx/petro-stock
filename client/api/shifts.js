@@ -1,6 +1,7 @@
 import { query, init, errMsg } from './_lib/db.js';
+import { useLayout } from './_lib/layout.js';
 import { authed } from './_lib/auth.js';
-import { NOZZLES, TANKS, FUELS } from '../shared/pump.js';
+import { NOZZLES, TANKS, FUELS, LAYOUT } from '../shared/pump.js';
 import { ccMeta, ccAdd, ccCancel, ccList } from './_lib/cashcount.js';
 import { loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, collectionsFor, currentShift, shiftAfter, DENOMS } from './_lib/shift.js';
 
@@ -31,7 +32,7 @@ async function dashboard() {
 export default async function handler(req, res) {
   const user = authed(req, res, ['stock', 'ledger', 'owner']); if (!user) return;
   try {
-    await init();
+    await init(); await useLayout(user);
 
     if (req.method === 'GET') {
       if (req.query.dashboard) return res.json(await dashboard());
@@ -137,7 +138,7 @@ export default async function handler(req, res) {
 
     if (action === 'tally_collect_add') {                              // the owner collects cash from someone (can happen several times in a shift)
       const date = String(b.date || ''), no = Number(b.no), who = String(b.worker_name || '').trim().slice(0, 60);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || ![1, 2].includes(no)) return fail(res, 'Unknown shift');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(Number.isInteger(no) && no >= 1 && no <= LAYOUT.shifts)) return fail(res, 'Unknown shift');
       if (!who) return fail(res, 'Choose who paid');
       const notes = {}; let total = 0;
       for (const d of DENOMS) { const n = Math.floor(Number((b.notes || {})[d] || 0)); if (!(n >= 0 && n <= 9999)) return fail(res, 'Invalid note count'); if (n) { notes[d] = n; total += n * d; } }
@@ -165,7 +166,7 @@ export default async function handler(req, res) {
       if (existing) return res.json(await loadShift(existing.id));
       const info = await nextInfo();
       const date = b.date || info.date, no = Number(b.shift_no || info.no);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || ![1, 2].includes(no)) return fail(res, 'Invalid date or shift number');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(Number.isInteger(no) && no >= 1 && no <= LAYOUT.shifts)) return fail(res, 'Invalid date or shift number');
       let sid;
       try { sid = (await query('INSERT INTO shifts (shift_date, shift_no, rates, opened_by) VALUES ($1,$2,$3::jsonb,$4) RETURNING id', [date, no, JSON.stringify(info.rates), user.role])).rows[0].id; }
       catch (e) { if (e.code === '23505') return fail(res, 'That shift already exists', 409); throw e; }

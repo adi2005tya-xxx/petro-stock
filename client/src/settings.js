@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, getAuth } from './api.js';
 import { mergeSettings, themeVars } from '../shared/brand.js';
+import { applyLayout } from '../shared/pump.js';
 
 // The pump's look (colours, logos, header, footer) and switches, set in the admin portal.
 const KEY = 'pump-settings-v1';
@@ -16,6 +17,15 @@ export function applySettings(s) {
 }
 applySettings(current);
 
+// The pump's machines, nozzles, tanks and shifts a day (from its setup). Kept on the phone so the first screen already has them.
+const LKEY = 'pump-layout-v1';
+try { applyLayout(JSON.parse(localStorage.getItem(LKEY))); } catch { applyLayout(null); }
+export function setLayout(l) {
+  const was = JSON.stringify(JSON.parse(JSON.stringify(l || null)));
+  try { if (localStorage.getItem(LKEY) === was) return; localStorage.setItem(LKEY, was); } catch { /* ignore */ }
+  applyLayout(l); applySettings(current);                      // tell the screens, they read the new layout on their next render
+}
+
 export function useSettings() {
   const [s, setS] = useState(current);
   useEffect(() => { listeners.add(setS); setS(current); return () => listeners.delete(setS); }, []);
@@ -25,7 +35,7 @@ export function useSettings() {
 export function useLoadSettings(enabled) {
   useEffect(() => {
     if (!enabled) return;
-    api('rates?settings=1').then((d) => { try { localStorage.setItem(KEY, JSON.stringify(d.settings)); } catch { /* ignore */ } applySettings(d.settings); }).catch(() => {});
+    api('rates?settings=1').then((d) => { try { localStorage.setItem(KEY, JSON.stringify(d.settings)); } catch { /* ignore */ } applySettings(d.settings); setLayout(d.layout); }).catch(() => {});
   }, [enabled]);
 }
 export const pumpName = () => getAuth()?.pump?.name || '';

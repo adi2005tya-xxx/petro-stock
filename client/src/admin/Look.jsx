@@ -39,7 +39,17 @@ export default function Look({ d, act }) {
         <section className="ac-card">
           <h3>Pump type</h3><small className="ac-muted">Pick the oil company: the colours and its logo are applied to the whole app straight away.</small>
           <div className="ac-types">{Object.entries(PUMP_TYPES).map(([k, v]) => (
-            <button key={k} type="button" className={'ac-type' + (s.type === k ? ' on' : '')} onClick={() => { const next = { ...s, type: k }; setS(next); save(next); }}><i style={{ background: `linear-gradient(135deg, ${v.bar[0]}, ${v.bar[1]})` }}><u style={{ background: v.accent }} /></i>{v.label}</button>))}</div>
+            <button key={k} type="button" className={'ac-type' + (s.type === k ? ' on' : '')} onClick={() => { const next = { ...s, type: k }; setS(next); save(next); }}>{v.logo ? <i className="lg"><img src={v.logo} alt="" /></i> : <i style={{ background: `linear-gradient(135deg, ${v.bar[0]}, ${v.bar[1]})` }}><u style={{ background: v.accent }} /></i>}{v.label}</button>))}</div>
+        </section>
+        <section className="ac-card">
+          <h3>PDF header</h3><small className="ac-muted">Printed on every shift report: the company logo on the left with the pump name, your contact details on the right.</small>
+          <div className="ac-letter">
+            <div className="lh-l">{leftLogo(m) ? <img src={leftLogo(m)} alt="" /> : <span className="lh-badge">{t.short || 'Logo'}</span>}<b>{m.heading || d.pump.name}</b></div>
+            <div className="lh-r">{[m.phone, m.email, m.address].filter(Boolean).map((x, i) => <span key={i}>{x}</span>)}{!m.phone && !m.email && !m.address && <span className="ac-muted">Contact details appear here</span>}</div>
+          </div>
+          <div className="ac-pair"><Field label="Phone"><input inputMode="tel" maxLength={40} value={s.phone} placeholder={d.pump.phone || ''} onChange={(e) => set('phone', e.target.value)} /></Field>
+            <Field label="Email (if any)"><input type="email" maxLength={80} value={s.email} onChange={(e) => set('email', e.target.value)} /></Field></div>
+          <Field label="Address"><input maxLength={160} value={s.address} placeholder={d.pump.address || ''} onChange={(e) => set('address', e.target.value)} /></Field>
         </section>
         <section className="ac-card">
           <h3>Top bar</h3>

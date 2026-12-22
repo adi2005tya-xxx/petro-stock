@@ -44,7 +44,7 @@ export default function RangeDownload() {
       for (const s of list) {
         setMsg(`Making PDF ${n + 1} of ${list.length}…`);
         const full = await api('shifts?id=' + s.id);
-        await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null });
+        await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null });
         n++; await new Promise((r) => setTimeout(r, 500));
       }
       setMsg(`${n} PDF${n === 1 ? '' : 's'} downloaded. If only the first arrived, allow multiple downloads for this site in the browser.`);

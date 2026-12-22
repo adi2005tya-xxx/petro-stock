@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
 import { NOZZLES, TANKS, SHIFT_NAMES } from '../config.js';
+import { LAYOUT } from '../../shared/pump.js';
 import TankReading from '../close/TankReading.jsx';
 import { PriceStep, MeterStep, LoadStep, CrewStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
 import { loadSuggestions } from '../close/load.js';
@@ -95,8 +96,8 @@ export default function Close({ role, goTab, autoContinue, backTab }) {
 }
 
 const nextLabel = (date, no) => {
-  const d = new Date(date + 'T00:00:00'); if (no === 2) d.setDate(d.getDate() + 1);
-  const nn = no === 1 ? 2 : 1;
+  const d = new Date(date + 'T00:00:00'); if (no >= LAYOUT.shifts) d.setDate(d.getDate() + 1);
+  const nn = no >= LAYOUT.shifts ? 1 : no + 1;
   return `${d.toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' })} · Shift ${nn}${SHIFT_NAMES[nn] ? ' · ' + SHIFT_NAMES[nn] : ''}`;
 };
 // Just before closing: who works the next shift? They appear for the owner to collect cash from, and start on the meters next time.
@@ -227,7 +228,7 @@ function Closed({ data, setData, role, onExit }) {
   const [pdfBusy, setPdfBusy] = useState(false);
   const s = data.summary, sh = data.shift;
   const cfg = useSettings(), F = cfg.features;
-  async function pdf() { setPdfBusy(true); try { await downloadShiftPdf(s, { lockedBy: sh.locked_by, lockedAt: sh.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: data.tally && data.tally.tallied_at ? data.tally : undefined }); } catch (e) { setMsg('Could not make the PDF: ' + e.message); } setPdfBusy(false); }
+  async function pdf() { setPdfBusy(true); try { await downloadShiftPdf(s, { lockedBy: sh.locked_by, lockedAt: sh.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: data.tally && data.tally.tallied_at ? data.tally : undefined }); } catch (e) { setMsg('Could not make the PDF: ' + e.message); } setPdfBusy(false); }
   async function edit() {
     const reason = window.prompt('Why do you need to change this closed shift? (kept in the history)');
     if (!reason) return;

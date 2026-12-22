@@ -32,7 +32,7 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   }
   async function pdf() {
     setPdfBusy(true); setErr('');
-    try { await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null }); }
+    try { await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null }); }
     catch (e) { setErr('Could not make the PDF: ' + e.message); }
     setPdfBusy(false);
   }

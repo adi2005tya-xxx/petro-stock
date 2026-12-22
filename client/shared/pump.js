@@ -17,3 +17,20 @@ export const SHIFT_NAMES = { 1: 'Day', 2: 'Night' };      // two 12-hour shifts
 export const DEFAULT_RATES = { Petrol: 101.05, Diesel: 95.67 };
 export const STOCK_WARN_LITRES = 40;     // dip vs expected stock difference that gets a warning
 export const BIG_JUMP_LITRES = 3000;     // litres on one nozzle in a shift that gets a "are you sure" check
+
+// ---- the pump's own setup (machines, nozzles, tanks, shift length) replaces the built-in layout above once it has been entered in the admin portal.
+// Arrays are changed in place so every screen that reads NOZZLES / TANKS / SHIFT_NAMES sees the setup. A pump with no setup keeps the built-in layout.
+export const LAYOUT = { shifts: 2, custom: false };
+const BUILT_IN = { nozzles: NOZZLES.map((n) => ({ ...n })), tanks: TANKS.map((t) => ({ ...t })) };
+export const SHIFT_HOURS = [6, 8, 12, 24];
+const NAMES = { 1: { 1: 'Full day' }, 2: { 1: 'Day', 2: 'Night' }, 3: { 1: 'Morning', 2: 'Afternoon', 3: 'Night' }, 4: { 1: 'Morning', 2: 'Afternoon', 3: 'Evening', 4: 'Night' } };
+export const shiftsPerDay = (hours) => ({ 6: 4, 8: 3, 12: 2, 24: 1 }[Number(hours)] || 2);
+export function applyLayout(l) {
+  const custom = !!(l && Array.isArray(l.nozzles) && l.nozzles.length);
+  NOZZLES.length = 0; NOZZLES.push(...(custom ? l.nozzles : BUILT_IN.nozzles).map((n) => ({ ...n })));
+  TANKS.length = 0; TANKS.push(...(custom && Array.isArray(l.tanks) ? l.tanks : BUILT_IN.tanks).map((t) => ({ ...t })));
+  LAYOUT.shifts = Math.min(4, Math.max(1, Number(l && l.shifts) || 2)); LAYOUT.custom = custom;
+  for (const k of Object.keys(SHIFT_NAMES)) delete SHIFT_NAMES[k];
+  Object.assign(SHIFT_NAMES, NAMES[LAYOUT.shifts]);
+}
+export const shiftNamesFor = (n) => Object.values(NAMES[Math.min(4, Math.max(1, Number(n) || 2))]);

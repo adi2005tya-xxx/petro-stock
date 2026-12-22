@@ -1,5 +1,5 @@
 import { query } from './db.js';
-import { NOZZLES, TANKS, FUELS, DEFAULT_RATES, ASSUMED_OPENINGS, ASSUMED_STOCK } from '../../shared/pump.js';
+import { NOZZLES, TANKS, FUELS, DEFAULT_RATES, ASSUMED_OPENINGS, ASSUMED_STOCK, LAYOUT } from '../../shared/pump.js';
 
 export const r2 = (n) => Math.round(n * 100) / 100;
 export const r3 = (n) => Math.round(n * 1000) / 1000;
@@ -16,14 +16,16 @@ const SHIFT_COLS = `id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no
 export async function nextInfo() {
   const last = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0];
   const out = { date: todayIST(), no: 1, rates: DEFAULT_RATES, openings: {}, opening_litres: {}, prev_litres: {}, first: !last };
-  if (!last) { out.openings = { ...ASSUMED_OPENINGS }; out.opening_litres = { ...ASSUMED_STOCK }; return out; }     // first shift: assume a starting point for now
-  out.no = last.shift_no === 1 ? 2 : 1;
-  out.date = last.shift_no === 1 ? last.shift_date : addDay(last.shift_date);
+  // the opening reading typed when the machine was set up is the starting point for a nozzle that has no closed shift yet
+  const setup = () => { for (const n of NOZZLES) if (out.openings[n.id] == null) out.openings[n.id] = n.opening ?? ASSUMED_OPENINGS[n.id] ?? null; for (const t of TANKS) if (out.opening_litres[t.id] == null) out.opening_litres[t.id] = ASSUMED_STOCK[t.id] ?? null; };
+  if (!last) { setup(); return out; }     // first shift: assume a starting point for now
+  Object.assign(out, shiftAfter(last.shift_date, last.shift_no));
   out.rates = last.rates;
   for (const m of (await query('SELECT nozzle_id, closing::float8 AS closing, opening::float8 AS opening FROM shift_meters WHERE shift_id=$1', [last.id])).rows) {
     out.openings[m.nozzle_id] = m.closing; out.prev_litres[m.nozzle_id] = m.closing != null && m.opening != null ? r3(m.closing - m.opening) : null;
   }
   for (const d of (await query('SELECT tank, litres::float8 AS litres FROM shift_dips WHERE shift_id=$1', [last.id])).rows) out.opening_litres[d.tank] = d.litres;
+  setup();
   return out;
 }
 
@@ -62,8 +64,8 @@ function workersOf(s) {
   return [...m.values()].map((w) => ({ worker_id: null, name: w.name, collection: r2(w.sales - w.credit) }));
 }
 export const DENOMS = [500, 200, 100, 50, 20, 10];
-// the shift after (date, no): shift 1 -> shift 2 of the same day, shift 2 -> shift 1 of the next day
-export const shiftAfter = (date, no) => (no === 1 ? { date, no: 2 } : { date: addDay(date), no: 1 });
+// the shift after (date, no): the next shift of the same day, or shift 1 of the next day after the last one (1 to 4 shifts a day, set under Machines)
+export const shiftAfter = (date, no) => (no < LAYOUT.shifts ? { date, no: no + 1 } : { date: addDay(date), no: 1 });
 // Every cash collection (instalment) the owner has taken from the people of one shift, oldest first
 export async function collectionsFor(date, no) {
   return (await query('SELECT id, worker_name, seq, notes, other::float8 AS other, total::float8 AS total, note, by_name, created_at, COALESCE(collected_at, created_at) AS collected_at FROM collections WHERE shift_date=$1 AND shift_no=$2 ORDER BY worker_name, seq', [date, no])).rows;

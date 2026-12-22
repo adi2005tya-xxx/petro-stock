@@ -339,3 +339,19 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .mc input[type=checkbox]{width:auto;height:auto}.mc-chk{white-space:nowrap}
 .mc-fuelrow select,.mc-fuelrow input:not([type=checkbox]){width:auto;flex:1 1 140px;min-width:0}.mc-fuelrow .mc-nname{flex:2 1 160px}
 .mc-slot select{width:auto;flex:0 1 180px}
+
+/* pump type tiles with the company logo, and the PDF header preview */
+.ac-type i.lg{background:#fff;border:1px solid var(--line);display:grid;place-items:center}
+.ac-type i.lg img{max-width:84%;max-height:84%;object-fit:contain}
+.ac-letter{display:flex;justify-content:space-between;align-items:center;gap:14px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;background:#fff;color:#111}
+.ac-letter .lh-l{display:flex;align-items:center;gap:10px;min-width:0}
+.ac-letter .lh-l img{height:34px;max-width:90px;object-fit:contain}
+.ac-letter .lh-l b{font-size:14px}
+.ac-letter .lh-badge{font-size:11px;font-weight:700;border:1px solid #bbb;border-radius:6px;padding:4px 7px}
+.ac-letter .lh-r{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:11.5px;color:#444;gap:1px}
+
+/* selected cash counts: a small box in the bottom right corner, not a bar across the page */
+.ccsum{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));left:auto;width:min(236px,calc(100vw - 28px));z-index:30;border-radius:14px;padding:10px 12px;gap:6px;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+.ccsum-top{flex-wrap:wrap;gap:2px 8px}.ccsum-top span{font-size:12.5px;color:var(--text-muted)}.ccsum-top b{font-size:19px;order:3;width:100%}
+.ccsum-notes{display:grid;grid-template-columns:1fr 1fr;gap:1px 10px;font-size:12px}
+@media (max-width:700px){.ccsum{bottom:calc(74px + env(safe-area-inset-bottom))}}

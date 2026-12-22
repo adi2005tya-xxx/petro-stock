@@ -3,13 +3,13 @@ import { adminGet, adminAct, slugOf, FUELS } from './adminApi.js';
 import { Editable } from './Parts.jsx';
 import { Chip, Toggle, Field, Copy, initials } from './Pieces.jsx';
 import Look from './Look.jsx';
-import ReportSheet from './ReportSheet.jsx';
 import ShiftsTab from './ShiftsTab.jsx';
 import AddMachine from './AddMachine.jsx';
 import MachineView from '../machine/MachineView.jsx';
 import { tr } from '../i18n.js';
+import { SHIFT_HOURS, shiftsPerDay, shiftNamesFor } from '../../shared/pump.js';
 
-export const TABS = [['machines', 'Machines'], ['people', 'People'], ['look', 'Look & settings'], ['report', 'PDF report'], ['shifts', 'Shifts'], ['details', 'Details']];
+export const TABS = [['machines', 'Machines'], ['people', 'People'], ['look', 'Look & settings'],['shifts', 'Shifts'], ['details', 'Details']];
 
 export default function PumpPage({ id, tab, onTab, onCred, onChanged }) {
   const [d, setD] = useState(null);
@@ -34,11 +34,23 @@ export default function PumpPage({ id, tab, onTab, onCred, onChanged }) {
       {tab === 'machines' && <Machines d={d} act={act} />}
       {tab === 'people' && <People d={d} act={act} />}
       {tab === 'look' && <Look d={d} act={act} />}
-      {tab === 'report' && <div className="ac-sheetwrap"><ReportSheet d={d} act={act} /></div>}
       {tab === 'shifts' && <ShiftsTab />}
       {tab === 'details' && <Details d={d} act={act} />}
     </>
   );
+}
+
+// How long one shift is. The app works out the shifts of the day from it (6 h = 4, 8 h = 3, 12 h = 2, 24 h = 1).
+function ShiftLength({ d, act }) {
+  const cur = d.pump.settings.shift_hours || 12, [busy, setBusy] = useState(false);
+  const n = shiftsPerDay(cur), names = shiftNamesFor(n).join(', ');
+  const pick = async (h) => { if (h === cur || busy) return; setBusy(true); await act({ action: 'save_settings', id: d.pump.id, settings: { ...d.pump.settings, shift_hours: h } }); setBusy(false); };
+  return (
+    <section className="ac-card">
+      <h3>{tr('shift.title')}</h3><small className="ac-muted">{tr('shift.hint')}</small>
+      <div className="ac-seg" role="group" aria-label={tr('shift.title')}>{SHIFT_HOURS.map((h) => <button key={h} type="button" disabled={busy} className={cur === h ? 'on' : ''} onClick={() => pick(h)}>{tr('shift.hours', { n: h })}</button>)}</div>
+      <small className="ac-muted">{tr(n === 1 ? 'shift.one' : 'shift.result', { n, names })}</small>
+    </section>);
 }
 
 function Machines({ d, act }) {
@@ -49,6 +61,7 @@ function Machines({ d, act }) {
   if (adding) return <AddMachine d={d} act={act} onClose={() => setAdding(false)} />;
   return (
     <>
+      <ShiftLength d={d} act={act} />
       <div className="ac-row between wrap"><span className="ac-muted">{tr('mach.effective')}</span><button className="ac-btn primary" onClick={() => setAdding(true)}>{tr('mach.add')}</button></div>
       <div className="ac-grid2">
         {d.machines.map((m) => {

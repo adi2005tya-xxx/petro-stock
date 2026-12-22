@@ -1,4 +1,5 @@
 import { query, init, errMsg } from './_lib/db.js';
+import { useLayout } from './_lib/layout.js';
 import { authed } from './_lib/auth.js';
 import { TANKS } from '../shared/pump.js';
 
@@ -6,7 +7,7 @@ import { TANKS } from '../shared/pump.js';
 export default async function handler(req, res) {
   const user = authed(req, res, ['stock', 'ledger', 'owner']); if (!user) return;
   try {
-    await init();
+    await init(); await useLayout(user);
     if (req.method === 'GET') {
       const r = await query('SELECT tank, dip::float8 AS dip, litres::float8 AS litres, diff::float8 AS diff FROM dip_charts ORDER BY tank, dip');
       const charts = {}; for (const t of TANKS) charts[t.id] = [];

@@ -3,6 +3,7 @@ import { query, tx, init, errMsg } from './_lib/db.js';
 import { authed, sign } from './_lib/auth.js';
 import { mergeSettings } from '../shared/brand.js';
 import { machineAction, MACHINE_ACTIONS } from './_lib/machines.js';
+import { forgetLayout } from './_lib/layout.js';
 import { hashPw, genPassword, cleanUsername, slug, KINDS, FUEL_CHOICES } from './_lib/users.js';
 
 // Admin portal API (platform admin only): pumps, their machines / meters / tanks (the naming), and the logins of owner, managers, workers.
@@ -97,7 +98,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return fail(res, 'Method not allowed', 405);
 
     if (MACHINE_ACTIONS.has(b.action)) {                                  // products, saving and copying a machine with its nozzles
-      const r = await machineAction(b);
+      forgetLayout(); const r = await machineAction(b);
       if (r && r.code) return res.status(r.code).json(r.body);
       const pid = r.pump;
       return res.json({ ...(await detail(pid)), ...(r && r.body ? { created: r.body } : {}) });
