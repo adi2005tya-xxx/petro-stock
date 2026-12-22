@@ -20,7 +20,7 @@ export default function ShiftReport({ s, tally }) {
       <div className="rephead">{date} · {day} · Shift {s.shift.no}</div>
 
       <div className="card">
-        {s.stock.map((t) => <div key={t.tank} className={'kv tint ' + t.fuel}><span><span className={'fuel ' + t.fuel}>{t.label}</span> <small className="muted">Dip {t.dip != null ? fmtL(t.dip) : '—'}</small></span><b>Stock {fmtL(t.litres)} L</b></div>)}
+        {s.stock.map((t) => <div key={t.tank} className={'kv tint ' + t.fuel}><span><span className={'fuel ' + t.fuel}>{FUEL_CODE[t.fuel] || t.fuel}</span> <small className="muted">Dip {t.dip != null ? fmtL(t.dip) : '—'}</small></span><b>Stock {fmtL(t.litres)} L</b></div>)}
       </div>
 
       <div className="card">

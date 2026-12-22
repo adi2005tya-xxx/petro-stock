@@ -186,7 +186,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .wizbar{box-shadow:0 0 0 8px var(--bg),0 28px 0 8px var(--bg)}                 /* a solid margin around the bar so nothing shows through it */
 .wizwrap{padding-bottom:110px}
 .halves{grid-template-columns:1fr}                                              /* credit and collection one under the other, no empty gap */
-@media(min-width:760px){.halves{grid-template-columns:1fr 1fr}}
 .halves .card{overflow:visible}
 .fcode{max-width:none;white-space:nowrap;padding:2px 8px;font-size:11px}
 .nextcrew.attention{border:1px solid var(--accent);background:var(--accent-soft)}
@@ -211,11 +210,6 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .chg{padding:8px 0;border-top:1px solid var(--border);font-size:14px}.chg:first-of-type{border-top:0}
 /* PC layout: use the width, keep reading widths sensible */
 @media (min-width:1100px){
-  .shiftdetail{max-width:1280px;margin:0 auto}
-  .reportcard .report{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
-  .reportcard .report>*{min-width:0}
-  .reportcard .report>:first-child,.reportcard .report>:nth-child(2){grid-column:1 / -1}
-  .halves{grid-template-columns:1fr 1fr}
   .wizwrap{max-width:900px;margin:0 auto}
 }
 .tanker{width:100%;max-width:260px;height:auto;display:block;margin:0 auto}
@@ -267,3 +261,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .herorow{display:flex;align-items:center;justify-content:space-between;gap:12px}.herorow .tankhero{text-align:left;flex:1;min-width:0}.herorow .primary{flex:none;white-space:nowrap;padding:12px 14px}
 .tank .tankpic{border-radius:12px;margin-bottom:6px}
 .tank svg.tankpic{width:100%;max-width:none;height:auto}
+
+/* owner screens use the whole width; the report stacks machines, credit, collection */
+@media(min-width:960px){.ownerview main{max-width:none;padding:18px 20px 40px}}
+.halves{grid-template-columns:1fr !important}
