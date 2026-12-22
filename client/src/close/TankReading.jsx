@@ -73,9 +73,9 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
 
   const info = useMemo(() => TANKS.map((t) => {
     const rows = charts[t.id] || [], real = rows.length >= 2, chart = real ? rows : DEFAULT_DIP_CHART, text = vals[t.id];
-    const height = chart[chart.length - 1][0];
+    const height = t.height || chart[chart.length - 1][0];          // tank height from setup (250 cm for now)
     const d = text === '' ? null : describeDip(chart, text);
-    let error = d && d.error ? (parseDip(text).error ? d.error : tr('tank.range', { max: height })) : null;       // a well-formed number the chart does not cover: "Must be between 0 and N cm."
+    let error = d && d.error ? (parseDip(text).error || parseDip(text).cm <= height ? d.error : tr('tank.range', { max: height })) : null;
     if (d && !d.error && d.cm > height) error = tr('tank.range', { max: height });
     const cm = d && !error ? Number(text) : null, litres = d && !error ? d.litres : null;
     return { t, real, height, text, cm, litres, error };
