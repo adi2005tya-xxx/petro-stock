@@ -45,7 +45,14 @@ function PhoneMenu({ canSettings, goSettings }) {
 
 export default function App() {
   const [auth, setAuth] = useState(getAuth);
-  const [tab, setTab] = useState(() => (getAuth()?.role === 'owner' ? 'home' : 'add'));
+  // a refresh keeps you on the page you were on (remembered for this tab only)
+  const TABKEY = 'last-tab-v1', OK_TABS = { owner: ['home', 'tally', 'cust', 'cash', 'att', 'link'], other: ['add', 'close', 'cust', 'cash', 'work', 'link'] };
+  const [tab, setTabRaw] = useState(() => {
+    const a = getAuth(), first = a?.role === 'owner' ? 'home' : 'add';
+    try { const v = JSON.parse(sessionStorage.getItem(TABKEY)); if (v && v.who === (a && (a.name || a.role)) && (a?.role === 'owner' ? OK_TABS.owner : a?.role === 'sales' ? ['add', 'att'] : OK_TABS.other).includes(v.tab)) return v.tab; } catch { /* ignore */ }
+    return first;
+  });
+  const setTab = (t) => { setTabRaw(t); try { const a = getAuth(); sessionStorage.setItem(TABKEY, JSON.stringify({ who: a && (a.name || a.role), tab: t })); } catch { /* ignore */ } };
   const [tallyId, setTallyId] = useState(null);
   useTheme(auth && (auth.name || auth.role));              // applies the saved or system theme; the switch itself is in Settings
   useEffect(() => { if (auth?.role === 'owner' && tab === 'add') setTab('home'); }, [auth, tab]);
