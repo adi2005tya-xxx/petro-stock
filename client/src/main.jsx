@@ -1,8 +1,8 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
-import AdminApp from './admin/AdminApp.jsx';
-import RojmelApp from './rojmel/RojmelApp.jsx';
+const AdminApp = React.lazy(() => import('./admin/AdminApp.jsx'));
+const RojmelApp = React.lazy(() => import('./rojmel/RojmelApp.jsx'));
 import './style.css';
 import './theme.css';
 import './tokens.css';
@@ -24,7 +24,7 @@ class Guard extends React.Component {
     return <main><div className="card" style={{ textAlign: 'center' }}><h3>Something went wrong on this screen</h3><p className="muted">{String(this.state.err.message || this.state.err).slice(0, 160)}</p><button className="primary big" onClick={() => location.reload()}>Reload</button></div></main>;
   }
 }
-createRoot(document.getElementById('root')).render(<Guard>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</Guard>);
+createRoot(document.getElementById('root')).render(<Guard><React.Suspense fallback={null}>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</React.Suspense></Guard>);
 
 // After a new version is published, an open tab can still ask for files of the old version that no longer exist: load the new version once instead of failing
 window.addEventListener('vite:preloadError', (e) => {

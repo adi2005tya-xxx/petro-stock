@@ -1,15 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
-import Customers from './pages/Customers.jsx';
-import Close from './pages/Close.jsx';
-import Workers from './pages/Workers.jsx';
+const Customers = lazy(() => import('./pages/Customers.jsx'));
+const Close = lazy(() => import('./pages/Close.jsx'));
+const Workers = lazy(() => import('./pages/Workers.jsx'));
 import OwnerHome from './owner/Home.jsx';
-import Tally from './owner/Tally.jsx';
-import History from './owner/History.jsx';
-import SettingsPage from './pages/SettingsPage.jsx';
-import CashCount from './pages/CashCount.jsx';
-import Attendance from './pages/Attendance.jsx';
+const Tally = lazy(() => import('./owner/Tally.jsx'));
+const History = lazy(() => import('./owner/History.jsx'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
+const CashCount = lazy(() => import('./pages/CashCount.jsx'));
+const Attendance = lazy(() => import('./pages/Attendance.jsx'));
 import { Icon, BrandMark } from './components.jsx';
 import { getAuth } from './api.js';
 import { useTheme } from './themeMode.jsx';
@@ -19,6 +19,9 @@ import { ThemeSwitch } from './themeMode.jsx';
 import { clearAuth } from './api.js';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
 import { PUMP_TYPES, FONTS, leftLogo } from '../shared/brand.js';
+
+// once the first screen is up, fetch the other pages' code quietly so moving between them is instant
+const warm = () => { for (const f of [() => import('./pages/Close.jsx'), () => import('./pages/Customers.jsx'), () => import('./owner/Tally.jsx'), () => import('./pages/CashCount.jsx')]) f().catch(() => {}); };
 
 const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 
@@ -56,6 +59,7 @@ export default function App() {
   const [tallyId, setTallyId] = useState(null);
   useTheme(auth && (auth.name || auth.role));              // applies the saved or system theme; the switch itself is in Settings
   useEffect(() => { if (auth?.role === 'owner' && tab === 'add') setTab('home'); }, [auth, tab]);
+  useEffect(() => { if (!auth) return undefined; const t = setTimeout(warm, 1500); return () => clearTimeout(t); }, [!!auth]);      // eslint-disable-line react-hooks/exhaustive-deps
   const shift = useShift(tab, !!auth);
   const cfg = useSettings();
   useLoadSettings(!!auth);
@@ -107,6 +111,7 @@ export default function App() {
         </div>
       </header>
       <main>
+        <Suspense fallback={<div className="skel"><i className="card" /></div>}>
         {owner && tab === 'home' && <OwnerHome role={role} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
         {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} goClose={() => setTab('close')} />}
         {owner && tab === 'close' && <Close role="ledger" goTab={setTab} />}
@@ -121,6 +126,7 @@ export default function App() {
         {!owner && tab === 'close' && role !== 'sales' && <Close role={role} goTab={setTab} />}
         {!owner && tab === 'cust' && role !== 'sales' && <Customers role={role} />}
         {!owner && tab === 'work' && role !== 'sales' && <Workers role={role} />}
+        </Suspense>
       </main>
       <Toaster />
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
