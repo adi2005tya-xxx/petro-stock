@@ -143,8 +143,11 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
           <button type="button" className="linkbtn" onClick={() => { const v = !simple; setSimple(v); try { localStorage.setItem(viewKey(), v ? '1' : '0'); } catch { /* ignore */ } }}>{simple ? tr('tank.picture') : tr('tank.simple')}</button></div>
         {!cur.real && <span className="chip2 neutral">{tr('tank.approx')}</span>}
       </div>
-      <div className="tankhero" data-testid="tank-litres"><small>{tr('tank.fuelIn')}</small><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b>
-        <small>{pct != null ? tr('tank.full', { pct }) : tr('tank.empty')}{sold ? ' · ' + sold : ''}</small></div>
+      <div className="herorow">
+        <div className="tankhero" data-testid="tank-litres"><small>{tr('tank.fuelIn')}</small><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b>
+          <small>{pct != null ? tr('tank.full', { pct }) : tr('tank.empty')}{sold ? ' · ' + sold : ''}</small></div>
+        {emptyOther >= 0 && cur.litres != null && <button type="button" className="primary" data-testid="tank-next" onClick={() => setActive(emptyOther)}>{tr('tank.next', { name: info[emptyOther].t.label })} →</button>}
+      </div>
       {banner && <div className="warnbox" role="status">{banner}</div>}
       <div className="card">
         <div className="step"><label htmlFor="tank-in"><b>{tr('tank.label')}</b></label><small className="muted" aria-live="polite">{status}</small></div>
@@ -155,7 +158,6 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
         {!cur.error && chip === 'warn' && <span className="chip2 warn">{tr('tank.unusual')}</span>}
         {last != null && <small className="faint">{tr('tank.last', { litres: fmtL(round10(last)) })}</small>}
       </div>
-      {emptyOther >= 0 && cur.litres != null && <button type="button" className="primary big" data-testid="tank-next" onClick={() => setActive(emptyOther)}>{tr('tank.next', { name: info[emptyOther].t.label })}</button>}
     </div>
   );
 }

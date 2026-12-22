@@ -264,3 +264,4 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 .chip2.ok{background:var(--success-bg);color:var(--success-text)}.chip2.warn{background:var(--warning-bg);color:var(--warning-text)}.chip2.neutral{background:var(--neutral-bg);color:var(--neutral-text)}
 .faint{color:var(--text-faint,var(--text-muted))}
 @media (prefers-reduced-motion:reduce){.simplebar div{transition:none}}
+.herorow{display:flex;align-items:center;justify-content:space-between;gap:12px}.herorow .tankhero{text-align:left;flex:1;min-width:0}.herorow .primary{flex:none;white-space:nowrap;padding:12px 14px}
