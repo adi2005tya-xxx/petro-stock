@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { fmtDate, fmtR, fmtL, fmtSigned, signClass } from '../close/fmt.js';
 
 import { TANKS } from '../config.js';
+import { TankPicture } from '../close/TankReading.jsx';
 
 const short = (n) => { n = Number(n) || 0; const a = Math.abs(n); return (n < 0 ? '−' : '') + '₹' + (a >= 1e7 ? (a / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? (a / 1e5).toFixed(2) + ' L' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'k' : Math.round(a)); };
 
@@ -22,26 +23,9 @@ function TankGauge({ t }) {
   const cap = (TANKS.find((x) => x.id === t.tank) || {}).capacity || 20000;
   const litres = t.litres == null ? null : t.litres, pct = litres == null ? 0 : Math.max(0, Math.min(100, (litres / cap) * 100));
   const low = litres != null && pct < 15;
-  const top = 12 + (1 - pct / 100) * 168;                        // liquid surface inside a 168px-high body
-  const id = 'tk' + t.tank;
   return (
     <div className={'tank ' + t.fuel} data-fuel={t.fuel}>
-      <svg viewBox="0 0 120 196" role="img" aria-label={`${t.label}: ${litres == null ? 'no dip' : Math.round(pct) + '% full'}`}>
-        <defs>
-          <clipPath id={id}><rect x="10" y="12" width="100" height="168" rx="16" /></clipPath>
-          <linearGradient id={id + 'g'} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--tk)" stopOpacity=".35" /><stop offset="1" stopColor="var(--tk)" stopOpacity=".6" /></linearGradient>
-        </defs>
-        <rect x="10" y="12" width="100" height="168" rx="16" className="tkbody" />
-        <g clipPath={`url(#${id})`}>
-          <rect x="10" y={top} width="100" height={192 - top} fill={`url(#${id}g)`} />
-          {pct > 0 && pct < 100 && <path d={`M10 ${top} q 12.5 -7 25 0 t 25 0 t 25 0 t 25 0 V ${top + 8} H10 Z`} fill="var(--tk)" opacity=".55" />}
-          {[25, 50, 75].map((m) => <g key={m}><line x1="10" x2="24" y1={12 + (1 - m / 100) * 168} y2={12 + (1 - m / 100) * 168} className="tkmark" /><line x1="96" x2="110" y1={12 + (1 - m / 100) * 168} y2={12 + (1 - m / 100) * 168} className="tkmark" /></g>)}
-        </g>
-        <rect x="10" y="12" width="100" height="168" rx="16" className="tkline" />
-        <rect x="42" y="2" width="36" height="10" rx="4" className="tkcap" />
-        <rect x="32" y="80" width="56" height="34" rx="11" className="tkbadge" />
-        <text x="60" y="104" textAnchor="middle" className="tkpct">{litres == null ? '—' : Math.round(pct) + '%'}</text>
-      </svg>
+      <TankPicture uid={'tk' + t.tank} fuel={t.fuel} cm={pct / 100} height={1} label={litres == null ? '—' : Math.round(pct) + '%'} aria={`${t.label}: ${litres == null ? 'no dip' : Math.round(pct) + '% full'}`} />
       <div className="tkinfo">
         <b>{t.label}</b>
         <span className="tkl">{litres == null ? 'No dip yet' : fmtL(litres) + ' L'}</span>

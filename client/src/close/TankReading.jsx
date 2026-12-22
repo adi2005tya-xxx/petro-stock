@@ -18,7 +18,9 @@ const viewKey = () => 'tank-simple-' + who();
 // A horizontal cylinder under the ground. The fuel is one rectangle that slides up and down inside the tank shape (transform only, nothing else animates).
 const TOP = 78, BOT = 170, H = BOT - TOP;               // inside of the tank, in drawing units
 const SHELL = 'M60 78 H278 Q292 78 292 92 V156 Q292 170 278 170 H60 A30 46 0 0 1 60 78 Z';
-export function TankPicture({ cm, height, label, aria }) {
+const FUEL_COL = { Petrol: ['#FDBA74', '#EA580C'], Diesel: ['#7C9BF2', '#1E3A8A'] };
+export function TankPicture({ cm, height, label, aria, fuel, uid = 'tp' }) {
+  const fc = FUEL_COL[fuel], A = fc ? fc[0] : 'var(--primary)', B = fc ? fc[1] : 'var(--hero, var(--primary))', pillFill = fc ? fc[1] : 'var(--primary)';
   const frac = cm == null ? 0 : Math.max(0, Math.min(1, cm / height));
   const dy = (1 - frac) * H, still = reduced();
   const slide = { transform: `translateY(${dy}px)`, transition: still ? 'none' : 'transform 200ms ease-out' };
@@ -27,29 +29,31 @@ export function TankPicture({ cm, height, label, aria }) {
   return (
     <svg className="tankpic" viewBox="0 0 320 196" role="img" aria-label={aria}>
       <defs>
-        <linearGradient id="tp-shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--surface-raised)" /><stop offset=".55" stopColor="var(--surface-2, var(--surface))" /><stop offset="1" stopColor="var(--border)" /></linearGradient>
-        <linearGradient id="tp-fuel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--primary)" stopOpacity=".95" /><stop offset="1" stopColor="var(--hero, var(--primary))" /></linearGradient>
-        <clipPath id="tp-clip"><path d={SHELL} /></clipPath>
+        <linearGradient id={uid + "-shell"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--surface-raised)" /><stop offset=".55" stopColor="var(--surface-2, var(--surface))" /><stop offset="1" stopColor="var(--border)" /></linearGradient>
+        <linearGradient id={uid + "-fuel"} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={A} stopOpacity=".95" /><stop offset="1" stopColor={B} /></linearGradient>
+        <clipPath id={uid + "-clip"}><path d={SHELL} /></clipPath>
       </defs>
       <rect x="0" y="0" width="320" height="42" fill="var(--accent-soft)" />
       <rect x="0" y="42" width="320" height="154" fill="color-mix(in srgb,var(--text-muted) 22%,var(--surface))" />
       <line x1="0" y1="42" x2="320" y2="42" stroke="var(--text-muted)" strokeWidth="2" />
       <rect x="152" y="46" width="26" height="34" fill="var(--surface-raised)" stroke="var(--border)" strokeWidth="2" />
       <rect x="146" y="40" width="38" height="8" rx="2" fill="var(--text-muted)" />
-      <path d={SHELL} fill="url(#tp-shell)" stroke="var(--text-muted)" strokeWidth="2" />
+      <path d={SHELL} fill={`url(#${uid}-shell)`} stroke="var(--text-muted)" strokeWidth="2" />
+      <path d="M66 82 H276 Q288 82 288 92 V96 H66 Z" fill="#fff" opacity=".22" />
+      <rect x="96" y="168" width="14" height="10" rx="2" fill="var(--text-muted)" opacity=".5" /><rect x="236" y="168" width="14" height="10" rx="2" fill="var(--text-muted)" opacity=".5" />
       <ellipse cx="62" cy="124" rx="6" ry="38" fill="none" stroke="var(--border)" strokeWidth="1.5" opacity=".7" />
       {cm != null && (
-        <g clipPath="url(#tp-clip)">
+        <g clipPath={`url(#${uid}-clip)`}>
           <g style={slide}>
-            <rect x="26" y={TOP} width="270" height={H + 4} fill="url(#tp-fuel)" />
+            <rect x="26" y={TOP} width="270" height={H + 4} fill={`url(#${uid}-fuel)`} />
             <line x1="26" y1={TOP + 1} x2="296" y2={TOP + 1} stroke="#fff" strokeOpacity=".85" strokeWidth="1.5" />
             <line x1="26" y1={TOP} x2="296" y2={TOP} stroke="var(--on-primary)" strokeOpacity=".7" strokeWidth="1" strokeDasharray="5 4" />
-            <g transform={`translate(214 ${above ? TOP - 26 : TOP + 6})`}><rect width="70" height="20" rx="10" fill="var(--primary)" /><text x="35" y="14" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--on-primary)">{label}</text></g>
+            <g transform={`translate(214 ${above ? TOP - 26 : TOP + 6})`}><rect width="70" height="20" rx="10" fill={pillFill} /><text x="35" y="14" textAnchor="middle" fontSize="12" fontWeight="700" fill="#fff">{label}</text></g>
           </g>
         </g>)}
       {/* the dip stick: dry above the fuel, darker where it is wet, a tick every 25 cm */}
       <line x1="165" y1="22" x2="165" y2={BOT - 2} stroke="var(--text)" strokeWidth="4" strokeLinecap="round" opacity=".55" />
-      {cm != null && <g clipPath="url(#tp-clip)"><g style={slide}><line x1="165" y1={TOP} x2="165" y2={BOT - 2} stroke="var(--text)" strokeWidth="4" strokeLinecap="round" /></g></g>}
+      {cm != null && <g clipPath={`url(#${uid}-clip)`}><g style={slide}><line x1="165" y1={TOP} x2="165" y2={BOT - 2} stroke="var(--text)" strokeWidth="4" strokeLinecap="round" /></g></g>}
       {ticks.map((y, i) => <line key={i} x1="158" y1={y} x2="172" y2={y} stroke="var(--surface)" strokeWidth="1.5" />)}
     </svg>
   );
