@@ -1,4 +1,5 @@
 import { PUMP_NAME } from '../config.js';
+import { toast } from '../ui.jsx';
 import { mergeReport } from '../../shared/report.js';
 import { SHIFT_NAMES } from '../config.js';
 
@@ -50,6 +51,7 @@ const fmtOf = (u) => (/^data:image\/png/i.test(u) ? 'PNG' : /^data:image\/webp/i
 
 // Builds the shift report as a PDF (jsPDF is loaded only when the button is pressed). Sections, order, columns, labels, letterhead and the print area
 // come from the pump's report layout. `meta.logos` = { left, right } (data URLs or site paths); `meta.tally` adds the cash tally (final PDF).
+export async function dataUrl(src) { return dataUrlOf(src); }
 export async function makeShiftPdf(s, meta = {}) {
   let mods; try { mods = await Promise.all([import('jspdf'), import('jspdf-autotable')]); } catch (e) { if (/dynamically imported module|Importing a module script failed/i.test(String(e && e.message))) { try { sessionStorage.removeItem('reloaded-for-update'); } catch { /* ignore */ } throw new Error('The app was updated. Reload the page (Ctrl+R) and try again.'); } throw e; }
   const [{ jsPDF }, { default: autoTable }] = mods;
@@ -279,7 +281,20 @@ export async function makeShiftPdf(s, meta = {}) {
   }
   return doc;
 }
+// fetch the PDF libraries early (while the report is on screen) so the button answers at once
+export const preloadPdf = () => Promise.all([import('jspdf'), import('jspdf-autotable')]).catch(() => {});
+const STALE = /dynamically imported module|Importing a module script failed/i;
 export async function downloadShiftPdf(s, meta) {
-  const doc = await makeShiftPdf(s, meta);
-  doc.save(`shift-report-${s.shift.date}-shift${s.shift.no}.pdf`);
+  try {
+    const { makeCleanPdf } = await import('./reportPdf.js');
+    const doc = await makeCleanPdf(s, meta);
+    doc.save(`shift-report-${s.shift.date}-shift${s.shift.no}.pdf`);
+  } catch (e) {
+    // a tab left open across an update asks for files that no longer exist: say so, then load the new version (once)
+    if (STALE.test(String((e && e.message) || e))) {
+      let again = true; try { again = !sessionStorage.getItem('pdf-reloaded'); sessionStorage.setItem('pdf-reloaded', '1'); } catch { /* ignore */ }
+      if (again) { toast('The app was updated. Reloading…', 'warn'); setTimeout(() => location.reload(), 1200); return; }
+    }
+    throw e;
+  }
 }

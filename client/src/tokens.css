@@ -265,3 +265,17 @@ input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:no
 /* owner screens use the whole width; the report stacks machines, credit, collection */
 @media(min-width:960px){.ownerview main{max-width:none;padding:18px 20px 40px}}
 .halves{grid-template-columns:1fr !important}
+
+/* shift report: content up to 960px, centred; 16px text, 13px labels, tabular right-aligned numbers */
+.rpt960{max-width:960px;margin:0 auto;font-size:16px;display:flex;flex-direction:column;gap:20px}
+.rpt960 .rsec{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg,16px);padding:16px;display:flex;flex-direction:column;gap:10px}
+.rpt960 .rsec h3{margin:0;font-size:17px}.rpt960 .rsec h4{margin:8px 0 0;font-size:15px}
+.rpt960 small,.rpt960 th{font-size:13px;color:var(--text-muted);font-weight:600}
+.statrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--surface-raised);border:1px solid var(--border);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.rtbl{width:100%;border-collapse:collapse}.rtbl th,.rtbl td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+.rtbl th:first-child,.rtbl td:first-child{text-align:left}.rtbl tr.rtot td{font-weight:700;border-top:2px solid var(--text)}
+.rpt960 .histtbl{width:100%}.rpt960 .histtbl td,.rpt960 .histtbl th{font-variant-numeric:tabular-nums}.rpt960 .histtbl td:not(:first-child),.rpt960 .histtbl th:not(:first-child){text-align:right}
+.histtbl tr.badrow td{background:var(--danger-bg);color:var(--danger-text)}.rowerr{display:block;color:var(--danger-text);font-size:12px;font-weight:700}
+.signrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}.signrow div{display:flex;flex-direction:column;gap:2px}.signrow b{font-size:16px}
+.shiftdetail{max-width:none}

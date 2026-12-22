@@ -152,7 +152,8 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
   const customers = [...byCust.values()].sort((a, b) => a.name.localeCompare(b.name));
   const debt = { customers, Petrol: { litres: r3(sum(customers, (c) => c.Petrol.litres)), amount: r2(sum(customers, (c) => c.Petrol.amount)) },
     Diesel: { litres: r3(sum(customers, (c) => c.Diesel.litres)), amount: r2(sum(customers, (c) => c.Diesel.amount)) }, total: r2(sum(customers, (c) => c.total)),
-    byGiver: [...givers.values()].sort((a, b) => b.amount - a.amount) };
+    byGiver: [...givers.values()].sort((a, b) => b.amount - a.amount),
+    entries: confirmed.filter((x) => x.kind === 'debt').map((e) => ({ name: e.name, fuel: FUELS.includes(e.fuel) ? e.fuel : null, litres: e.litres ?? null, amount: e.amount, by: e.by_name || null })) };
   const pay = confirmed.filter((x) => x.kind === 'payment');
   const payments = { cash: r2(sum(pay.filter((p) => p.method === 'cash'), (p) => p.amount)), online: r2(sum(pay.filter((p) => p.method === 'online'), (p) => p.amount)),
     items: pay.map((p) => ({ name: p.name, method: p.method, amount: p.amount })) };

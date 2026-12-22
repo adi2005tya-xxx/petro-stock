@@ -1,73 +1,71 @@
 import { fmtL, fmtR, fmtSigned, signClass } from './fmt.js';
 import MachinesTable from './MachinesTable.jsx';
-import { FUEL_CODE } from '../config.js';
 
-const Fuel = ({ f }) => <span className={'fuel ' + f}>{FUEL_CODE[f] || f}</span>;
-const FUELS = ['Petrol', 'Diesel'];
+const when = (t) => (t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
-// The shift report, calculated by the server from the saved readings.
-// Naming as used at the pump: Open = the present (bigger) reading that is scanned, Close = the previous (smaller) reading.
-export default function ShiftReport({ s, tally }) {
+// The meters that read lower at the end than at the start, without a marked reset: an error, the shift cannot be confirmed
+export const badMeters = (s) => (s.meters || []).filter((m) => m.opening != null && m.closing != null && m.closing < m.opening && !m.reset);
+
+// The shift report, calculated by the server from the saved readings. Sections: Summary, Tank readings, Meters, Credit, Cash to collect, Signed / confirmed by.
+export default function ShiftReport({ s, tally, signoff }) {
   const final = !!(tally && tally.tallied_at);
   const dt = new Date(s.shift.date + 'T00:00:00');
   const date = dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
   const day = dt.toLocaleDateString('en-IN', { weekday: 'long' });
-  const meters = (f) => s.meters.filter((m) => m.fuel === f).sort((a, b) => a.nozzle_id - b.nozzle_id);
   const workers = s.workers || [];
-  const amt = (c, f) => (c[f].amount ? fmtL(c[f].amount) : '-');
+  const cash = workers.reduce((a, w) => a + (w.collection || 0), 0);
+  // one row per credit entry; shifts closed before entries were kept in the summary show one row per customer and fuel
+  const credit = s.debt.entries || s.debt.customers.flatMap((c) => ['Petrol', 'Diesel'].filter((f) => c[f] && c[f].amount).map((f) => ({ name: c.name, fuel: f, litres: c[f].litres, amount: c[f].amount })));
+  const bad = badMeters(s);
   return (
-    <div className="report">
+    <div className="report rpt960">
       <div className="rephead">{date} · {day} · Shift {s.shift.no}</div>
 
-      <div className="card">
-        {s.stock.map((t) => <div key={t.tank} className={'kv tint ' + t.fuel}><span><span className={'fuel ' + t.fuel}>{FUEL_CODE[t.fuel] || t.fuel}</span> <small className="muted">Dip {t.dip != null ? fmtL(t.dip) : '—'}</small></span><b>Stock {fmtL(t.litres)} L</b></div>)}
-      </div>
-
-      <div className="card">
-        <MachinesTable meters={s.meters} fuelTotals={s.fuelTotals} big />
-      </div>
-
-      {s.extras.items.length > 0 && (
-        <div className="card">
-          <h3>Additional sales</h3>
-          {s.extras.items.map((x, i) => <div key={i} className="kv"><span>{x.item} <small className="muted">{x.worker || ''}</small></span><b>{fmtR(x.amount)}</b></div>)}
-          <div className="kv total"><span>Total</span><b>{fmtR(s.extras.total)}</b></div>
-        </div>)}
-
-      <div className="halves">
-        <div className="card">
-          <h3>Credit</h3>
-          {s.debt.customers.length === 0 ? <small className="muted">None</small> : (
-            <table className="tbl t11"><thead><tr><th>Name</th><th className="cP">Petrol</th><th className="cD">Diesel</th></tr></thead>
-              <tbody>{s.debt.customers.map((c) => <tr key={c.customer_id}><td>{c.name}</td><td className="cP">{amt(c, 'Petrol')}</td><td className="cD">{amt(c, 'Diesel')}</td></tr>)}
-                <tr className="tot"><td>Total</td><td className="cP">{fmtL(s.debt.Petrol.amount)}</td><td className="cD">{fmtL(s.debt.Diesel.amount)}</td></tr>
-                <tr className="net"><td>Net Total</td><td colSpan="2">{fmtL(s.debt.total)}</td></tr></tbody></table>)}
+      <section className="rsec"><h3>Summary</h3>
+        <div className="statrow">
+          <div className="stat"><small>Total sales</small><b>{fmtR(s.totals.sales)}</b></div>
+          <div className="stat"><small>Credit given</small><b>{fmtR(s.totals.debt)}</b></div>
+          <div className="stat"><small>Cash to collect</small><b>{fmtR(cash)}</b></div>
+          <div className="stat"><small>Petrol litres</small><b>{fmtL(s.fuelTotals.Petrol.litres)} L</b></div>
+          <div className="stat"><small>Diesel litres</small><b>{fmtL(s.fuelTotals.Diesel.litres)} L</b></div>
         </div>
-        {final ? (
-          <div className="card">
-            <h3>Cash tally</h3>
-            {tally.rows.map((w, i) => { const d = Math.round((w.handed - w.needed) * 100) / 100; return (
-              <div key={i} className="wblock"><b>{w.name}</b>
-                <div className="kv sub"><span>Needed</span><span>{fmtR(w.needed)}</span></div>
-                <div className="kv sub"><span>Cash counted</span><span>{fmtR(w.handed)}</span></div>
-                <div className="kv total"><span>Difference</span><b className={signClass(d)}>{fmtSigned(d)}</b></div></div>); })}
-            <small className="muted">Counted by {tally.tallied_by || 'owner'} on {new Date(tally.tallied_at).toLocaleString('en-IN')}</small>
-          </div>
-        ) : (
-        <div className="card">
-          <h3>Collection</h3>
-          {workers.map((w, i) => (
-            <div key={i} className="wblock"><b>{w.name}</b>
-              <div className="kv sub"><span>Sales</span><span>{fmtR(w.sales)}</span></div>
-              <div className="kv sub"><span>Credit</span><span>− {fmtR(w.credit)}</span></div>
-              <div className="kv total"><span>Needed</span><b>{fmtR(w.collection)}</b></div></div>))}
-        </div>)}
-      </div>
-      {s.debt.byGiver && s.debt.byGiver.length > 0 && (
-        <div className="card">
-          <h3>Credit given by</h3>
-          {s.debt.byGiver.map((g) => <div key={g.name} className="kv"><span>{g.name} <small className="muted">{g.count} {g.count === 1 ? 'entry' : 'entries'}</small></span><b>{fmtR(g.amount)}</b></div>)}
-        </div>)}
+      </section>
+
+      <section className="rsec"><h3>Tank readings</h3>
+        <table className="rtbl"><thead><tr><th>Tank</th><th>Tank reading (cm)</th><th>Stock (L)</th></tr></thead>
+          <tbody>{s.stock.map((t) => <tr key={t.tank}><td>{t.fuel}</td><td>{t.dip != null ? fmtL(t.dip) : '—'}</td><td>{fmtL(t.litres)}</td></tr>)}</tbody></table>
+      </section>
+
+      <section className="rsec"><h3>Meters</h3>
+        {bad.length > 0 && <div className="warnbox bad" role="alert">{bad.map((m) => m.label).join(', ')}: closing is lower than opening. Fix the reading or mark a meter reset before confirming.</div>}
+        <MachinesTable meters={s.meters} fuelTotals={s.fuelTotals} big />
+        {s.extras.items.length > 0 && (<>
+          <h4>Additional sales</h4>
+          <table className="rtbl"><tbody>{s.extras.items.map((x, i) => <tr key={i}><td>{x.item} <small className="muted">{x.worker || ''}</small></td><td>{fmtR(x.amount)}</td></tr>)}
+            <tr className="rtot"><td>Total</td><td>{fmtR(s.extras.total)}</td></tr></tbody></table></>)}
+      </section>
+
+      <section className="rsec"><h3>Credit</h3>
+        {credit.length === 0 ? <small className="muted">None</small> : (
+          <table className="rtbl"><thead><tr><th>Name</th><th>Fuel</th><th>Litres</th><th>Amount</th></tr></thead>
+            <tbody>{credit.map((c, i) => <tr key={i}><td>{c.name}</td><td>{c.fuel || ''}</td><td>{c.litres ? fmtL(c.litres) : ''}</td><td>{fmtR(c.amount)}</td></tr>)}
+              <tr className="rtot"><td colSpan="2">Total credit</td><td>{fmtL(s.debt.Petrol.litres + s.debt.Diesel.litres)}</td><td>{fmtR(s.debt.total)}</td></tr></tbody></table>)}
+      </section>
+
+      <section className="rsec"><h3>Cash to collect</h3>
+        <table className="rtbl"><thead><tr><th>Salesperson</th><th>Sales</th><th>Credit</th><th>Cash to collect</th>{final && <><th>Counted</th><th>Difference</th></>}</tr></thead>
+          <tbody>{workers.map((w, i) => { const t = final ? tally.rows.find((r) => r.name === w.name) : null, d = t ? Math.round((t.handed - t.needed) * 100) / 100 : 0;
+            return <tr key={i}><td>{w.name}</td><td>{fmtR(w.sales)}</td><td>{fmtR(w.credit)}</td><td>{fmtR(w.collection)}</td>{final && <><td>{t ? fmtR(t.handed) : ''}</td><td className={t ? signClass(d) : ''}>{t ? fmtSigned(d) : ''}</td></>}</tr>; })}
+            <tr className="rtot"><td>Total</td><td>{fmtR(workers.reduce((a, w) => a + (w.sales || 0), 0))}</td><td>{fmtR(workers.reduce((a, w) => a + (w.credit || 0), 0))}</td><td>{fmtR(cash)}</td>{final && <><td /><td /></>}</tr></tbody></table>
+        {final && <small className="muted">Counted by {tally.tallied_by || 'owner'} on {when(tally.tallied_at)}</small>}
+      </section>
+
+      <section className="rsec"><h3>Signed / confirmed by</h3>
+        <div className="signrow">
+          <div><small>Closed by</small><b>{(signoff && signoff.closedBy) || '—'}</b><small>{when(signoff && signoff.closedAt)}</small></div>
+          <div><small>Confirmed by</small><b>{(signoff && signoff.confirmedBy) || (tally && tally.tallied_by) || 'Not yet'}</b><small>{when((signoff && signoff.confirmedAt) || (tally && tally.tallied_at))}</small></div>
+        </div>
+      </section>
     </div>
   );
 }

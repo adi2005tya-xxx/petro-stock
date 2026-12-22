@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { fmtR, fmtSigned, signClass } from '../close/fmt.js';
-import ShiftReport from '../close/Report.jsx';
-import { downloadShiftPdf } from '../close/pdf.js';
+import ShiftReport, { badMeters } from '../close/Report.jsx';
+import { downloadShiftPdf, preloadPdf } from '../close/pdf.js';
 import { useSettings, pumpName } from '../settings.js';
 import { leftLogo } from '../../shared/brand.js';
 import { ShiftTag } from '../components.jsx';
@@ -21,6 +21,8 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   useEffect(() => { setFull(null); loadFull(); }, [s.id]);       // eslint-disable-line react-hooks/exhaustive-deps
   async function post(body) { setErr(''); setBusy(true); try { const r = await api('shifts', { method: 'POST', body }); setBusy(false); return r; } catch (e) { setErr(e.message); setBusy(false); return null; } }
   const done = s.status === 'tallied';
+  const blocked = !!full && badMeters(full.summary).length > 0;
+  useEffect(() => { preloadPdf(); }, []);                      // the PDF library is fetched while the report is read, not when the button is pressed
   async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true })) { await reload(); window.scrollTo({ top: 0 }); onBack?.(); } }
   // The owner can correct a report at any time: a confirmed shift is reopened first, then it is unlocked (with a reason, kept in the history) and opens in the editor
   async function editReport() {
@@ -30,7 +32,7 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   }
   async function pdf() {
     setPdfBusy(true); setErr('');
-    try { await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null }); }
+    try { await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, report: cfg.report, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null }); }
     catch (e) { setErr('Could not make the PDF: ' + e.message); }
     setPdfBusy(false);
   }
@@ -41,8 +43,9 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
         <div className="step"><h4 style={{ margin: 0 }}>Shift report</h4>
           <span className="row" style={{ flex: 'none' }}><button className="mini" disabled={busy} onClick={editReport}>✎ Edit report</button>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : '⬇ PDF'}</button>}</span></div>
         <small className="muted">Closed by the manager{s.locked_at ? ' on ' + when(s.locked_at) : ''}{done ? ` · confirmed by ${s.tallied_by || 'owner'} on ${when(s.tallied_at)}. The manager can no longer change it.` : ''}</small>
-        {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={null} />}
-        {!done && <button className="primary big" disabled={busy} data-testid="confirm-shift" onClick={confirm}>{busy ? 'Saving…' : 'Confirm this shift ✓'}</button>}
+        {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={null} signoff={{ closedBy: full.shift.locked_by, closedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at }} />}
+        {!done && <button className="primary big" disabled={busy || blocked} data-testid="confirm-shift" onClick={confirm}>{busy ? 'Saving…' : 'Confirm this shift ✓'}</button>}
+        {!done && blocked && <small className="err">A meter reads lower at the end than at the start. Correct it (Edit report) before confirming.</small>}
         {!done && <small className="muted">Confirming locks it for the manager. You can still edit it later.</small>}
       </div>
     </div>
