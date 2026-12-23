@@ -119,7 +119,7 @@ export default function App() {
         {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}
         {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}
         {owner && tab === 'hist' && <History />}
-        {tab === 'link' && <SettingsPage role={role} goAttendance={role === 'sales' ? () => setTab('att') : undefined} />}
+        {tab === 'link' && <SettingsPage role={role} />}
         {tab === 'att' && role === 'sales' && <button className="ghost" onClick={() => setTab('link')}>← Back to settings</button>}
         {tab === 'att' && <Attendance role={role} />}
         {owner && tab === 'cust' && <Customers role={role} />}

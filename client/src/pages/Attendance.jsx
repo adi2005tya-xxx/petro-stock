@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
-import { SignOut } from '../components.jsx';
 
 const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number), d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 const monthName = (m) => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -102,7 +101,6 @@ export default function Attendance({ role }) {
     <>
       {err && <p className="err">{err}</p>}
       {d.mine ? <MyCalendar d={d} month={mo} setMonth={setMonth} /> : <Team d={d} month={mo} setMonth={setMonth} />}
-      {role === 'sales' && <SignOut role={role} />}
     </>
   );
 }
