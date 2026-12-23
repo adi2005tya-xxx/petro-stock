@@ -487,3 +487,13 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .shiftname.sn-day{--sc:#0284c7}.shiftname.sn-aft{--sc:#0d9488}.shiftname.sn-eve{--sc:#be185d}.shiftname.sn-night{--sc:#5b4bd6}
 .shiftname.sn-day,.shiftname.sn-aft,.shiftname.sn-eve,.shiftname.sn-night{background:color-mix(in srgb,var(--sc) 15%,var(--surface));color:color-mix(in srgb,var(--sc) 72%,var(--text))}
 .shiftname.sn-night::before{content:"☾ "}.shiftname.sn-day::before{content:"☀ "}
+
+/* Record payment: amount, Cash / Online chips, note and Save laid out in order, nothing squeezed */
+.payline{display:grid!important;grid-template-columns:1fr;gap:10px;align-items:stretch}
+.payline .pay-amt{width:100%;box-sizing:border-box;font-size:24px;font-weight:700;text-align:right;min-width:0}
+.payline .seg.small{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;min-width:0;background:none;padding:0;border:0}
+.payline .seg.small button{min-height:52px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface);color:var(--text-muted);font-size:16px;font-weight:700}
+.payline .seg.small button.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+.payline .pay-note{width:100%;box-sizing:border-box;min-width:0}
+.payline .primary{width:100%}
+@media (min-width:760px){.payline{grid-template-columns:1fr 1fr}.payline .pay-amt{grid-column:1}.payline .seg.small{grid-column:2}.payline .pay-note{grid-column:1}.payline .primary{grid-column:2}}
