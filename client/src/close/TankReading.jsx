@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, getAuth } from '../api.js';
-import { TANKS } from '../config.js';
+import { TANKS, FUEL_CODE } from '../config.js';
 import { FieldMsg } from '../ui.jsx';
 import { tr } from '../i18n.js';
 import { describeDip, parseDip } from './dip.js';
@@ -116,40 +116,18 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
   const opened = data.dips.every((z) => z.opening_litres != null);
   useEffect(() => { onReady?.({ ready: opened && info.every((x) => x.litres != null), saved: opened && info.every(saved) }); });      // eslint-disable-line react-hooks/exhaustive-deps
 
-  // every tank on one screen: its dip, the stock that dip means, and how it compares with the last shift
+  // just the dip and the stock it means: MS on the left, HSD on the right
   const card = (cur, i) => {
-    const tank = cur.t, d = data.dips.find((z) => z.tank === tank.id) || {};
-    const last = d.opening_litres, avg = (data.tank_avg || {})[tank.id];
-    const pct = cur.litres != null ? Math.round((cur.litres / tank.capacity) * 100) : null;
-    const diff = cur.litres != null && last != null ? last - cur.litres : null;               // positive: stock went down (sold)
-    let chip = null, banner = null, sold = null;
-    if (diff != null) {
-      if (diff > 0) sold = tr('tank.sold', { l: fmtL(round10(diff)) });
-      else if (diff < 0) sold = tr('tank.up', { l: fmtL(round10(-diff)) });
-      if (diff < -500) banner = tr('tank.tanker', { l: fmtL(round10(-diff)) });
-      else if (avg > 0) chip = diff >= avg * 0.6 && diff <= avg * 1.4 ? 'ok' : diff >= 0 ? 'warn' : null;
-    }
-    const status = sync[tank.id] === 'offline' ? tr('tank.offline') : saved(cur) ? tr('tank.saved') : sync[tank.id] === 'saving' || (cur.text !== '' && !cur.error) ? tr('tank.saving') : '';
-    const next = i < info.length - 1;
+    const tank = cur.t, next = i < info.length - 1;
     return (
       <div key={tank.id} className="card tankone">
-        <div className="step"><label htmlFor={'tank-in-' + tank.id}><b>{tank.label}</b></label><small className="muted" aria-live="polite">{status}</small></div>
-        <input id={'tank-in-' + tank.id} ref={(el) => { boxes.current[i] = el; }} className={'bigin' + (cur.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder={tr('tank.label')} value={cur.text} data-testid={'tank-input-' + tank.id} enterKeyHint={next ? 'next' : 'done'}
+        <label htmlFor={'tank-in-' + tank.id} title={tank.label}><b>{FUEL_CODE[tank.fuel] || tank.label}</b></label>
+        <input id={'tank-in-' + tank.id} ref={(el) => { boxes.current[i] = el; }} className={'bigin' + (cur.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder="cm" value={cur.text} data-testid={'tank-input-' + tank.id} enterKeyHint={next ? 'next' : 'done'}
           onChange={(e) => change(tank.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (next) boxes.current[i + 1] && boxes.current[i + 1].focus(); else { boxes.current[i] && boxes.current[i].blur(); onAdvance?.(); } } }} />
         {cur.error && <FieldMsg kind="bad">{cur.error}</FieldMsg>}
-        <div className="tankhero" data-testid={'tank-litres-' + tank.id}><small>{tr('tank.fuelIn')}</small><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b>
-          <small>{pct != null ? tr('tank.full', { pct }) : tr('tank.empty')}{sold ? ' · ' + sold : ''}</small></div>
-        {banner && <div className="warnbox" role="status">{banner}</div>}
-        {!cur.error && chip === 'ok' && <span className="chip2 ok">{tr('tank.ok')}</span>}
-        {!cur.error && chip === 'warn' && <span className="chip2 warn">{tr('tank.unusual')}</span>}
-        {last != null && <small className="faint">{tr('tank.last', { litres: fmtL(round10(last)) })}</small>}
+        <div className="tankhero" data-testid={'tank-litres-' + tank.id}><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b></div>
       </div>
     );
   };
-  return (
-    <div className="tankstep">
-      <div className="card"><h3 style={{ margin: 0 }}>{tr('tank.title')}</h3><small className="muted">{tr('tank.help')}</small></div>
-      {info.map(card)}
-    </div>
-  );
+  return <div className="tankstep"><div className="tankgrid">{info.map(card)}</div></div>;
 }

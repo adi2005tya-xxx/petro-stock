@@ -497,3 +497,18 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .payline .pay-note{width:100%;box-sizing:border-box;min-width:0}
 .payline .primary{width:100%}
 @media (min-width:760px){.payline{grid-template-columns:1fr 1fr}.payline .pay-amt{grid-column:1}.payline .seg.small{grid-column:2}.payline .pay-note{grid-column:1}.payline .primary{grid-column:2}}
+
+/* Dip step: MS on the left, HSD on the right; the number pad shows only the digits */
+.tankgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
+.tankone{padding:12px!important;gap:8px;min-width:0}
+.tankone .step{margin:0}.tankone .step b{font-size:20px}
+.tankone .bigin{width:100%;box-sizing:border-box;font-size:28px;text-align:center;padding:12px 6px}
+.tankone .tankhero b{font-size:22px}.tankone .tankhero b span{font-size:13px}.tankone .tankhero small{font-size:12px}
+.tankone .faint,.tankone .chip2{font-size:12px}
+.tankone .warnbox{font-size:12.5px;padding:8px}
+.tkeypad.compact{gap:6px;padding:8px 12px calc(10px + env(safe-area-inset-bottom))}
+.tkeypad.compact .tkp-top{justify-content:space-between}.tkeypad.compact .tkp-x{width:44px;height:44px}
+.tkeypad.compact .tkp-grid button{height:54px;font-size:26px}
+.tkp-act.one{grid-template-columns:1fr}
+body.kp-open{padding-bottom:300px}
+@media (min-width:1024px){body.kp-open{padding-bottom:0}}

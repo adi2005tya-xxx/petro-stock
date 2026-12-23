@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { tr } from '../i18n.js';
 import { haptic } from './gestures.jsx';
@@ -27,14 +27,18 @@ function Keypad({ el, onClose, onKeyboard }) {
     else { if (el.maxLength > 0 && v.length >= el.maxLength) return; v = v === '0' ? k : v + k; }
     setNative(el, v);
   };
-  const next = () => { el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); setTimeout(() => { if (!document.activeElement || !isNum(document.activeElement) || document.activeElement === el) onClose(); }, 30); };
-  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', decimal ? '.' : 'C', '0', '⌫'];
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', decimal ? '.' : '', '0', '⌫'];
+  const pad = useRef(null);
+  // keep the box that is being filled visible: scroll the page until it sits just above the pad, so the digits typed can be seen
+  useLayoutEffect(() => {
+    const show = () => { const h = pad.current ? pad.current.getBoundingClientRect().height : 0, r = el.getBoundingClientRect(), room = window.innerHeight - h - 12; if (r.bottom > room || r.top < 60) window.scrollBy({ top: r.bottom - room + (r.height > 90 ? 0 : 24), behavior: 'smooth' }); };
+    show(); const t = setTimeout(show, 120); return () => clearTimeout(t);
+  }, [el]);
   return createPortal(
-    <div className="tkeypad" role="dialog" aria-label={tr('touch.keypad')} onMouseDown={(e) => e.preventDefault()}>
-      <div className="tkp-top"><span className="tkp-label">{labelOf(el)}</span><button type="button" className="linkbtn" onClick={onKeyboard}>{tr('touch.useKeyboard')}</button><button type="button" className="tkp-x" aria-label={tr('touch.close')} onClick={onClose}>✕</button></div>
-      <output className="tkp-val" aria-live="polite">{el.value || '0'}</output>
-      <div className="tkp-grid">{keys.map((k) => <button key={k} type="button" aria-label={k === '⌫' ? 'Backspace' : undefined} onClick={() => press(k)}>{k}</button>)}</div>
-      <div className="tkp-act"><button type="button" onClick={() => setNative(el, '')}>C</button><button type="button" onClick={next}>{tr('touch.next')} ↵</button><button type="button" className="primary" onClick={onClose}>{tr('touch.done')}</button></div>
+    <div ref={pad} className="tkeypad compact" role="dialog" aria-label={tr('touch.keypad')} onMouseDown={(e) => e.preventDefault()}>
+      <div className="tkp-top"><button type="button" className="linkbtn" onClick={onKeyboard}>{tr('touch.useKeyboard')}</button><button type="button" className="tkp-x" aria-label={tr('touch.close')} onClick={onClose}>✕</button></div>
+      <div className="tkp-grid">{keys.map((k, i) => (k ? <button key={k} type="button" aria-label={k === '⌫' ? 'Backspace' : undefined} onClick={() => press(k)}>{k}</button> : <span key={i} />))}</div>
+      <div className="tkp-act one"><button type="button" className="primary" onClick={onClose}>{tr('touch.done')}</button></div>
     </div>, document.body);
 }
 
