@@ -6,3 +6,6 @@ export const fmtSigned = (d) => (Math.abs(d) < 0.005 ? '₹0' : (d < 0 ? '−' :
 export const signClass = (d) => (d < -0.004 ? 'short' : 'ok');
 export const fmtDay = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });   // 15 Dec 2026
 export const num = (v) => { const n = parseFloat(String(v).replace(/,/g, '')); return Number.isFinite(n) ? n : null; };
+
+// a shift closed before names were kept shows its role ("ledger"): say Manager / Owner instead
+export const person = (v) => ({ ledger: 'Manager', stock: 'Manager', owner: 'Owner', sales: 'Salesperson' }[v] || v || '');

@@ -333,7 +333,7 @@ export default async function handler(req, res) {
         await query(`UPDATE ledger SET shift_id=$1, confirmed_at=now(), confirmed_by='owner' WHERE kind='payment' AND by_role='owner' AND confirmed_at IS NULL AND NOT voided`, [id]);
         data = await loadShift(id);
         const summary = buildSummary(data);
-        await query(`UPDATE shifts SET status='locked', summary=$2::jsonb, locked_by=$3, locked_at=now() WHERE id=$1`, [id, JSON.stringify(summary), user.role]);
+        await query(`UPDATE shifts SET status='locked', summary=$2::jsonb, locked_by=$3, locked_at=now() WHERE id=$1`, [id, JSON.stringify(summary), user.name || user.role]);       // the manager's own name; the role only when the login has no name
         await audit(id, 'lock', sh.was_locked ? 're-locked after edit' : null, summary);
         break;
       }

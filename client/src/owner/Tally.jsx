@@ -23,12 +23,13 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   const loadFull = () => (s.id ? api('shifts?id=' + s.id).then(setFull).catch((e) => setErr(e.message)) : Promise.resolve());
   useEffect(() => { setFull(null); loadFull(); }, [s.id]);       // eslint-disable-line react-hooks/exhaustive-deps
   async function post(body) { setErr(''); setBusy(true); try { const r = await api('shifts', { method: 'POST', body }); setBusy(false); return r; } catch (e) { setErr(e.message); setBusy(false); return null; } }
-  const [justDone, setJustDone] = useState(false);
+  const [justDone, setJustDone] = useState(false); const banRef = useRef(null);
+  useEffect(() => { if (justDone && banRef.current) banRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [justDone]);
   const done = s.status === 'tallied' || justDone;
   const blocked = !!full && badMeters(full.summary).length > 0;
   useEffect(() => { preloadPdf(); }, []);                      // the PDF library is fetched while the report is read, not when the button is pressed
   const [sig, setSig] = useState(null);
-  async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true, signature: sig })) { await loadFull(); setJustDone(true); window.scrollTo({ top: 0 }); } }
+  async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true, signature: sig })) { await loadFull(); setJustDone(true); } }
   // The owner can correct a report at any time: a confirmed shift is reopened first, then it is unlocked (with a reason, kept in the history) and opens in the editor
   async function editReport() {
     const reason = window.prompt('Why are you changing this report? (kept in the history)'); if (!reason) return;
@@ -44,7 +45,6 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   return (
     <div className="shiftbody">
       {err && <div className="warnbox bad">{err}</div>}
-      {justDone && <div className="doneban" role="status" data-testid="confirmed-banner"><b>✓ {tr('tally.confirmed')}</b><div className="row"><button type="button" className="primary big" disabled={!full || pdfBusy} data-testid="download-confirmed" onClick={pdf}>{pdfBusy ? tr('tally.making') : <>{DL}<span>{tr('tally.download')}</span></>}</button><button type="button" className="big" onClick={async () => { await reload(); onBack?.(); }}>{tr('touch.done')}</button></div></div>}
       <div className="subcard reportcard">
         <div className="step"><h4 style={{ margin: 0 }}>Shift report</h4>
           <span className="row" style={{ flex: 'none' }}><button className="mini" disabled={busy} onClick={editReport}>✎ Edit report</button>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : <>{DL}<span>PDF</span></>}</button>}</span></div>
@@ -54,6 +54,7 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
         {!done && <button className="primary big" disabled={busy || blocked} data-testid="confirm-shift" onClick={confirm}>{busy ? 'Saving…' : 'Confirm this shift ✓'}</button>}
         {!done && blocked && <small className="err">A meter reads lower at the end than at the start. Correct it (Edit report) before confirming.</small>}
         {!done && <small className="muted">Confirming locks it for the manager. You can still edit it later.</small>}
+        {justDone && <div className="doneban" ref={banRef} role="status" data-testid="confirmed-banner"><b>✓ {tr('tally.confirmed')}</b><div className="row"><button type="button" className="primary big" disabled={!full || pdfBusy} data-testid="download-confirmed" onClick={pdf}>{pdfBusy ? tr('tally.making') : <>{DL}<span>{tr('tally.download')}</span></>}</button><button type="button" className="big" onClick={async () => { await reload(); onBack?.(); }}>{tr('touch.done')}</button></div></div>}
       </div>
     </div>
   );

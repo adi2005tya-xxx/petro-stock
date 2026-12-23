@@ -1,5 +1,6 @@
 import { PUMP_NAME, SHIFT_NAMES } from '../config.js';
 import { dataUrl } from './pdf.js';
+import { person } from './fmt.js';
 
 // The shift report as a PDF that prints well in black and white: A4 portrait, 15 mm margins, plain tables (no vertical lines, no fills, no colour),
 // a boxed summary at the top, signature lines and "Page X of Y" at the foot of every page. The font is Helvetica (built in): Hindi / Marathi letters
@@ -69,7 +70,7 @@ async function buildCleanPdf(s0, meta, K) {
     if (y + need > LIMIT && need < LIMIT - M) newPage();
     draw();
   }
-  function table({ head, body, right = [], totals = [], widths }) {
+  function table({ head, body, right = [], totals = [], widths, shade = [] }) {
     autoTable(doc, {
       startY: y, head: [head], body, theme: 'plain', margin: { left: M, right: M, top: M, bottom: H - LIMIT },
       styles: { font: 'helvetica', fontSize: 10 * K, textColor: 20, cellPadding: { top: 4 * K, bottom: 4 * K, left: 3, right: 3 }, lineWidth: 0, overflow: 'linebreak' },
@@ -78,6 +79,7 @@ async function buildCleanPdf(s0, meta, K) {
       showHead: 'everyPage', rowPageBreak: 'avoid',
       didParseCell: (h) => {
         if (h.section === 'body' && totals.includes(h.row.index)) h.cell.styles.fontStyle = 'bold';
+        if (shade.includes(h.column.index)) h.cell.styles.fillColor = 244;                                      // a light band on every other number column
         if (h.section === 'head') { h.cell.styles.halign = right.includes(h.column.index) ? 'right' : 'left'; h.cell.styles.valign = 'bottom'; }          // a heading sits over its numbers, on the same side
       },
       didDrawCell: (h) => {
@@ -104,7 +106,7 @@ async function buildCleanPdf(s0, meta, K) {
     }
     mtot.push(mrows.length); mrows.push([`Total ${f}`, '', '', lit(s.fuelTotals[f].litres), '', num(s.fuelTotals[f].amount)]);
   }
-  section('Meters', mrows.length + 1, () => table({ head: ['Meter', 'Opening', 'Closing', 'Diff (L)', 'Rate', 'Amount (Rs.)'], right: [1, 2, 3, 4, 5], widths: [132, 84, 84, 60, 56, 94], totals: mtot, body: mrows }));
+  section('Meters', mrows.length + 1, () => table({ head: ['Meter', 'Opening', 'Closing', 'Diff (L)', 'Rate', 'Amount (Rs.)'], right: [1, 2, 3, 4, 5], widths: [150, 72, 72, 72, 72, 72], shade: [1, 3, 5], totals: mtot, body: mrows }));
 
   const onN = new Map(); for (const r of s.meters) { const k = r.worker || '-'; if (!onN.has(k)) onN.set(k, { n: [], l: 0 }); const e = onN.get(k); e.n.push(r.label); e.l += r.litres || 0; }
   const nzRows = [...onN].map(([k, e]) => [k, e.n.join(', '), lit(Math.round(e.l * 1000) / 1000)]);
@@ -140,8 +142,8 @@ async function buildCleanPdf(s0, meta, K) {
       text(name, x, sign + 26, { size: 11, bold: true, align });
       text(at ? when(at) : '', x, sign + 39, { size: 9.5, align });
     };
-    block('Closed by', meta.lockedBy || '—', meta.lockedAt, M, 'left', null);
-    block('Confirmed by', meta.confirmedBy || (tally && tally.tallied_by) || 'Not yet confirmed', confirmedAt, W - M, 'right', sigImg);
+    block('Closed by', person(meta.lockedBy) || '—', meta.lockedAt, M, 'left', null);
+    block('Confirmed by', meta.confirmedBy || (tally && tally.tallied_by) || '', confirmedAt, W - M, 'right', sigImg);       // nothing is written until the owner confirms
     y += 46;
   });
 
