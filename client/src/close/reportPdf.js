@@ -29,7 +29,7 @@ async function buildCleanPdf(s0, meta, K) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 15 * MM, CW = W - 2 * M;
-  const LIMIT = H - M - 44;                                  // the signature lines and page number live below this
+  const LIMIT = H - M - 16;                                  // the page number lives below this
   let y = M;
   const text = (t, x, yy, { size = 10, bold = false, grey = false, align = 'left' } = {}) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(grey ? GREY : 20); doc.text(String(t), x, yy, { align }); };
 
@@ -63,7 +63,7 @@ async function buildCleanPdf(s0, meta, K) {
   const newPage = () => { doc.addPage(); y = M; };
   // a section (heading + table) is kept together: if it fits on a fresh page but not on this one, it starts on the next page
   function section(title, rowsEstimate, draw) {
-    const need = 18 + rowsEstimate * 19 * K;
+    const need = (title ? 18 : 0) + rowsEstimate * 19 * K;
     if (y + need > LIMIT && need < LIMIT - M) newPage();
     draw();
   }
@@ -123,19 +123,27 @@ async function buildCleanPdf(s0, meta, K) {
     head: ['Salesperson', 'Sales (Rs.)', 'Credit (Rs.)', 'Cash to collect (Rs.)', ...(tally ? ['Counted (Rs.)', 'Difference'] : [])],
     right: tally ? [1, 2, 3, 4, 5] : [1, 2, 3], totals: [crow.length - 1], body: crow }));
 
+  // ---- the end of the report: who closed it (left) and who confirmed it (right), each with a free line above for the signature
   const sigImg = meta.signature || (tally && tally.signature) || null;
-  section('Signed / confirmed by', sigImg ? 6 : 3, () => {
-    text(`Closed by: ${meta.lockedBy || '—'}${meta.lockedAt ? '   ' + when(meta.lockedAt) : ''}`, M, y + 8, { size: 10 });
-    text(`Confirmed by: ${meta.confirmedBy || (tally && tally.tallied_by) || 'Not yet confirmed'}${meta.confirmedAt || (tally && tally.tallied_at) ? '   ' + when(meta.confirmedAt || tally.tallied_at) : ''}`, M, y + 24, { size: 10 });
-    y += 40;
-    if (sigImg) { try { doc.addImage(sigImg, 'PNG', M, y, 150, 56); doc.setDrawColor(150); doc.setLineWidth(0.5); doc.line(M, y + 58, M + 160, y + 58); y += 66; } catch { /* no signature */ } }
+  const confirmedAt = meta.confirmedAt || (tally && tally.tallied_at) || null;
+  section('', 4, () => {
+    y += 8;
+    const sign = y + 30, block = (label, name, at, x, align, img) => {
+      if (img) { try { doc.addImage(img, 'PNG', align === 'right' ? x - 110 : x, y - 2, 110, 30); } catch { /* no signature */ } }
+      doc.setDrawColor(150); doc.setLineWidth(0.5); doc.line(align === 'right' ? x - 170 : x, sign, align === 'right' ? x : x + 170, sign);
+      text(label, x, sign + 13, { size: 9.5, grey: true, align });
+      text(name, x, sign + 26, { size: 11, bold: true, align });
+      text(at ? when(at) : '', x, sign + 39, { size: 9.5, align });
+    };
+    block('Closed by', meta.lockedBy || '—', meta.lockedAt, M, 'left', null);
+    block('Confirmed by', meta.confirmedBy || (tally && tally.tallied_by) || 'Not yet confirmed', confirmedAt, W - M, 'right', sigImg);
+    y += 46;
   });
 
-  // ---- foot of every page: signature lines, page number, print time
+  // ---- foot of every page: the page number
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
-    text('Manager ____________________', M, H - M - 18, { size: 10 }); text('Owner ____________________', W - M, H - M - 18, { size: 10, align: 'right' });
     text(`Page ${i} of ${pages}`, W - M, H - M, { size: 8.5, grey: true, align: 'right' });
   }
   return doc;
