@@ -282,7 +282,7 @@ export async function makeShiftPdf(s, meta = {}) {
   return doc;
 }
 // fetch the PDF libraries early (while the report is on screen) so the button answers at once
-export const preloadPdf = () => Promise.all([import('jspdf'), import('jspdf-autotable')]).catch(() => {});
+export const preloadPdf = () => Promise.all([import('jspdf'), import('jspdf-autotable'), import('./pdfFonts.js').then((m) => m.loadFonts(false))]).catch(() => {});
 const STALE = /dynamically imported module|Importing a module script failed/i;
 export async function downloadShiftPdf(s, meta) {
   try {

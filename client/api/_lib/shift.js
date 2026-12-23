@@ -129,7 +129,7 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
     const ok = m.closing != null && m.opening != null;
     const litres = ok ? (m.reset_reason && m.closing < m.opening ? r3(m.closing) : r3(m.closing - m.opening)) : null;       // a reset meter counts again from zero
     const test = Number(m.test_litres) || 0;
-    return { nozzle_id: n.id, label: n.label, fuel: n.fuel, tank: n.tank, test, test_amount: r2(test * rates[n.fuel]), opening: m.opening ?? null, closing: m.closing ?? null, litres,
+    return { nozzle_id: n.id, label: n.label, machine_name: n.machine_name || null, fuel: n.fuel, tank: n.tank, test, test_amount: r2(test * rates[n.fuel]), opening: m.opening ?? null, closing: m.closing ?? null, litres,
       rate: rates[n.fuel], amount: litres === null ? null : r2(litres * rates[n.fuel]), worker_id: m.worker_id ?? null, worker: m.worker ?? null, source: m.source ?? null, reset: m.reset_reason || null, has_photo: !!m.has_photo, opening_assumed: m.opening_source === 'assumed' };
   });
   const fuelTotals = {};

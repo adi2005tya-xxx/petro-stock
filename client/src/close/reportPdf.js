@@ -1,16 +1,18 @@
-import { PUMP_NAME, SHIFT_NAMES } from '../config.js';
+import { SHIFT_NAMES } from '../config.js';
 import { dataUrl } from './pdf.js';
 import { person } from './fmt.js';
+import { installFonts } from './pdfFonts.js';
 
-// The shift report as a PDF that prints well in black and white: A4 portrait, 15 mm margins, plain tables (no vertical lines, no fills, no colour),
-// a boxed summary at the top, signature lines and "Page X of Y" at the foot of every page. The font is Helvetica (built in): Hindi / Marathi letters
-// would need an embedded font with text shaping, which this PDF library does not do.
+// The shift report as a PDF: A4 portrait, 15 mm left / right, 14 mm top, 12 mm bottom. Inter (the ₹ sign prints), no coloured fills, prints well in black and white.
+// Order: header, summary box, tank readings, meters, credit beside cash to collect, signatures at the foot of the last page, a footer on every page.
 const MM = 72 / 25.4;
-const num = (n, d = 2) => (n === null || n === undefined ? '' : Number(n).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }));
-const lit = (n) => (n === null || n === undefined ? '' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 3 }));
-const rs = (n) => (n === null || n === undefined ? '' : 'Rs. ' + num(n));
-const when = (t) => (t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
-const GREY = 120, LINE = 200;
+const INK = [17, 17, 17], LABEL = [75, 85, 99], ROW = [209, 213, 219], BOX = [156, 163, 175];
+const grp = (n, lo, hi) => Number(n).toLocaleString('en-IN', { minimumFractionDigits: lo, maximumFractionDigits: hi });
+const money = (n) => (n == null || n === '' ? '' : grp(n, 2, 2));
+const lit = (n) => (n == null ? '' : grp(n, 0, 3));
+const lit1 = (n) => (n == null ? '' : grp(n, 0, 1));
+const when = (t) => { if (!t) return ''; const d = new Date(t); return `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })}`; };
+const DEVA = /[ऀ-ॿ]/;
 
 // Shifts closed by older versions of the app can lack some parts of the summary: fill in what is missing so the PDF can always be made
 const zero = () => ({ litres: 0, amount: 0 });
@@ -20,138 +22,143 @@ function complete(s, meta) {
     fuelTotals: { Petrol: zero(), Diesel: zero(), ...(s.fuelTotals || {}) }, stock: s.stock || [], meters: s.meters || [], workers: s.workers || [],
     extras: { items: [], total: 0, ...(s.extras || {}) }, debt: { customers: [], Petrol: zero(), Diesel: zero(), total: 0, ...(s.debt || {}) } };
 }
+
 export async function makeCleanPdf(s0, meta = {}) {
-  let doc = null;
-  for (const k of [1, 0.9, 0.8, 0.72, 0.65]) { doc = await buildCleanPdf(s0, meta, k); if (doc.getNumberOfPages() <= 1) break; }
-  return doc;
-}
-async function buildCleanPdf(s0, meta, K) {
   const s = complete(s0, meta);
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
-  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 15 * MM, CW = W - 2 * M;
-  const LIMIT = H - M - 16;                                  // the page number lives below this
-  let y = M;
-  const text = (t, x, yy, { size = 10, bold = false, grey = false, align = 'left' } = {}) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(grey ? GREY : 20); doc.text(String(t), x, yy, { align }); };
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const ML = 15 * MM, MT = 14 * MM, MB = 12 * MM, CW = W - 2 * ML, GAP = 5 * MM, LIMIT = H - MB - 24;
+  const entries = s.debt.entries || s.debt.customers.flatMap((c) => ['Petrol', 'Diesel'].filter((f) => c[f] && c[f].amount).map((f) => ({ name: c.name, fuel: f, litres: c[f].litres, amount: c[f].amount })));
+  const names = [meta.pumpName, ...s.meters.map((m) => m.worker), ...s.workers.map((w) => w.name), ...entries.map((e) => e.name), person(meta.lockedBy), meta.confirmedBy];
+  const hasDeva = names.some((n) => n && DEVA.test(String(n)));
+  const fonts = await installFonts(doc, hasDeva);
+  const F = fonts ? 'Inter' : 'helvetica', R = fonts ? '₹' : 'INR ';
+  const fontFor = (t) => (fonts && hasDeva && DEVA.test(String(t)) ? 'NotoDeva' : F);
+  const text = (t, x, y, { size = 9.5, bold = false, color = INK, align = 'left' } = {}) => { doc.setFont(fontFor(t), bold ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(...color); doc.text(String(t), x, y, { align }); };
+  const line = (x1, y, x2, w, c) => { doc.setDrawColor(...c); doc.setLineWidth(w); doc.line(x1, y, x2, y); };
+  let y = MT;
+  const newPage = () => { doc.addPage(); y = MT; };
+  const ensure = (h) => { if (y + h > LIMIT) newPage(); };
 
-  // ---- header: logo, pump name, title, date and shift, who closed it
-  const name = meta.pumpName || PUMP_NAME || 'Petrol pump';
+  // ---- 1. header: logo and pump name on the left, date and shift on the right, one black line under it
   const logo = await dataUrl(meta.logos && meta.logos.left);
-  let tx = M, logoH = 0;
-  if (logo) {
-    try { const p = doc.getImageProperties(logo), h = 66, w = Math.min(170, h * (p.width / p.height)); logoH = h; doc.addImage(logo, /png/i.test(logo.slice(0, 20)) ? 'PNG' : 'JPEG', M, y, w, h); tx = M + w + 12; } catch { /* no logo */ }
-  }
-  const shiftName = SHIFT_NAMES && SHIFT_NAMES[s.shift.no] ? ` (${SHIFT_NAMES[s.shift.no]})` : '';
+  let tx = ML; const LOGO = 12 * MM;
+  if (logo) { try { const p = doc.getImageProperties(logo), k = Math.min(LOGO / p.width, LOGO / p.height); doc.addImage(logo, /png/i.test(logo.slice(0, 20)) ? 'PNG' : 'JPEG', ML, y + (LOGO - p.height * k) / 2, p.width * k, p.height * k); tx = ML + LOGO + 9; } catch { /* no logo */ } }
+  const sn = SHIFT_NAMES && SHIFT_NAMES[s.shift.no] ? ` · ${SHIFT_NAMES[s.shift.no]}` : '';
   const d = new Date(s.shift.date + 'T00:00:00');
-  // the three lines (pump name, title, date and shift) are spread over exactly the height of the logo: first line level with its top, last line at its bottom
-  const H0 = logoH || 44;
-  text(name, tx, y + H0 * 0.30, { size: logoH ? 15 : 14, bold: true });
-  // contact details at the top right: phone, email, address (only those that are filled in)
-  const c = meta.contact || {}, right = [c.phone, c.email].filter(Boolean);
-  if (c.address) right.push(...doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(String(c.address), CW * 0.34));
-  right.forEach((t, i) => text(t, W - M, y + H0 * 0.30 + i * 12, { size: 9, grey: true, align: 'right' }));
-  text('Shift report', tx, y + H0 * 0.62, { size: logoH ? 12 : 11.5 });
-  text(`${d.toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}  ·  Shift ${s.shift.no}${shiftName}`, tx, y + H0 * 0.92, { size: logoH ? 10 : 9.5, grey: true });
-  y += Math.max(50, H0 + 12);
+  const dateText = `${d.toLocaleDateString('en-GB', { weekday: 'short' })} ${d.getDate()} ${d.toLocaleDateString('en-GB', { month: 'short' })} ${d.getFullYear()}`;
+  text(meta.pumpName || 'Petrol pump', tx, y + 13, { size: 15, bold: true });
+  text('Shift report', tx, y + 26, { size: 9.5, color: LABEL });
+  const c = meta.contact || {}, contact = [c.phone, c.email, c.address].filter(Boolean).join('  ·  ');
+  if (contact) text(contact, tx, y + 38, { size: 8.5, color: LABEL });
+  text(dateText, W - ML, y + 13, { size: 11, bold: true, align: 'right' });
+  text(`Shift ${s.shift.no}${sn}`, W - ML, y + 26, { size: 9.5, color: LABEL, align: 'right' });
+  y += Math.max(LOGO, contact ? 44 : 30) + 8; line(ML, y, W - ML, 1, INK); y += GAP;
 
-  // ---- summary box
-  const cash = (s.workers || []).reduce((a, w) => a + (w.collection || 0), 0);
-  const stats = [['Total sales', rs(s.totals.sales)], ['Credit given', rs(s.totals.debt)], ['Cash to collect', rs(cash)], ['Petrol litres', lit(s.fuelTotals.Petrol.litres) + ' L'], ['Diesel litres', lit(s.fuelTotals.Diesel.litres) + ' L']];
-  doc.setDrawColor(20); doc.setLineWidth(0.5); doc.rect(M, y, CW, 46);
-  const cw = CW / stats.length;
-  stats.forEach(([l, v], i) => { text(l, M + i * cw + 8, y + 17, { size: 8.5, grey: true }); text(v, M + i * cw + 8, y + 35, { size: 11, bold: true }); });
-  y += 46 + 18;
+  // ---- 2. summary box: five equal columns
+  const cash = s.workers.reduce((a, w) => a + (w.collection || 0), 0);
+  const stats = [['Total sales', R + money(s.totals.sales)], ['Credit given', R + money(s.totals.debt)], ['Cash to collect', R + money(cash)], ['Petrol sold', lit(s.fuelTotals.Petrol.litres) + ' L'], ['Diesel sold', lit(s.fuelTotals.Diesel.litres) + ' L']];
+  const PAD = 3 * MM, boxH = PAD * 2 + 25, cw = CW / stats.length;
+  doc.setDrawColor(...BOX); doc.setLineWidth(0.5); doc.rect(ML, y, CW, boxH);
+  stats.forEach(([l, v], i) => { text(l, ML + i * cw + PAD, y + PAD + 7, { size: 8.5, color: LABEL }); text(v, ML + i * cw + PAD, y + PAD + 22, { size: 11.5, bold: true }); });
+  y += boxH + GAP;
 
-  // ---- tables
-  const newPage = () => { doc.addPage(); y = M; };
-  // a section (heading + table) is kept together: if it fits on a fresh page but not on this one, it starts on the next page
-  function section(title, rowsEstimate, draw) {
-    const need = (title ? 18 : 0) + rowsEstimate * 19 * K;
-    if (y + need > LIMIT && need < LIMIT - M) newPage();
-    draw();
-  }
-  function table({ head, body, right = [], totals = [], widths, shade = [] }) {
+  // ---- tables: a header row, 0.5 pt grey lines between rows, a black line above a total
+  function table({ head, body, right = [], widths, totals = [], subs = [], left = ML, rightMargin = ML, width }) {
     autoTable(doc, {
-      startY: y, head: [head], body, theme: 'plain', margin: { left: M, right: M, top: M, bottom: H - LIMIT },
-      styles: { font: 'helvetica', fontSize: 10 * K, textColor: 20, cellPadding: { top: 4 * K, bottom: 4 * K, left: 3, right: 3 }, lineWidth: 0, overflow: 'linebreak' },
-      headStyles: { fontStyle: 'bold', fontSize: 9.5 * K, textColor: 20, fillColor: false },
+      startY: y, head: [head], body, theme: 'plain', margin: { left, right: rightMargin, top: MT, bottom: H - LIMIT }, tableWidth: width || CW,
+      styles: { font: F, fontSize: 9.5, textColor: INK, cellPadding: { top: 3.6, bottom: 3.6, left: 3, right: 3 }, lineWidth: 0, overflow: 'linebreak', valign: 'middle' },
+      headStyles: { font: F, fontStyle: 'bold', fontSize: 9, textColor: LABEL, fillColor: false },
       columnStyles: Object.fromEntries(head.map((_, i) => [i, { halign: right.includes(i) ? 'right' : 'left', ...(widths && widths[i] ? { cellWidth: widths[i] } : {}) }])),
       showHead: 'everyPage', rowPageBreak: 'avoid',
       didParseCell: (h) => {
-        if (h.section === 'body' && totals.includes(h.row.index)) h.cell.styles.fontStyle = 'bold';
-        if (shade.includes(h.column.index)) h.cell.styles.fillColor = 244;                                      // a light band on every other number column
-        if (h.section === 'head') { h.cell.styles.halign = right.includes(h.column.index) ? 'right' : 'left'; h.cell.styles.valign = 'bottom'; }          // a heading sits over its numbers, on the same side
+        if (h.section === 'body' && (totals.includes(h.row.index) || subs.includes(h.row.index))) h.cell.styles.fontStyle = 'bold';
+        if (h.section === 'head') h.cell.styles.halign = right.includes(h.column.index) ? 'right' : 'left';
+        if (fonts && hasDeva && DEVA.test(h.cell.text.join(''))) h.cell.styles.font = 'NotoDeva';
       },
       didDrawCell: (h) => {
-        const c = h.cell; doc.setDrawColor(h.section === 'head' ? 20 : LINE); doc.setLineWidth(h.section === 'head' ? 1 : 0.5);
-        doc.line(c.x, c.y + c.height, c.x + c.width, c.y + c.height);
-        if (h.section === 'body' && totals.includes(h.row.index)) { doc.setDrawColor(20); doc.setLineWidth(0.75); doc.line(c.x, c.y, c.x + c.width, c.y); }
+        const k = h.cell;
+        if (h.section === 'head') line(k.x, k.y + k.height, k.x + k.width, 0.75, INK);
+        else { line(k.x, k.y + k.height, k.x + k.width, 0.5, ROW); if (totals.includes(h.row.index)) line(k.x, k.y, k.x + k.width, 0.75, INK); }
       },
     });
-    y = doc.lastAutoTable.finalY + 9 * K;
+    return doc.lastAutoTable.finalY;
   }
+  // a heading always sits directly above its own table (2 mm), never alone at the foot of a page
+  const heading = (title, extra) => {
+    ensure(80);
+    text(title, ML, y + 10.5, { size: 10.5, bold: true });
+    if (extra) { doc.setFont(F, 'bold'); doc.setFontSize(10.5); text(extra, ML + doc.getTextWidth(title) + 4, y + 10.5, { size: 9, color: LABEL }); }
+    y += 10.5 + 2 * MM;
+  };
 
-  section('Tank readings', s.stock.length + 1, () => table({
-    head: ['Tank', 'Tank reading (cm)', 'Stock (L)'], right: [1, 2],
-    body: s.stock.map((t) => [t.fuel, t.dip != null ? lit(t.dip) : '', lit(t.litres)]) }));
+  // ---- 3. tank readings
+  heading('Tank readings');
+  y = table({ head: ['Tank', 'Reading', 'Stock'], right: [1, 2], widths: [CW - 240, 120, 120],
+    body: s.stock.map((t) => [t.label || t.fuel, t.dip != null ? Number(t.dip).toFixed(1) + ' cm' : '', t.litres != null ? lit1(t.litres) + ' L' : '']) }) + GAP;
 
-  // meters: Diff = Closing - Opening; a meter that reads lower without a marked reset is flagged in words
-  const mrows = [], mtot = [];
-  for (const f of ['Petrol', 'Diesel']) {
+  // ---- 4. meters (a "Total <fuel>" row when a fuel has two or more nozzles)
+  const mrows = [], subs = []; let sum = 0;
+  for (const f of [...new Set(s.meters.map((m) => m.fuel))]) {
     const rows = s.meters.filter((m) => m.fuel === f);
-    if (!rows.length) continue;
     for (const m of rows) {
       const bad = m.opening != null && m.closing != null && m.closing < m.opening && !m.reset;
-      mrows.push([m.label + (m.reset ? ' (meter reset)' : '') + (bad ? ' (CLOSING LOWER THAN OPENING)' : ''), lit(m.opening), lit(m.closing), lit(m.litres), num(m.rate), num(m.amount)]);
+      const who = m.segments && m.segments.length > 1 ? m.segments.map((g) => g.name).join(' → ') : (m.worker || '–');
+      mrows.push([(m.machine_name ? m.machine_name + ' · ' : '') + m.label + (m.reset ? ' (meter reset)' : '') + (bad ? ' (closing lower than opening)' : ''), who, lit(m.opening), lit(m.closing), lit(m.litres), money(m.rate), money(m.amount)]);
     }
-    mtot.push(mrows.length); mrows.push([`Total ${f}`, '', '', lit(s.fuelTotals[f].litres), '', num(s.fuelTotals[f].amount)]);
+    const ft = s.fuelTotals[f] || zero(); sum += Number(ft.amount) || 0;
+    if (rows.length >= 2) { subs.push(mrows.length); mrows.push([`Total ${f}`, '', '', '', lit(ft.litres), '', money(ft.amount)]); }
   }
-  section('Meters', mrows.length + 1, () => table({ head: ['Meter', 'Opening', 'Closing', 'Diff (L)', 'Rate', 'Amount (Rs.)'], right: [1, 2, 3, 4, 5], widths: [150, 72, 72, 72, 72, 72], shade: [1, 3, 5], totals: mtot, body: mrows }));
+  mrows.push(['Total', '', '', '', '', '', R + money(sum)]);
+  heading('Meters');
+  y = table({ head: ['Nozzle', 'Salesperson', 'Opening', 'Closing', 'Sold (L)', 'Rate', 'Amount'], right: [1, 2, 3, 4, 5, 6], widths: [128, 88, 60, 60, 50, 44, CW - 430], totals: [mrows.length - 1], subs, body: mrows }) + GAP;
 
-  const onN = new Map(); for (const r of s.meters) { const k = r.worker || '-'; if (!onN.has(k)) onN.set(k, { n: [], l: 0 }); const e = onN.get(k); e.n.push(r.label); e.l += r.litres || 0; }
-  const nzRows = [...onN].map(([k, e]) => [k, e.n.join(', '), lit(Math.round(e.l * 1000) / 1000)]);
-  nzRows.push(['Total', '', lit(Math.round([...onN.values()].reduce((a, e) => a + e.l, 0) * 1000) / 1000)]);
-  section('Nozzle', nzRows.length + 1, () => table({ head: ['Salesperson', 'Nozzle', 'Litres'], right: [2], totals: [nzRows.length - 1], body: nzRows }));
+  // ---- 5. credit (left) beside cash to collect (right)
+  const gap = 8 * MM, LW = (CW - gap) * 0.43, RW = CW - gap - LW, RX = ML + LW + gap;
+  const real = entries.filter((e) => !e.testing), by = [...new Set(entries.map((e) => e.by).filter(Boolean))];
+  ensure(60 + Math.max((entries.length + 3) * 20, (s.workers.length + 2) * 20 + 50));
+  const top = y;
+  text('Credit', ML, y + 10.5, { size: 10.5, bold: true });
+  if (real.length) { doc.setFont(F, 'bold'); doc.setFontSize(10.5); text(`· ${real.length} entr${real.length === 1 ? 'y' : 'ies'}${by.length ? ' by ' + by.join(', ') : ''}`, ML + doc.getTextWidth('Credit') + 4, y + 10.5, { size: 9, color: LABEL }); }
+  text('Cash to collect', RX, y + 10.5, { size: 10.5, bold: true });
+  y = top + 10.5 + 2 * MM;
+  let leftEnd;
+  if (entries.length) {
+    leftEnd = table({ head: ['Customer', 'Fuel', 'Amount'], right: [2], widths: [LW - 112, 50, 62], width: LW, rightMargin: W - ML - LW, totals: [entries.length],
+      body: [...entries.map((e) => [e.name, e.fuel || '', money(e.amount)]), ['Total', '', R + money(s.debt.total)]] });
+    const fuels = ['Petrol', 'Diesel'].filter((f) => s.debt[f] && s.debt[f].amount); leftEnd += 11;
+    if (fuels.length) { text(fuels.map((f) => `${f} ${R}${money(s.debt[f].amount)}`).join('  ·  '), ML, leftEnd, { size: 8.5, color: LABEL }); leftEnd += 6; }
+  } else { text('No credit given this shift.', ML, y + 10, { size: 9.5, color: LABEL }); leftEnd = y + 18; }
+  const credTotal = s.workers.reduce((a, w) => a + (w.credit || 0), 0), minus = (v) => ((v || 0) > 0 ? '−' + money(v) : money(0));
+  const wr = s.workers.map((w) => [w.name, money(w.sales), minus(w.credit), money(w.collection)]);
+  wr.push(['Total', money(s.workers.reduce((a, w) => a + (w.sales || 0), 0)), minus(credTotal), R + money(cash)]);
+  let rightEnd = table({ head: ['Salesperson', 'Sales', 'Credit', 'Collect'], right: [1, 2, 3], widths: [RW - 192, 62, 62, 68], width: RW, left: RX, totals: [wr.length - 1], body: wr });
+  rightEnd += 4 * MM;
+  doc.setDrawColor(...BOX); doc.setLineWidth(0.5); doc.rect(RX, rightEnd, RW, 26);
+  text('Cash received', RX + 8, rightEnd + 16.5, { size: 9.5, color: LABEL }); text(R + ' ____________', RX + RW - 8, rightEnd + 16.5, { size: 9.5, align: 'right' });
+  y = Math.max(leftEnd, rightEnd + 26) + GAP;
 
-  if (s.extras.items.length) section('Additional sales', s.extras.items.length + 2, () => table({
-    head: ['Item', 'Salesperson', 'Amount (Rs.)'], right: [2], totals: [s.extras.items.length],
-    body: [...s.extras.items.map((x) => [x.item, x.worker || '', num(x.amount)]), ['Total', '', num(s.extras.total)]] }));
+  // ---- 6. signatures: together, at the foot of the last page
+  const SIG = 52, sigY = LIMIT - SIG;
+  if (y + 8 > sigY) newPage();
+  const sy = LIMIT - SIG + 22, half = (CW - 28) / 2, tally = meta.tally && meta.tally.rows ? meta.tally : null;
+  const sigImg = meta.signature || (tally && tally.signature) || null, approved = meta.confirmedAt || (tally && tally.tallied_at) || null;
+  const owner = meta.confirmedBy || (tally && tally.tallied_by) || '';
+  if (sigImg) { try { doc.addImage(sigImg, 'PNG', ML + CW - half, sy - 34, 110, 30); } catch { /* no signature */ } }
+  line(ML, sy, ML + half, 0.75, INK); line(ML + CW - half, sy, ML + CW, 0.75, INK);
+  text('Manager · name and signature', ML, sy + 12, { size: 9.5 });
+  text(`Closed ${when(meta.lockedAt)}${meta.lockedBy ? ' by ' + person(meta.lockedBy) : ''}`.trim(), ML, sy + 24, { size: 8, color: LABEL });
+  text('Owner · name and signature', ML + CW - half, sy + 12, { size: 9.5 });
+  text(approved ? `Approved ${when(approved)}${owner ? ' by ' + owner : ''}` : 'Not yet approved', ML + CW - half, sy + 24, { size: 8, color: LABEL });
 
-  const credit = s.debt.entries || s.debt.customers.flatMap((c) => ['Petrol', 'Diesel'].filter((f) => c[f] && c[f].amount).map((f) => ({ name: c.name, fuel: f, litres: c[f].litres, amount: c[f].amount })));
-  section('Credit', credit.length + 2, () => credit.length
-    ? table({ head: ['Name', 'Fuel', 'Litres', 'Amount (Rs.)'], right: [2, 3], totals: [credit.length],
-      body: [...credit.map((c) => [c.name, c.fuel || '', c.litres ? lit(c.litres) : '', num(c.amount)]), ['Total credit', '', lit(s.debt.Petrol.litres + s.debt.Diesel.litres), num(s.debt.total)]] })
-    : (text('Credit: none', M, y + 8, { size: 10, grey: true }), y += 20));
-
-  const tally = meta.tally && meta.tally.rows ? meta.tally : null, ws = s.workers || [];
-  const crow = ws.map((w) => { const t = tally ? tally.rows.find((r) => r.name === w.name) : null; return [w.name, num(w.sales), num(w.credit), num(w.collection), ...(tally ? [t ? num(t.handed) : '', t ? num(Math.round((t.handed - t.needed) * 100) / 100) : ''] : [])]; });
-  crow.push(['Total', num(ws.reduce((a, w) => a + (w.sales || 0), 0)), num(ws.reduce((a, w) => a + (w.credit || 0), 0)), num(cash), ...(tally ? ['', ''] : [])]);
-  section('Cash to collect', crow.length + 1, () => table({
-    head: ['Salesperson', 'Sales (Rs.)', 'Credit (Rs.)', 'Cash to collect (Rs.)', ...(tally ? ['Counted (Rs.)', 'Difference'] : [])],
-    right: tally ? [1, 2, 3, 4, 5] : [1, 2, 3], totals: [crow.length - 1], body: crow }));
-
-  // ---- the end of the report: who closed it (left) and who confirmed it (right), each with a free line above for the signature
-  const sigImg = meta.signature || (tally && tally.signature) || null;
-  const confirmedAt = meta.confirmedAt || (tally && tally.tallied_at) || null;
-  section('', 4, () => {
-    y += 8;
-    const sign = y + 30, block = (label, name, at, x, align, img) => {
-      if (img) { try { doc.addImage(img, 'PNG', align === 'right' ? x - 110 : x, y - 2, 110, 30); } catch { /* no signature */ } }
-      doc.setDrawColor(150); doc.setLineWidth(0.5); doc.line(align === 'right' ? x - 170 : x, sign, align === 'right' ? x : x + 170, sign);
-      text(label, x, sign + 13, { size: 9.5, grey: true, align });
-      text(name, x, sign + 26, { size: 11, bold: true, align });
-      text(at ? when(at) : '', x, sign + 39, { size: 9.5, align });
-    };
-    block('Closed by', person(meta.lockedBy) || '—', meta.lockedAt, M, 'left', null);
-    block('Confirmed by', meta.confirmedBy || (tally && tally.tallied_by) || '', confirmedAt, W - M, 'right', sigImg);       // nothing is written until the owner confirms
-    y += 46;
-  });
-
-  // ---- foot of every page: the page number
-  const pages = doc.getNumberOfPages();
+  // ---- 7. footer on every page
+  const pages = doc.getNumberOfPages(), printed = when(new Date());
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
-    text(`Page ${i} of ${pages}`, W - M, H - M, { size: 8.5, grey: true, align: 'right' });
+    line(ML, H - MB - 12, W - ML, 0.5, ROW);
+    text(`Printed ${printed} · Petro Stock`, ML, H - MB, { size: 8, color: LABEL });
+    text(`Page ${i} of ${pages}`, W - ML, H - MB, { size: 8, color: LABEL, align: 'right' });
   }
   return doc;
 }
