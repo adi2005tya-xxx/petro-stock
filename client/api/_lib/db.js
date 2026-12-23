@@ -278,7 +278,8 @@ ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_changed_by TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_changed_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS testing_settings (pump_id INT PRIMARY KEY, default_litres NUMERIC(8,3) NOT NULL DEFAULT 5);
 CREATE TABLE IF NOT EXISTS nozzle_shift_status (shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE, nozzle_id INT NOT NULL, status TEXT NOT NULL CHECK (status IN ('in_use','not_in_use')), reason TEXT, set_by TEXT, set_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (shift_id, nozzle_id));
-ALTER TABLE customers ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;        -- true = an account that is not for credit (its name is in credit_exclusions)
+CREATE TABLE IF NOT EXISTS credit_exclusions (name_lower TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS device_pins (user_id INT NOT NULL REFERENCES pump_users(id) ON DELETE CASCADE, device_id TEXT NOT NULL, pin_hash TEXT NOT NULL, fails INT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, device_id));       -- a 4-digit PIN kept per person and per phone
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tally_signature TEXT;       -- the owner's finger signature when approving a shift
 CREATE TABLE IF NOT EXISTS reminders (
@@ -327,6 +328,16 @@ async function ensureSchema() {
   await query(SCHEMA);
   await query("INSERT INTO app_meta (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_ID]);
   await migrateTesting().catch((e) => console.error('testing migration', e.message));
+  await migrateExclusions().catch((e) => console.error('exclusions', e.message));
+}
+// which customers are "not for credit": the ones whose name is in the owner's list
+export const syncCreditExclusions = () => query("UPDATE customers SET hidden = (lower(btrim(name)) IN (SELECT name_lower FROM credit_exclusions))");
+async function migrateExclusions() {
+  if ((await query("SELECT 1 FROM app_meta WHERE k='credit-exclusions-v1'")).rows[0]) return;
+  await query("INSERT INTO credit_exclusions (name_lower, name) VALUES ('ms testing','MS Testing'), ('hs testing','HS Testing') ON CONFLICT DO NOTHING");
+  await query("INSERT INTO credit_exclusions (name_lower, name) SELECT lower(btrim(name)), btrim(name) FROM customers WHERE hidden ON CONFLICT DO NOTHING");
+  await syncCreditExclusions();
+  await query("INSERT INTO app_meta (k, v) VALUES ('credit-exclusions-v1', '1') ON CONFLICT (k) DO NOTHING");
 }
 // Testing used to be recorded as credit given to customers named "MS Testing" / "HS Testing". Move those litres into the shifts' own testing figures (the built-in
 // petrol and diesel nozzles) and hide the customers. Runs once.

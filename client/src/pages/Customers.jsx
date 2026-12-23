@@ -80,6 +80,7 @@ export default function Customers({ role }) {
               <b className="nm">{c.name}</b>
               <span className={'tot' + (c.balance > 0 ? ' neg' : '')}>{c.balance > 0 ? inr(c.balance) : 'Settled'}</span>
               <small>{c.balance > 0 ? '' : (c.phone || '')}</small>
+              {c.no_credit && <small className="nocredit">{tr('nc.tag')}</small>}
             </button>
             {canPin && <button type="button" className={'pinbtn' + (c.pinned ? ' on' : '')} aria-pressed={!!c.pinned} aria-label={c.pinned ? `Unpin ${c.name}` : `Pin ${c.name}`} title={c.pinned ? 'Pinned: you are reminded when this section opens' : 'Pin to be reminded'} data-testid={'pin-' + c.id} onClick={(e) => pin(c, e)}>📌</button>}
           </div>))}</div>}

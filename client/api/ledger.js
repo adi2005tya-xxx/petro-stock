@@ -34,6 +34,7 @@ export default async function handler(req, res) {
       const b = req.body || {};
       const cid = Number(b.customer_id), kind = b.kind, amount = num(b.amount);
       if (!cid) return res.status(400).json({ error: 'Choose a customer' });
+      if (kind === 'debt' && (await query('SELECT 1 FROM customers WHERE id=$1 AND hidden', [cid])).rows.length) return res.status(400).json({ error: 'This account is not for credit' });
       if (kind !== 'debt' && kind !== 'payment') return res.status(400).json({ error: 'Invalid entry type' });
       if (!(amount > 0 && amount <= 1_000_000)) return res.status(400).json({ error: 'Enter a valid amount' });
       const method = kind === 'payment' ? (b.method === 'cash' ? 'cash' : 'online') : null;

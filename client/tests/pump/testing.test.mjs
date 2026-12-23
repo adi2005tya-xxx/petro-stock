@@ -54,7 +54,7 @@ test('a nozzle not in use needs no reading, no testing and no salesperson; it ca
   const back = (await sh({ action: 'nozzle_status', id, nozzle_id: 2, status: 'in_use' })).d; assert.equal(back.meters.find((x) => x.nozzle_id === 2).closing, null);
 });
 
-test('the old "MS Testing" / "HS Testing" credit is moved into the shifts and those customers are hidden', async () => {
+test('the old "MS Testing" / "HS Testing" credit is moved into the shifts and those customers are marked not for credit', async () => {
   await db.query("DELETE FROM app_meta WHERE k='testing-migrated-v1'");
   const id = (await db.query(`SELECT id FROM shifts WHERE shift_date='2026-12-21' AND shift_no=1`)).rows[0].id;
   const before = Number((await db.query('SELECT test_litres::float8 t FROM shift_meters WHERE shift_id=$1 AND nozzle_id=1', [id])).rows[0].t);
@@ -63,5 +63,5 @@ test('the old "MS Testing" / "HS Testing" credit is moved into the shifts and th
   await migrateTesting();
   assert.equal(Number((await db.query('SELECT test_litres::float8 t FROM shift_meters WHERE shift_id=$1 AND nozzle_id=1', [id])).rows[0].t), before + 5);
   assert.equal((await db.query('SELECT hidden FROM customers WHERE id=$1', [c])).rows[0].hidden, true);
-  const list = await call(customers, 'owner', 'GET', null, {}); assert.ok(!list.d.customers.some((x) => x.name === 'MS Testing'));
+  const list = await call(customers, 'owner', 'GET', null, {}); assert.equal(list.d.customers.find((x) => x.name === 'MS Testing').no_credit, true);          // the name stays in Customers, marked as not for credit
 });

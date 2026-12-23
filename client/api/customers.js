@@ -1,4 +1,4 @@
-import { query, init, errMsg } from './_lib/db.js';
+import { query, init, errMsg, syncCreditExclusions } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 
 // small JPEG thumbnail sent as a data URL (the app shrinks it to ~128px first)
@@ -10,6 +10,16 @@ export default async function handler(req, res) {
     await init();
     // WhatsApp message templates the owner designs: several per kind, one of them in use (none = the built-in message)
     const TPL = 'SELECT id, kind, name, body, active FROM msg_templates ORDER BY kind, id';
+    // the names of accounts that are not for credit (like "MS Testing"): the owner keeps this list
+    if (req.method === 'GET' && req.query && req.query.exclusions) return res.json({ names: (await query('SELECT name FROM credit_exclusions ORDER BY lower(name)')).rows.map((r) => r.name) });
+    if (req.method === 'POST' && ['exclusion_add', 'exclusion_remove'].includes((req.body || {}).action)) {
+      if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change this list' });
+      const nm = String(req.body.name || '').trim().replace(/\s+/g, ' ').slice(0, 60); if (nm.length < 2) return res.status(400).json({ error: 'Write the account name' });
+      if (req.body.action === 'exclusion_add') await query('INSERT INTO credit_exclusions (name_lower, name) VALUES ($1,$2) ON CONFLICT (name_lower) DO UPDATE SET name=EXCLUDED.name', [nm.toLowerCase(), nm]);
+      else await query('DELETE FROM credit_exclusions WHERE name_lower=$1', [nm.toLowerCase()]);
+      await syncCreditExclusions();
+      return res.json({ names: (await query('SELECT name FROM credit_exclusions ORDER BY lower(name)')).rows.map((r) => r.name) });
+    }
     if (req.method === 'GET' && req.query && req.query.templates) return res.json({ templates: (await query(TPL)).rows });
     if (req.method === 'POST' && (req.body || {}).action && String(req.body.action).startsWith('template_')) {
       if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can design message templates' });
@@ -30,13 +40,12 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       // most-used customers first (last 30 days), so the quick-pick buttons are the right ones
       const r = await query(`
-        SELECT c.id, c.name, c.phone, c.photo, ${user.role === 'owner' ? 'c.pinned_owner' : 'c.pinned_manager'} AS pinned,
+        SELECT c.id, c.name, c.phone, c.photo, c.hidden AS no_credit, ${user.role === 'owner' ? 'c.pinned_owner' : 'c.pinned_manager'} AS pinned,
           COALESCE(SUM(CASE WHEN l.voided THEN 0 WHEN l.kind='debt' THEN l.amount ELSE -l.amount END),0)::float8 AS balance,
           COUNT(l.id) FILTER (WHERE NOT l.voided AND l.created_at > now() - interval '30 days')::int AS recent,
           MAX(l.created_at) AS last_at,
           (SELECT COALESCE(json_agg(json_build_object('fuel', x.fuel, 'in', x.entered_in)), '[]'::json) FROM (SELECT fuel, entered_in FROM ledger WHERE customer_id = c.id AND kind = 'debt' AND NOT voided ORDER BY created_at DESC, id DESC LIMIT 5) x) AS last5
         FROM customers c LEFT JOIN ledger l ON l.customer_id = c.id
-        WHERE NOT c.hidden
         GROUP BY c.id ORDER BY recent DESC, last_at DESC NULLS LAST, lower(c.name)`);
       return res.json({ customers: r.rows });
     }
@@ -48,7 +57,7 @@ export default async function handler(req, res) {
       if (photoIn && !validPhoto(photoIn)) return res.status(400).json({ error: 'Invalid photo' });
       if (name.length < 2) return res.status(400).json({ error: 'Enter the customer name' });
       try {
-        const r = await query('INSERT INTO customers (name, phone, photo) VALUES ($1,$2,$3) RETURNING id, name, phone, photo', [name, phone, photoIn || null]);
+        const r = await query('INSERT INTO customers (name, phone, photo, hidden) VALUES ($1,$2,$3, lower(btrim($1)) IN (SELECT name_lower FROM credit_exclusions)) RETURNING id, name, phone, photo, hidden AS no_credit', [name, phone, photoIn || null]);
         return res.status(201).json({ customer: { ...r.rows[0], balance: 0, recent: 0 } });
       } catch (e) {
         if (e.code === '23505') return res.status(409).json({ error: 'A customer with this name already exists' });

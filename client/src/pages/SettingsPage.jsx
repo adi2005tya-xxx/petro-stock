@@ -5,6 +5,7 @@ import { toast } from '../ui.jsx';
 import Templates from '../owner/Templates.jsx';
 import StaffMessageSettings from '../owner/StaffMessageSettings.jsx';
 import TestingDefaults from '../owner/TestingDefaults.jsx';
+import CreditExclusions from '../owner/CreditExclusions.jsx';
 import { tr } from '../i18n.js';
 
 // Settings: appearance, the owner's team (add managers and salespeople), and sign out
@@ -115,6 +116,7 @@ export default function SettingsPage({ role, goAttendance }) {
       <Fold icon="🎨" title="Appearance" hint="Theme and text size"><div className="card"><ThemeSwitch /><ComfortSwitch /></div></Fold>
       {owner && <Fold icon="💬" title={tr('staffmsg.title')} hint={tr('staffmsg.sub')}><StaffMessageSettings /></Fold>}
       {owner && <Fold icon="📨" title={tr('tpl.title')} hint={tr('tpl.sub')}><Templates /></Fold>}
+      {owner && <Fold icon="🚫" title={tr('nc.title')} hint={tr('nc.sub')}><CreditExclusions /></Fold>}
       {owner && <Fold icon="🧪" title={tr('tdef.title')} hint={tr('tdef.sub')}><TestingDefaults /></Fold>}
       {owner && <Fold icon="👥" title="Team" hint="Add managers and salespeople, new passwords, switch off"><Team /></Fold>}
       {owner && <Fold icon="🕘" title="Change history" hint="Reports edited and meters reset"><Changes /></Fold>}

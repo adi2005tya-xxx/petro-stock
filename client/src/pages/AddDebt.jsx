@@ -62,7 +62,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const kinds = ['debt'];                                    // only the owner records payments (from the customer's page)
 
   async function load() {
-    try { setCustomers((await api('customers')).customers); setLoadErr(''); }
+    try { setCustomers((await api('customers')).customers.filter((c) => !c.no_credit)); setLoadErr(''); }
     catch (e) { setLoadErr(e.status ? e.message : 'No internet. You can still pick a recent customer below.'); }
   }
   async function sync() {
