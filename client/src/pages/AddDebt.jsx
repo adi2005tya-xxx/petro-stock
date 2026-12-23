@@ -3,8 +3,7 @@ import { api, inr, inrShort, queueEntry, flushPending, pendingCount } from '../a
 import { useRates } from '../rates.js';
 import { debtPrefs } from './debtPrefs.js';
 import { useBackStep } from '../nav.js';
-import { Avatar, PhotoAvatar, Icon, SignOut } from '../components.jsx';
-import { ThemeSwitch } from '../themeMode.jsx';
+import { Avatar, PhotoAvatar, Icon } from '../components.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -151,7 +150,6 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
           {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span></button>)}
         </div>
         {msg && <p className="err">{msg}</p>}
-        {role === 'sales' && <><ThemeSwitch /><SignOut role={role} /></>}
       </>) : (<>
         <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b></span>
           <button className="ghost" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>
