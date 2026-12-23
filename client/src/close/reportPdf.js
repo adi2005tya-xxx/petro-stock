@@ -20,11 +20,6 @@ function complete(s, meta) {
     extras: { items: [], total: 0, ...(s.extras || {}) }, debt: { customers: [], Petrol: zero(), Diesel: zero(), total: 0, ...(s.debt || {}) } };
 }
 export async function makeCleanPdf(s0, meta = {}) {
-  let doc = null;
-  for (const k of [1, 0.9, 0.8, 0.72, 0.65]) { doc = await buildCleanPdf(s0, meta, k); if (doc.getNumberOfPages() <= 1) break; }
-  return doc;
-}
-async function buildCleanPdf(s0, meta, K) {
   const s = complete(s0, meta);
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
@@ -63,15 +58,16 @@ async function buildCleanPdf(s0, meta, K) {
   const newPage = () => { doc.addPage(); y = M; };
   // a section (heading + table) is kept together: if it fits on a fresh page but not on this one, it starts on the next page
   function section(title, rowsEstimate, draw) {
-    const need = 18 + rowsEstimate * 19 * K;
+    const need = 24 + 18 + rowsEstimate * 19;
     if (y + need > LIMIT && need < LIMIT - M) newPage();
+    text(title, M, y + 11, { size: 13, bold: true }); y += 20;
     draw();
   }
   function table({ head, body, right = [], totals = [], widths }) {
     autoTable(doc, {
       startY: y, head: [head], body, theme: 'plain', margin: { left: M, right: M, top: M, bottom: H - LIMIT },
-      styles: { font: 'helvetica', fontSize: 10 * K, textColor: 20, cellPadding: { top: 4 * K, bottom: 4 * K, left: 3, right: 3 }, lineWidth: 0, overflow: 'linebreak' },
-      headStyles: { fontStyle: 'bold', fontSize: 9.5 * K, textColor: 20, fillColor: false },
+      styles: { font: 'helvetica', fontSize: 10, textColor: 20, cellPadding: { top: 4, bottom: 4, left: 3, right: 3 }, lineWidth: 0, overflow: 'linebreak' },
+      headStyles: { fontStyle: 'bold', fontSize: 9.5, textColor: 20, fillColor: false },
       columnStyles: Object.fromEntries(head.map((_, i) => [i, { halign: right.includes(i) ? 'right' : 'left', ...(widths && widths[i] ? { cellWidth: widths[i] } : {}) }])),
       showHead: 'everyPage', rowPageBreak: 'avoid',
       didParseCell: (h) => { if (h.section === 'body' && totals.includes(h.row.index)) h.cell.styles.fontStyle = 'bold'; },
@@ -81,7 +77,7 @@ async function buildCleanPdf(s0, meta, K) {
         if (h.section === 'body' && totals.includes(h.row.index)) { doc.setDrawColor(20); doc.setLineWidth(0.75); doc.line(c.x, c.y, c.x + c.width, c.y); }
       },
     });
-    y = doc.lastAutoTable.finalY + 9 * K;
+    y = doc.lastAutoTable.finalY + 16;
   }
 
   section('Tank readings', s.stock.length + 1, () => table({
@@ -114,7 +110,7 @@ async function buildCleanPdf(s0, meta, K) {
   section('Credit', credit.length + 2, () => credit.length
     ? table({ head: ['Name', 'Fuel', 'Litres', 'Amount (Rs.)'], right: [2, 3], totals: [credit.length],
       body: [...credit.map((c) => [c.name, c.fuel || '', c.litres ? lit(c.litres) : '', num(c.amount)]), ['Total credit', '', lit(s.debt.Petrol.litres + s.debt.Diesel.litres), num(s.debt.total)]] })
-    : (text('Credit: none', M, y + 8, { size: 10, grey: true }), y += 20));
+    : (text('None', M, y + 8, { size: 10, grey: true }), y += 24));
 
   const tally = meta.tally && meta.tally.rows ? meta.tally : null, ws = s.workers || [];
   const crow = ws.map((w) => { const t = tally ? tally.rows.find((r) => r.name === w.name) : null; return [w.name, num(w.sales), num(w.credit), num(w.collection), ...(tally ? [t ? num(t.handed) : '', t ? num(Math.round((t.handed - t.needed) * 100) / 100) : ''] : [])]; });
