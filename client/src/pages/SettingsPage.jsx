@@ -6,6 +6,8 @@ import Templates from '../owner/Templates.jsx';
 import StaffMessageSettings from '../owner/StaffMessageSettings.jsx';
 import TestingDefaults from '../owner/TestingDefaults.jsx';
 import Attendance from './Attendance.jsx';
+import Chips from '../touch/Chips.jsx';
+import { lang, setLang } from '../i18n.js';
 import CreditExclusions from '../owner/CreditExclusions.jsx';
 import { tr } from '../i18n.js';
 
@@ -114,6 +116,7 @@ export default function SettingsPage({ role, goAttendance }) {
   return (
     <>
       {role === 'sales' && <Fold icon="📅" title="Attendance" hint="The days and shifts you worked"><Attendance role={role} /></Fold>}
+      <Fold icon="🌐" title={tr('lang.title')} hint={tr('lang.sub')}><div className="card"><Chips label={tr('lang.title')} value={lang()} onChange={(l) => { setLang(l); location.reload(); }} options={[{ value: 'en', label: 'English' }, { value: 'mr', label: 'मराठी' }, { value: 'hi', label: 'हिंदी' }]} /><small className="muted">{tr('lang.help')}</small></div></Fold>
       <Fold icon="🎨" title="Appearance" hint="Theme and text size"><div className="card"><ThemeSwitch /><ComfortSwitch /></div></Fold>
       {owner && <Fold icon="💬" title={tr('staffmsg.title')} hint={tr('staffmsg.sub')}><StaffMessageSettings /></Fold>}
       {owner && <Fold icon="📨" title={tr('tpl.title')} hint={tr('tpl.sub')}><Templates /></Fold>}
