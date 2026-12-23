@@ -44,10 +44,10 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   return (
     <div className="shiftbody">
       {err && <div className="warnbox bad">{err}</div>}
-      {justDone && <div className="doneban" role="status" data-testid="confirmed-banner"><b>✓ {tr('tally.confirmed')}</b><div className="row"><button type="button" className="primary big" disabled={!full || pdfBusy} data-testid="download-confirmed" onClick={pdf}>{pdfBusy ? tr('tally.making') : '⬇ ' + tr('tally.download')}</button><button type="button" className="big" onClick={async () => { await reload(); onBack?.(); }}>{tr('touch.done')}</button></div></div>}
+      {justDone && <div className="doneban" role="status" data-testid="confirmed-banner"><b>✓ {tr('tally.confirmed')}</b><div className="row"><button type="button" className="primary big" disabled={!full || pdfBusy} data-testid="download-confirmed" onClick={pdf}>{pdfBusy ? tr('tally.making') : <>{DL}<span>{tr('tally.download')}</span></>}</button><button type="button" className="big" onClick={async () => { await reload(); onBack?.(); }}>{tr('touch.done')}</button></div></div>}
       <div className="subcard reportcard">
         <div className="step"><h4 style={{ margin: 0 }}>Shift report</h4>
-          <span className="row" style={{ flex: 'none' }}><button className="mini" disabled={busy} onClick={editReport}>✎ Edit report</button>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : '⬇ PDF'}</button>}</span></div>
+          <span className="row" style={{ flex: 'none' }}><button className="mini" disabled={busy} onClick={editReport}>✎ Edit report</button>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : <>{DL}<span>PDF</span></>}</button>}</span></div>
         <small className="muted">Closed by the manager{s.locked_at ? ' on ' + when(s.locked_at) : ''}{done ? ` · confirmed by ${s.tallied_by || 'owner'} on ${when(s.tallied_at)}. The manager can no longer change it.` : ''}</small>
         {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={null} signoff={{ closedBy: full.shift.locked_by, closedAt: full.shift.locked_at, confirmedBy: s.tallied_by || (full.tally && full.tally.tallied_by), confirmedAt: s.tallied_at || (full.tally && full.tally.tallied_at), signature: full.tally && full.tally.signature }} />}
         {!done && <div className="signbox"><b>{tr('sign.title')}</b><SignaturePad onChange={setSig} /></div>}
@@ -61,6 +61,8 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
 
 // One row per shift: date and shift, petrol litres, diesel litres, sales in rupees, a download button and an arrow that opens the report.
 // Remaining shifts on top, completed ones faded below.
+// a download icon everyone knows: an arrow going down into a tray, with the word PDF beside it
+const DL = <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2.5A1.5 1.5 0 0 0 5.5 21h13a1.5 1.5 0 0 0 1.5-1.5V17" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const lit = (n) => (n == null ? '—' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 1 }));
 function ShiftCard({ s, open, onToggle, reload, onEdit }) {
   const cfg = useSettings(); const [busy, setBusy] = useState(false);
@@ -81,7 +83,7 @@ function ShiftCard({ s, open, onToggle, reload, onEdit }) {
           <span className="sh-col"><small>{tr('tally.diesel')}</small><b>{lit(s.diesel_l)} L</b></span>
           <span className="sh-col sales"><small>{tr('tally.sales')}</small><b>{s.sales != null ? fmtR(s.sales) : '—'}</b></span>
         </button>
-        <button type="button" className="sh-btn" aria-label={tr('tally.download')} title={tr('tally.download')} disabled={!s.id || busy} onClick={download}>{busy ? '…' : '⬇'}</button>
+        <button type="button" className="sh-btn dl" aria-label={tr('tally.download')} title={tr('tally.download')} disabled={!s.id || busy} onClick={download}>{busy ? '…' : <>{DL}<span>PDF</span></>}</button>
         <button type="button" className="sh-btn" aria-label={tr('tally.open')} title={tr('tally.open')} onClick={onToggle}>›</button>
       </div>
       {open && <ShiftBody s={s} reload={reload} onEdit={onEdit} />}
