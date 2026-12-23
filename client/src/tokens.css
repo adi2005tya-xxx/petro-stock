@@ -405,3 +405,9 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
   .rpt960 .histtbl td[data-l]::before{display:inline;font-size:13px}
   .rpt960 .histtbl td[data-l="Closing"]{order:1}.rpt960 .histtbl td[data-l="Opening"]{order:2}.rpt960 .histtbl td[data-l="Diff"]{order:3}.rpt960 .histtbl td[data-l="Rate"]{order:4}.rpt960 .histtbl td[data-l="Total"]{order:5}
 }
+
+/* selected counts: one line per note — note × count = amount */
+.ccsum{width:min(270px,calc(100vw - 28px))}
+.ccsum-notes{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.ccsum-notes span{display:grid;grid-template-columns:44px 1fr auto;gap:6px;align-items:baseline;font-variant-numeric:tabular-nums}
+.ccsum-notes i{font-style:normal;color:var(--text-muted)}.ccsum-notes b{font-weight:600;color:var(--text);text-align:right}

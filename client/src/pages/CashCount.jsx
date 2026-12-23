@@ -110,7 +110,7 @@ export default function CashCount({ role }) {
       {picked.length > 0 && (
         <div className="ccsum" data-testid="cc-sum" role="status">
           <div className="ccsum-top"><span>{picked.length} selected</span><b className="num">{'₹' + Number(pickedTotal).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</b><button type="button" className="mini" data-testid="cc-sum-clear" onClick={() => setSel(new Set())}>Clear</button></div>
-          <div className="ccsum-notes">{ROWS.filter((d) => pickedNotes[d]).map((d) => <span key={d}>₹{d} × {pickedNotes[d]}</span>)}{pickedNotes.coins ? <span>Coins ₹{pickedNotes.coins}</span> : null}</div>
+          <div className="ccsum-notes">{ROWS.filter((d) => pickedNotes[d]).map((d) => <span key={d}><i>₹{d}</i><i>× {pickedNotes[d]}</i><b>= ₹{(d * pickedNotes[d]).toLocaleString('en-IN')}</b></span>)}{pickedNotes.coins ? <span><i>Coins</i><i /><b>= ₹{Number(pickedNotes.coins).toLocaleString('en-IN')}</b></span> : null}</div>
         </div>)}
 
       {adding && (
