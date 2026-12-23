@@ -31,9 +31,9 @@ export async function makeCleanPdf(s0, meta = {}) {
   // ---- header: logo, pump name, title, date and shift, who closed it
   const name = meta.pumpName || PUMP_NAME || 'Petrol pump';
   const logo = await dataUrl(meta.logos && meta.logos.left);
-  let tx = M, logoH = 0;
+  let tx = M;
   if (logo) {
-    try { const p = doc.getImageProperties(logo), h = 66, w = Math.min(170, h * (p.width / p.height)); logoH = h; doc.addImage(logo, /png/i.test(logo.slice(0, 20)) ? 'PNG' : 'JPEG', M, y, w, h); tx = M + w + 12; } catch { /* no logo */ }
+    try { const p = doc.getImageProperties(logo), h = 42, w = Math.min(110, h * (p.width / p.height)); doc.addImage(logo, /png/i.test(logo.slice(0, 20)) ? 'PNG' : 'JPEG', M, y, w, h); tx = M + w + 12; } catch { /* no logo */ }
   }
   const shiftName = SHIFT_NAMES && SHIFT_NAMES[s.shift.no] ? ` (${SHIFT_NAMES[s.shift.no]})` : '';
   const d = new Date(s.shift.date + 'T00:00:00');
@@ -44,7 +44,8 @@ export async function makeCleanPdf(s0, meta = {}) {
   right.forEach((t, i) => text(t, W - M, y + 11 + i * 12, { size: 9, grey: true, align: 'right' }));
   text('Shift report', tx, y + 29, { size: 13 });
   text(`${d.toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}  ·  Shift ${s.shift.no}${shiftName}`, tx, y + 43, { size: 10.5 });
-  y += Math.max(58, logoH + 12);
+  if (meta.lockedBy || meta.lockedAt) text(`Closed by ${meta.lockedBy || '—'}${meta.lockedAt ? ' on ' + when(meta.lockedAt) : ''}`, tx, y + 56, { size: 9.5, grey: true });
+  y += 70;
 
   // ---- summary box
   const cash = (s.workers || []).reduce((a, w) => a + (w.collection || 0), 0);
@@ -98,9 +99,7 @@ export async function makeCleanPdf(s0, meta = {}) {
   section('Meters', mrows.length + 1, () => table({ head: ['Meter', 'Opening', 'Closing', 'Diff (L)', 'Rate', 'Amount (Rs.)'], right: [1, 2, 3, 4, 5], totals: mtot, body: mrows }));
 
   const onN = new Map(); for (const r of s.meters) { const k = r.worker || '-'; if (!onN.has(k)) onN.set(k, { n: [], l: 0 }); const e = onN.get(k); e.n.push(r.label); e.l += r.litres || 0; }
-  const nzRows = [...onN].map(([k, e]) => [k, e.n.join(', '), lit(Math.round(e.l * 1000) / 1000)]);
-  nzRows.push(['Total', '', lit(Math.round([...onN.values()].reduce((a, e) => a + e.l, 0) * 1000) / 1000)]);
-  section('Nozzle', nzRows.length + 1, () => table({ head: ['Salesperson', 'Nozzle', 'Litres'], right: [2], totals: [nzRows.length - 1], body: nzRows }));
+  section('Who was on which nozzle', onN.size + 1, () => table({ head: ['Salesperson', 'Nozzles', 'Litres'], right: [2], body: [...onN].map(([k, e]) => [k, e.n.join(', '), lit(Math.round(e.l * 1000) / 1000)]) }));
 
   if (s.extras.items.length) section('Additional sales', s.extras.items.length + 2, () => table({
     head: ['Item', 'Salesperson', 'Amount (Rs.)'], right: [2], totals: [s.extras.items.length],
@@ -128,11 +127,11 @@ export async function makeCleanPdf(s0, meta = {}) {
   });
 
   // ---- foot of every page: signature lines, page number, print time
-  const pages = doc.getNumberOfPages();
+  const pages = doc.getNumberOfPages(), printed = new Date().toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
     text('Manager ____________________', M, H - M - 18, { size: 10 }); text('Owner ____________________', W - M, H - M - 18, { size: 10, align: 'right' });
-    text(`Page ${i} of ${pages}`, W - M, H - M, { size: 8.5, grey: true, align: 'right' });
+    text(`Printed ${printed}`, M, H - M, { size: 8.5, grey: true }); text(`Page ${i} of ${pages}`, W - M, H - M, { size: 8.5, grey: true, align: 'right' });
   }
   return doc;
 }
