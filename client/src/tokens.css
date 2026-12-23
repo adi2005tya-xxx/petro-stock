@@ -424,3 +424,7 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .tplprev{white-space:pre-wrap;word-break:break-word;background:var(--surface-2,var(--surface));border:1px solid var(--border);border-radius:12px;padding:12px;margin:0;font:inherit;font-size:14px}
 .tpl textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
 .aibox{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border);padding-top:12px}
+
+.staffset{display:flex;flex-direction:column;gap:10px}
+.smfield textarea{width:100%;box-sizing:border-box}.smmeta{display:flex;justify-content:space-between;align-items:center}.smmeta .bad{color:var(--st-bad);font-weight:700}
+.smphone{max-width:360px;width:100%;margin:0 auto;padding:12px;border:1px dashed var(--border);border-radius:16px}

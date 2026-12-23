@@ -1,0 +1,9 @@
+/* Staff message box: fixed 56px, never changes size; only the font inside it is fitted */
+.staffmsg{position:fixed;left:20px;right:20px;bottom:calc(10px + env(safe-area-inset-bottom));height:56px;box-sizing:border-box;padding:4px 12px;border-radius:12px;background:var(--surface-raised,var(--surface-2,var(--surface)));color:var(--text-muted);display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;z-index:30;line-height:1.3;user-select:none}
+.staffmsg.preview{position:static;left:auto;right:auto;bottom:auto;margin:0}
+.staffmsg[role=button]{cursor:pointer}
+.smtext{display:block;max-width:100%}
+.smtext.cut{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;text-overflow:ellipsis}
+.smprobe{position:absolute;visibility:hidden;pointer-events:none;left:12px;right:12px;top:0;line-height:1.3;text-align:center;white-space:normal;word-break:normal}
+.smfull{font-size:18px;line-height:1.5;margin:0}
+body.staffmsg-on main{padding-bottom:calc(56px + 34px + env(safe-area-inset-bottom))}

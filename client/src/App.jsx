@@ -16,6 +16,7 @@ import { useTheme } from './themeMode.jsx';
 import { useShift } from './rates.js';
 import { Toaster } from './ui.jsx';
 import { ThemeSwitch, useComfort } from './themeMode.jsx';
+import StaffMessage from './StaffMessage.jsx';
 import { clearAuth } from './api.js';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
 import { PUMP_TYPES, FONTS, leftLogo } from '../shared/brand.js';
@@ -62,7 +63,7 @@ export default function App() {
   useEffect(() => { if (!auth) return undefined; const t = setTimeout(warm, 1500); return () => clearTimeout(t); }, [!!auth]);      // eslint-disable-line react-hooks/exhaustive-deps
   const shift = useShift(tab, !!auth);
   const cfg = useSettings();
-  useLoadSettings(!!auth);
+  useLoadSettings(!!auth, auth && auth.role === 'sales' ? 60000 : 0);
   const [closing, setClosing] = useState(false);          // the date / shift bar only shows while a shift is being closed
   useEffect(() => { const f = (e) => setClosing(!!e.detail); window.addEventListener('closing', f); return () => window.removeEventListener('closing', f); }, []);
   useEffect(() => { if (tab !== 'close') setClosing(false); }, [tab]);
@@ -129,6 +130,7 @@ export default function App() {
         </Suspense>
       </main>
       <Toaster />
+      {role === 'sales' && <StaffMessage />}
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
       {tabs.length > 1 && <nav className="tabbar" aria-label="Main"><div className="tabbar-in">
         {tabs.map(([k, label, icon]) => <button key={k} className={'tab t-' + k + (barOn(k) ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}

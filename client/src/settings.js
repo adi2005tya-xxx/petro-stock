@@ -32,10 +32,15 @@ export function useSettings() {
   return s;
 }
 // Fetch the signed-in pump's settings (call once the user is signed in)
-export function useLoadSettings(enabled) {
+export function useLoadSettings(enabled, everyMs = 0) {
   useEffect(() => {
-    if (!enabled) return;
-    api('rates?settings=1').then((d) => { try { localStorage.setItem(KEY, JSON.stringify(d.settings)); } catch { /* ignore */ } applySettings(d.settings); setLayout(d.layout); }).catch(() => {});
-  }, [enabled]);
+    if (!enabled) return undefined;
+    const load = () => api('rates?settings=1').then((d) => { try { localStorage.setItem(KEY, JSON.stringify(d.settings)); } catch { /* ignore */ } applySettings(d.settings); setLayout(d.layout); }).catch(() => {});
+    load();
+    const t = everyMs ? setInterval(load, everyMs) : null;                          // staff phones pick up a changed staff message within a minute
+    const vis = () => { if (everyMs && document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { if (t) clearInterval(t); document.removeEventListener('visibilitychange', vis); };
+  }, [enabled, everyMs]);
 }
 export const pumpName = () => getAuth()?.pump?.name || '';

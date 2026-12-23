@@ -16,6 +16,18 @@ export const FONTS = {
   mono:    { label: 'Typewriter', css: 'ui-monospace, Consolas, monospace' },
   bold:    { label: 'Heavy',     css: '"Arial Black", Impact, sans-serif' },
 };
+// The staff message: a short line shown in a fixed box at the bottom of the salesperson screen. At most 160 characters per language.
+export const STAFF_MAX = 160;
+export const DEFAULT_STAFF_TEXT = {
+  en: 'I will be polite to every customer, give the correct quantity, and handle money honestly.',
+  hi: 'हम हर ग्राहक से विनम्रता से बात करेंगे, सही मात्रा में ईंधन देंगे और पैसों का हिसाब ईमानदारी से रखेंगे।',
+  mr: 'आम्ही प्रत्येक ग्राहकाशी नम्रपणे वागू, योग्य मापात इंधन देऊ आणि पैशांचा व्यवहार प्रामाणिकपणे करू.',
+};
+export function mergeStaffMessage(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {}, t = r.text && typeof r.text === 'object' ? r.text : {};
+  const one = (k) => { const v = typeof t[k] === 'string' ? t[k].replace(/\s+/g, ' ').trim() : ''; return v ? v.slice(0, STAFF_MAX) : DEFAULT_STAFF_TEXT[k]; };
+  return { enabled: r.enabled !== false, language: ['en', 'mr', 'hi'].includes(r.language) ? r.language : 'mr', text: { en: one('en'), mr: one('mr'), hi: one('hi') } };
+}
 export const DEFAULT_SETTINGS = {
   type: 'OTHER',
   heading: '',               // centre of the top bar; empty = the pump's name
@@ -31,6 +43,7 @@ export const DEFAULT_SETTINGS = {
   features: { extras: true, whatsapp: true, pdf: true },
   calc: { big_jump: 3000 },
   report: DEFAULT_REPORT,     // layout of the PDF shift report
+  staff_message: mergeStaffMessage(null),
 };
 // The left (oil company) logo: the one uploaded, else the company's own logo, else none (the name shows as a badge)
 export const leftLogo = (s) => s.logo_left || (PUMP_TYPES[s.type] && PUMP_TYPES[s.type].logo) || '';
@@ -51,6 +64,7 @@ export function mergeSettings(raw) {
     phone: str(r.phone, 40), email: str(r.email, 80), address: str(r.address, 160),
     features: { extras: f.extras !== false, whatsapp: f.whatsapp !== false, pdf: f.pdf !== false },
     report: mergeReport(r.report),
+    staff_message: mergeStaffMessage(r.staff_message),
     calc: { big_jump: Number.isFinite(bj) && bj >= 100 && bj <= 100000 ? Math.round(bj) : D.calc.big_jump },
   };
 }
