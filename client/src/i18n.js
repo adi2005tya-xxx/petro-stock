@@ -82,5 +82,7 @@ const T = {
     'mv.assign': 'नेमा', 'mv.side': 'बाजू {s}', 'mv.linked': '{m} शी जोडलेले', 'mv.empty': 'मशीन पाहण्यासाठी नोझल जोडा',
   },
 };
+import { NOZ } from './nozzleText.js';
+for (const l of Object.keys(NOZ)) Object.assign(T[l], NOZ[l]);
 export function lang() { try { const l = localStorage.getItem('lang') || navigator.language || 'en'; return T[l.slice(0, 2)] ? l.slice(0, 2) : 'en'; } catch { return 'en'; } }
 export function tr(key, vars) { const s = (T[lang()][key] ?? T.en[key] ?? key); return vars ? s.replace(/\{(\w+)\}/g, (_, k) => (vars[k] ?? '')) : s; }

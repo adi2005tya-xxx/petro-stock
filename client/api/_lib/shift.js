@@ -47,7 +47,13 @@ export async function loadShift(id) {
   const tank_avg = await tankAverages(s);
   const data = { shift: s, meters, dips, receipts, extras, entries };
   const summary = s.status === 'locked' && s.summary ? s.summary : buildSummary(data);
-  return { ...data, prev_litres: prev, tank_avg, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
+  // who was on each nozzle in the latest closed shift before this one (for "Same as last shift")
+  const prev_crew = {};
+  if (s.status !== 'locked') {
+    const rows = (await query(`SELECT m.nozzle_id, m.worker_id FROM shift_meters m WHERE m.worker_id IS NOT NULL AND m.shift_id = (SELECT id FROM shifts WHERE status='locked' AND (shift_date, shift_no) < ($1::date, $2::int) ORDER BY shift_date DESC, shift_no DESC LIMIT 1)`, [s.shift_date, s.shift_no]).catch(() => ({ rows: [] }))).rows;
+    for (const r of rows) prev_crew[r.nozzle_id] = r.worker_id;
+  }
+  return { ...data, prev_crew, prev_litres: prev, tank_avg, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
 }
 
 // The owner's cash count for a closed shift: what each worker needed to hand in (from the closed summary) and what the owner counted.

@@ -5,6 +5,7 @@ import { useSettings } from '../settings.js';
 import { Icon } from '../components.jsx';
 import { FieldMsg, toast } from '../ui.jsx';
 import { PickerSheet } from '../touch/Pickers.jsx';
+import NozzleAssign from './NozzleAssign.jsx';
 import { fmtL, fmtR, num } from './fmt.js';
 import { describeDip } from './dip.js';
 import { resolveMeter } from './resolve.js';
@@ -214,29 +215,7 @@ export function CrewGrid({ sp, value, onPick, control }) {
 
 /* ---------- 4. Salesperson per nozzle: the machines drawn from above, a list to choose who is on each nozzle ---------- */
 export function CrewStep({ data, act, workers, goWorkers }) {
-  const sp = workers.filter((w) => w.active && w.role !== 'other');
-  const m = (id) => data.meters.find((x) => x.nozzle_id === id) || {};
-  const free = () => NOZZLES.filter((n) => !m(n.id).worker_id);
-  async function choose(id, wid) {                           // the person picked also covers every meter that has nobody yet
-    const cur = m(id);
-    const changed = cur.worker_id && String(cur.worker_id) !== String(wid);
-    await act({ action: 'meter', nozzle_id: id, worker_id: wid || null });
-    if (changed) {                                           // somebody was already given: say so, with an Undo
-      const to = (sp.find((w) => String(w.id) === String(wid)) || {}).name || '-';
-      toast(tr('crew.changed', { nozzle: (NOZZLES.find((n) => n.id === id) || {}).label, from: cur.worker || '-', to }), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: () => act({ action: 'meter', nozzle_id: id, worker_id: cur.worker_id }) } });
-    }
-    if (wid) for (const n of free()) if (n.id !== id) await act({ action: 'meter', nozzle_id: n.id, worker_id: wid });
-  }
-  const people = [...new Set(NOZZLES.map((n) => m(n.id).worker).filter(Boolean))].map((name) => ({ name, nozzles: NOZZLES.filter((n) => m(n.id).worker === name) }));
-  if (sp.length === 0) return <div className="card"><h3>{tr('crew.title')}</h3><button className="big" onClick={goWorkers}>{tr('crew.first')}</button></div>;
-  return (
-    <>
-      <CrewGrid sp={sp} value={(id) => m(id).worker_id || ''} onPick={choose} />
-      {people.length > 0 && (
-        <div className="card crewsum"><b>{tr('crew.who')}</b>
-          {people.map((p) => <div key={p.name} className="crewsumrow"><Person p={{ name: p.name }} size={28} /><span><b>{p.name}</b><small>{p.nozzles.map((n) => n.label).join(' · ')}</small></span></div>)}</div>)}
-    </>
-  );
+  return <NozzleAssign data={data} act={act} staff={workers} goStaff={goWorkers} />;
 }
 
 /* ---------- 5. Debt confirmation ---------- */
