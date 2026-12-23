@@ -3,6 +3,10 @@ import { api, inr } from '../api.js';
 import { Avatar, PhotoAvatar } from '../components.jsx';
 import { useBackStep } from '../nav.js';
 import { ROLE_LABEL } from '../config.js';
+import { tr } from '../i18n.js';
+import { waNumber, paymentMessage } from '../dayend.js';
+import { useSettings, pumpName } from '../settings.js';
+import { useTemplates } from '../templates.js';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -99,6 +103,7 @@ function Detail({ c, role, onBack }) {
   const [hide, setHide] = useState(() => { try { const h = JSON.parse(localStorage.getItem('ledger-hide-v1')); return Array.isArray(h) ? h : []; } catch { return []; } });
   const [pick, setPick] = useState(false);
   const toggleCol = (k) => setHide((h) => { const n = h.includes(k) ? h.filter((x) => x !== k) : [...h, k]; try { localStorage.setItem('ledger-hide-v1', JSON.stringify(n)); } catch { /* ignore */ } return n; });
+  const cfg = useSettings(); const { active } = useTemplates();
   const load = () => api('ledger?customer=' + c.id).then(setData).catch((e) => setMsg(e.message));
   useEffect(() => { load(); }, []);
 
@@ -106,6 +111,13 @@ function Detail({ c, role, onBack }) {
     e.preventDefault(); setMsg('');
     try { await api('ledger', { method: 'POST', body: { customer_id: c.id, kind: 'payment', method, amount: +amt, note, client_id: crypto.randomUUID?.() || String(Date.now()) } }); setAmt(''); setNote(''); load(); }
     catch (x) { setMsg(x.message); }
+  }
+  // the payment message goes to the customer's WhatsApp; the icon is faint once it has been sent
+  async function sendPay(en) {
+    const num = waNumber(c.phone); if (!num) return setMsg(tr('wa.noPhone'));
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(paymentMessage(en, c.name, cfg.heading || pumpName() || undefined, active('payment')))}`, '_blank');
+    setData((d) => ({ ...d, entries: d.entries.map((x) => (x.id === en.id ? { ...x, notified: true } : x)) }));
+    try { await api('ledger', { method: 'PATCH', body: { id: en.id, notified: true } }); } catch (x) { setMsg(x.message); }
   }
   async function voidIt(en) {
     const reason = window.prompt(`Delete this ${en.kind} of ${inr(en.amount)}? Reason:`);
@@ -165,7 +177,7 @@ function Detail({ c, role, onBack }) {
                       {on('debt') && <td className="r neg">{en.kind === 'debt' ? inr(en.amount) : ''}</td>}
                       {on('credit') && <td className="r pos">{en.kind !== 'debt' ? inr(en.amount) : ''}</td>}
                       {on('bal') && <td className={'r bal ' + (bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : '')}>{inr(Math.abs(bal))}{bal > 0.005 ? ' Dr' : bal < -0.005 ? ' Cr' : ''}</td>}
-                      <td className="r">{role === 'owner' && !en.voided && <button className="mini" onClick={() => voidIt(en)}>Delete</button>}</td>
+                      <td className="r nw">{role === 'owner' && en.kind === 'payment' && !en.voided && <button type="button" className={'wabtn' + (en.notified ? ' sent' : '')} aria-label={tr(en.notified ? 'wa.sent' : 'wa.send')} title={tr(en.notified ? 'wa.sent' : 'wa.send')} onClick={() => sendPay(en)}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5zm0 1.8a7.7 7.7 0 1 1-3.9 14.3l-.3-.2-2.8.8.8-2.7-.2-.3A7.7 7.7 0 0 1 12 4.3zM8.9 7.6c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.8 4.4 3.8 2.2.8 2.6.7 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2l-.4-.2-1.6-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.7-.3-1.9-.9-2.9-2.2-.2-.3-.5-.7-.6-1-.1-.2 0-.4.1-.5l.4-.5.2-.4v-.4l-.7-1.7c-.2-.4-.4-.4-.6-.4z"/></svg></button>}{role === 'owner' && !en.voided && <button className="mini" onClick={() => voidIt(en)}>Delete</button>}</td>
                     </tr>))}
                   <tr className="tot"><td colSpan={lead}>Total{data.entries.length >= 200 ? ' (latest 200 entries)' : ''}</td>{on('debt') && <td className="r neg">{inr(totDebt)}</td>}{on('credit') && <td className="r pos">{inr(totCredit)}</td>}{on('bal') && <td className={'r ' + (data.balance > 0.005 ? 'neg' : 'pos')}>{inr(Math.abs(data.balance))}{data.balance > 0.005 ? ' Dr' : data.balance < -0.005 ? ' Cr' : ''}</td>}<td /></tr>
                 </tbody>

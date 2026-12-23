@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, clearAuth } from '../api.js';
 import { ThemeSwitch } from '../themeMode.jsx';
 import { toast } from '../ui.jsx';
+import Templates from '../owner/Templates.jsx';
 
 // Settings: appearance, the owner's team (add managers and salespeople), and sign out
 const KIND = { manager: 'Manager', worker: 'Salesperson', owner: 'Owner' };
@@ -91,6 +92,7 @@ export default function SettingsPage({ role }) {
   return (
     <>
       <div className="card"><h3>Appearance</h3><ThemeSwitch /></div>
+      {role === 'owner' && <Templates />}
       {role === 'owner' && <Team />}
       {role === 'owner' && <Changes />}
       {role === 'owner' && <Readings />}

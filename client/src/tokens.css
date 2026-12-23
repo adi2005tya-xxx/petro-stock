@@ -411,3 +411,16 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .ccsum-notes{display:flex;flex-direction:column;gap:2px;font-size:13px}
 .ccsum-notes span{display:grid;grid-template-columns:44px 1fr auto;gap:6px;align-items:baseline;font-variant-numeric:tabular-nums}
 .ccsum-notes i{font-style:normal;color:var(--text-muted)}.ccsum-notes b{font-weight:600;color:var(--text);text-align:right}
+
+/* WhatsApp icon on a payment, message templates */
+.wabtn{background:none;border:0;padding:4px 6px;color:#25D366;cursor:pointer;line-height:0;vertical-align:middle}
+.wabtn.sent{opacity:.35}
+.tpl{display:flex;flex-direction:column;gap:10px}
+.tplrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:12px}
+.tplrow.on{border-color:var(--accent);background:var(--accent-soft)}
+.tplrow>span:first-child{display:flex;flex-direction:column;min-width:0}.tplrow small{color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tplact{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tplchips{flex-wrap:wrap}.tplchips button{font-family:ui-monospace,monospace;font-size:13px}
+.tplprev{white-space:pre-wrap;word-break:break-word;background:var(--surface-2,var(--surface));border:1px solid var(--border);border-radius:12px;padding:12px;margin:0;font:inherit;font-size:14px}
+.tpl textarea{width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:10px;border-radius:12px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.aibox{display:flex;flex-direction:column;gap:8px;border-top:1px solid var(--border);padding-top:12px}

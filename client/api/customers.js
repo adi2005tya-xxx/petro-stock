@@ -8,6 +8,25 @@ export default async function handler(req, res) {
   const user = authed(req, res); if (!user) return;
   try {
     await init();
+    // WhatsApp message templates the owner designs: several per kind, one of them in use (none = the built-in message)
+    const TPL = 'SELECT id, kind, name, body, active FROM msg_templates ORDER BY kind, id';
+    if (req.method === 'GET' && req.query && req.query.templates) return res.json({ templates: (await query(TPL)).rows });
+    if (req.method === 'POST' && (req.body || {}).action && String(req.body.action).startsWith('template_')) {
+      if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can design message templates' });
+      const b = req.body, kind = b.kind === 'payment' ? 'payment' : 'statement';
+      if (b.action === 'template_save') {
+        const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 60), body = String(b.body || '').replace(/\r\n/g, '\n').trim().slice(0, 3000);
+        if (name.length < 2) return res.status(400).json({ error: 'Give the template a name' });
+        if (body.length < 5) return res.status(400).json({ error: 'The message is empty' });
+        if (b.id) { const r = await query('UPDATE msg_templates SET name=$2, body=$3, updated_by=$4, updated_at=now() WHERE id=$1 RETURNING id', [Number(b.id), name, body, user.name || 'owner']); if (!r.rows[0]) return res.status(404).json({ error: 'Template not found' }); }
+        else await query('INSERT INTO msg_templates (kind, name, body, updated_by) VALUES ($1,$2,$3,$4)', [kind, name, body, user.name || 'owner']);
+      } else if (b.action === 'template_use') {              // id = use this one; no id = go back to the built-in message of this kind
+        await query('UPDATE msg_templates SET active=false WHERE kind=$1', [kind]);
+        if (b.id) { const r = await query('UPDATE msg_templates SET active=true WHERE id=$1 AND kind=$2 RETURNING id', [Number(b.id), kind]); if (!r.rows[0]) return res.status(404).json({ error: 'Template not found' }); }
+      } else if (b.action === 'template_delete') await query('DELETE FROM msg_templates WHERE id=$1', [Number(b.id)]);
+      else return res.status(400).json({ error: 'Unknown action' });
+      return res.json({ templates: (await query(TPL)).rows });
+    }
     if (req.method === 'GET') {
       // most-used customers first (last 30 days), so the quick-pick buttons are the right ones
       const r = await query(`

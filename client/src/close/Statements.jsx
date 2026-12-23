@@ -4,11 +4,13 @@ import { api } from '../api.js';
 import { Avatar, Icon } from '../components.jsx';
 import { waNumber, message } from '../dayend.js';
 import { fmtR } from './fmt.js';
+import { useTemplates } from '../templates.js';
 
 // WhatsApp statement for each customer who had credit or payments in this shift. The manager presses Send in WhatsApp, then marks it sent.
 export default function Statements({ data, act }) {
   const [custs, setCusts] = useState([]);
   const [opened, setOpened] = useState({});
+  const { active } = useTemplates();
   const cfg = useSettings(); const shop = cfg.heading || pumpName() || undefined;
   // Send on WhatsApp opens the customer's own chat. When the manager comes back to the app, that statement counts as sent.
   const waiting = useRef(null); const left = useRef(false);
@@ -40,10 +42,10 @@ export default function Statements({ data, act }) {
         const num = waNumber(c.phone);
         return (
           <div key={c.customer_id} className="dayrow">
-            <div className="who"><Avatar c={c} size={44} /><span><b>{c.name}</b><small>credit {fmtR(c.debt)}{c.paid ? ` · paid ${fmtR(c.paid)}` : ''} · due {fmtR(c.balance)}</small></span></div>
+            <div className="who"><Avatar c={c} size={44} /><span><b>{c.name}</b><small>credit {fmtR(c.debt)}{c.paid ? ` · paid ${fmtR(c.paid)}` : ''}</small></span></div>
             <div className="dayact">
               {c.pending === 0 ? <span className="badge ok">✓ Sent</span> : !num ? <span className="badge warn">No phone number</span> : (<>
-                <button className="primary" onClick={() => { waiting.current = c.customer_id; left.current = false; window.open(`https://wa.me/${num}?text=${encodeURIComponent(message(c, shop))}`, '_blank'); setOpened({ ...opened, [c.customer_id]: true }); }}><Icon name="send" size={18} /> Send on WhatsApp</button>
+                <button className="primary" onClick={() => { waiting.current = c.customer_id; left.current = false; window.open(`https://wa.me/${num}?text=${encodeURIComponent(message(c, shop, active('statement')))}`, '_blank'); setOpened({ ...opened, [c.customer_id]: true }); }}><Icon name="send" size={18} /> Send on WhatsApp</button>
                 {opened[c.customer_id] && <button onClick={async () => { await act({ action: 'notified', customer_id: c.customer_id }); setOpened({ ...opened, [c.customer_id]: false }); }}>✓ Mark sent</button>}</>)}
             </div>
           </div>);

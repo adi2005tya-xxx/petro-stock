@@ -273,6 +273,7 @@ ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS photo TEXT;
+CREATE TABLE IF NOT EXISTS msg_templates (id SERIAL PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('statement','payment')), name TEXT NOT NULL, body TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT false, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_litres NUMERIC(10,3) NOT NULL DEFAULT 0;     -- fuel taken out for testing (put back in the tank), counted as credit
 CREATE TABLE IF NOT EXISTS test_defaults (nozzle_id INT PRIMARY KEY, litres NUMERIC(10,3) NOT NULL DEFAULT 0, set_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 ALTER TABLE shifts DROP CONSTRAINT IF EXISTS shifts_shift_no_check;     -- a pump can have 1 to 4 shifts a day (shift length is set under Machines)
