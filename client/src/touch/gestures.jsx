@@ -49,3 +49,6 @@ export function SwipeRow({ children, onRight, rightLabel, actions = [], onLong, 
 
 // Pull down at the top of a screen: every screen that listens to 'app-refresh' reloads its own list.
 export function useRefresh(fn) { useEffect(() => { const f = () => fn(); window.addEventListener('app-refresh', f); return () => window.removeEventListener('app-refresh', f); }, [fn]); }
+
+// A table row that opens its menu on a long press (touch, with a tick) or a right-click (mouse)
+export function LongPressRow({ onLong, children, ...props }) { const lp = useLongPress(onLong); return <tr {...props} onPointerDown={lp.onPointerDown} onPointerMove={lp.onPointerMove} onPointerUp={lp.onPointerUp} onPointerCancel={lp.onPointerCancel} onContextMenu={lp.onContextMenu}>{children}</tr>; }

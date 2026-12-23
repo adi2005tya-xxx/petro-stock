@@ -109,10 +109,12 @@ export async function makeCleanPdf(s, meta = {}) {
     head: ['Salesperson', 'Sales (Rs.)', 'Credit (Rs.)', 'Cash to collect (Rs.)', ...(tally ? ['Counted (Rs.)', 'Difference'] : [])],
     right: tally ? [1, 2, 3, 4, 5] : [1, 2, 3], totals: [crow.length - 1], body: crow }));
 
-  section('Signed / confirmed by', 3, () => {
+  const sigImg = meta.signature || (tally && tally.signature) || null;
+  section('Signed / confirmed by', sigImg ? 6 : 3, () => {
     text(`Closed by: ${meta.lockedBy || '—'}${meta.lockedAt ? '   ' + when(meta.lockedAt) : ''}`, M, y + 8, { size: 10 });
     text(`Confirmed by: ${meta.confirmedBy || (tally && tally.tallied_by) || 'Not yet confirmed'}${meta.confirmedAt || (tally && tally.tallied_at) ? '   ' + when(meta.confirmedAt || tally.tallied_at) : ''}`, M, y + 24, { size: 10 });
     y += 40;
+    if (sigImg) { try { doc.addImage(sigImg, 'PNG', M, y, 150, 56); doc.setDrawColor(150); doc.setLineWidth(0.5); doc.line(M, y + 58, M + 160, y + 58); y += 66; } catch { /* no signature */ } }
   });
 
   // ---- foot of every page: signature lines, page number, print time

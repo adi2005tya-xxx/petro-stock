@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../ui.jsx';
+import { PickerSheet } from '../touch/Pickers.jsx';
 import { api, queueCash, cashPending, flushCash } from '../api.js';
 
 // Cash count: a note counter for the manager and the owner. A plain record of what was counted and who gave it; it is not part of any shift calculation.
@@ -16,6 +17,7 @@ export default function CashCount({ role }) {
   const owner = role === 'owner';
   const [meta, setMeta] = useState(() => read(META, { on_duty: [], workers: [] }));
   const [who, setWho] = useState(''); const [other, setOther] = useState('');          // who: '' | 'w:<id>' | 'other'
+  const [pickWho, setPickWho] = useState(false);
   const [n, setN] = useState({}); const [coins, setCoins] = useState(''); const [note, setNote] = useState('');
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pend, setPend] = useState(cashPending());
   const [sel, setSel] = useState(() => new Set()); const [adding, setAdding] = useState(false); const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [by, setBy] = useState(''); const [showF, setShowF] = useState(false); const [open, setOpen] = useState({});
@@ -118,13 +120,9 @@ export default function CashCount({ role }) {
           <div className="ccsheet" role="dialog" aria-label="Add a cash count">
             <div className="step"><h3>New cash count</h3><button type="button" className="mini" data-testid="cc-close" onClick={() => setAdding(false)}>Close</button></div>
         {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
-                <label className="lbl">Given by
-              <select value={who} onChange={(e) => setWho(e.target.value)} data-testid="cc-who">
-                <option value="">Choose…</option>
-                {dutyWorkers.length > 0 && <optgroup label="On duty today">{dutyWorkers.map((w) => <option key={'d' + w.id} value={'w:' + w.id}>{w.name}</option>)}</optgroup>}
-                <optgroup label="All workers">{(dutyWorkers.length ? restWorkers : names).map((w) => <option key={w.id} value={'w:' + w.id}>{w.name}</option>)}</optgroup>
-                <option value="other">Other…</option>
-              </select></label>
+                <div className="lbl">Given by
+              <button type="button" className="crewpick wide" data-testid="cc-who" onClick={() => setPickWho(true)}>{(() => { if (who === 'other') return 'Other…'; const w = [...dutyWorkers, ...restWorkers, ...names].find((x) => 'w:' + x.id === who); return w ? <><span className="tav sm">{w.name.slice(0, 1).toUpperCase()}</span>{w.name}</> : 'Choose…'; })()}</button></div>
+            {pickWho && <PickerSheet title="Given by" items={[...dutyWorkers.map((w) => ({ id: 'w:' + w.id, name: w.name, sub: 'On duty today' })), ...(dutyWorkers.length ? restWorkers : names).map((w) => ({ id: 'w:' + w.id, name: w.name })), { id: 'other', name: 'Other…' }]} onPick={(x) => setWho(x.id)} onClose={() => setPickWho(false)} />}
             {who === 'other' && <input data-testid="cc-other" maxLength={40} placeholder="Name (max 40 letters)" value={other} onChange={(e) => setOther(e.target.value)} autoFocus />}
 
             <div className="ccrows">

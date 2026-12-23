@@ -74,7 +74,9 @@ function autoItems(d, goTally) {
   return out;
 }
 
-export default function OwnerHome({ role, goTally }) {
+// anything on the dashboard can be tapped: it opens its detail (Enter / Space also work)
+const tapProps = (fn, label) => ({ role: 'button', tabIndex: 0, 'aria-label': label, onClick: fn, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } } });
+export default function OwnerHome({ role, goTally, goTab }) {
   const [d, setD] = useState(null); const [err, setErr] = useState('');
   const rem = useReminders(); const wide = useWide(); const [page, setPage] = useState(false);
   const load = () => api('shifts?dashboard=1').then(setD).catch((e) => setErr(e.message));
@@ -89,7 +91,7 @@ export default function OwnerHome({ role, goTally }) {
     <div className="dash">
       {L && (
         <div className="card dstock dtop"><div className="step"><h3>Fuel stock</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
-          <div className="tanks">{(L.stock || []).map((t) => <TankGauge key={t.tank} t={t} />)}</div>
+          <div className="tanks">{(L.stock || []).map((t) => <div key={t.tank} className="tap" {...tapProps(() => goTally(L.id), t.label)}><TankGauge t={t} /></div>)}</div>
         </div>)}
 
       {L && (
@@ -97,8 +99,8 @@ export default function OwnerHome({ role, goTally }) {
           <div className="step"><h3>Net sale</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
           <div className="tiles">
             {['Petrol', 'Diesel'].map((f) => { const amt = ((L.fuelTotals[f] || {}).amount || 0) - (((L.debt || {})[f] || {}).amount || 0); return (
-              <div key={f} className={'tile ' + f.toLowerCase()}><small>{f}</small><b>{short(amt)}</b><small>{fmtL((L.fuelTotals[f] || {}).litres)} L sold, after credit</small></div>); })}
-            <div className="tile"><small>Total net sale</small><b>{short(L.totals.sales - (L.totals.debt || 0))}</b><small>credit given {short(L.totals.debt)}</small></div>
+              <div key={f} className={'tile tap ' + f.toLowerCase()} {...tapProps(() => goTally(L.id), f)}><small>{f}</small><b>{short(amt)}</b><small>{fmtL((L.fuelTotals[f] || {}).litres)} L sold, after credit</small></div>); })}
+            <div className="tile tap" {...tapProps(() => goTally(L.id), 'Total net sale')}><small>Total net sale</small><b>{short(L.totals.sales - (L.totals.debt || 0))}</b><small>credit given {short(L.totals.debt)}</small></div>
           </div>
         </div>)}
 
@@ -120,12 +122,12 @@ export default function OwnerHome({ role, goTally }) {
         <div className="card dkpi">
           <div className="step"><h3>Latest shift</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
           <div className="tiles">
-            <div className="tile"><small>Total sales</small><b>{short(L.totals.sales)}</b></div>
-            <div className="tile petrol"><small>Petrol</small><b>{short((L.fuelTotals.Petrol || {}).amount)}</b><small>{fmtL(L.fuelTotals.Petrol.litres)} L</small></div>
-            <div className="tile diesel"><small>Diesel</small><b>{short((L.fuelTotals.Diesel || {}).amount)}</b><small>{fmtL(L.fuelTotals.Diesel.litres)} L</small></div>
-            <div className="tile"><small>Credit given</small><b>{short(L.totals.debt)}</b></div>
-            <div className="tile"><small>Cash needed</small><b>{short((L.workers || []).reduce((a, w) => a + w.collection, 0))}</b></div>
-            <div className="tile"><small>Payments received</small><b>{short((L.payments?.cash || 0) + (L.payments?.online || 0))}</b></div>
+            <div className="tile tap" {...tapProps(() => goTally(L.id), 'Total sales')}><small>Total sales</small><b>{short(L.totals.sales)}</b></div>
+            <div className="tile tap petrol" {...tapProps(() => goTally(L.id), 'Petrol')}><small>Petrol</small><b>{short((L.fuelTotals.Petrol || {}).amount)}</b><small>{fmtL(L.fuelTotals.Petrol.litres)} L</small></div>
+            <div className="tile tap diesel" {...tapProps(() => goTally(L.id), 'Diesel')}><small>Diesel</small><b>{short((L.fuelTotals.Diesel || {}).amount)}</b><small>{fmtL(L.fuelTotals.Diesel.litres)} L</small></div>
+            <div className="tile tap" {...tapProps(() => goTally(L.id), 'Credit given')}><small>Credit given</small><b>{short(L.totals.debt)}</b></div>
+            <div className="tile tap" {...tapProps(() => goTally(L.id), 'Cash needed')}><small>Cash needed</small><b>{short((L.workers || []).reduce((a, w) => a + w.collection, 0))}</b></div>
+            <div className="tile tap" {...tapProps(() => goTally(L.id), 'Payments received')}><small>Payments received</small><b>{short((L.payments?.cash || 0) + (L.payments?.online || 0))}</b></div>
           </div>
         </div>) : <div className="card empty dkpi"><b>⛽</b>No closed shift yet. Numbers appear here once a manager closes one.</div>}
 
@@ -134,14 +136,14 @@ export default function OwnerHome({ role, goTally }) {
       <div className="card ddebt">
         <div className="step"><h3>Customers owing</h3><b>{short(d.owed.total)}</b></div>
         {!d.debtors.length && <p className="muted" style={{ margin: 0 }}>Nobody owes anything.</p>}
-        {d.debtors.map((c) => <div key={c.id} className="kv"><span>{c.name}</span><b>{fmtR(c.balance)}</b></div>)}
+        {d.debtors.map((c) => <div key={c.id} className="kv tap" {...tapProps(() => goTab && goTab('cust'), c.name)}><span>{c.name}</span><b>{fmtR(c.balance)}</b></div>)}
         {d.owed.people > d.debtors.length && <small className="muted">+ {d.owed.people - d.debtors.length} more</small>}
       </div>
 
       <div className="card dshort">
         <div className="step"><h3>Worker cash, last 30 days</h3></div>
         {!d.shortages.length && <p className="muted" style={{ margin: 0 }}>Appears once you have tallied a shift.</p>}
-        {d.shortages.map((w) => <div key={w.name} className="kv"><span>{w.name}<small className="muted"> · {w.shifts} shift{w.shifts === 1 ? '' : 's'}</small></span><b className={signClass(w.diff)}>{fmtSigned(w.diff)}</b></div>)}
+        {d.shortages.map((w) => <div key={w.name} className="kv tap" {...tapProps(() => goTally(null), w.name)}><span>{w.name}<small className="muted"> · {w.shifts} shift{w.shifts === 1 ? '' : 's'}</small></span><b className={signClass(w.diff)}>{fmtSigned(w.diff)}</b></div>)}
       </div>
     </div>
     <RemindersPanel rem={rem} autos={autos} role="owner" limit={wide ? 0 : 5} onSeeAll={() => setPage(true)} />

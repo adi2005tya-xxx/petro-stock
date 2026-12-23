@@ -273,6 +273,8 @@ ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS photo TEXT;
+CREATE TABLE IF NOT EXISTS device_pins (user_id INT NOT NULL REFERENCES pump_users(id) ON DELETE CASCADE, device_id TEXT NOT NULL, pin_hash TEXT NOT NULL, fails INT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, device_id));       -- a 4-digit PIN kept per person and per phone
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tally_signature TEXT;       -- the owner's finger signature when approving a shift
 CREATE TABLE IF NOT EXISTS reminders (
   id SERIAL PRIMARY KEY, pump_id INT REFERENCES pumps(id) ON DELETE CASCADE, title TEXT NOT NULL, note TEXT,
   due_date DATE NOT NULL, due_time TEXT, repeat TEXT NOT NULL DEFAULT 'none', repeat_days INT, remind_before INT[] NOT NULL DEFAULT '{}',

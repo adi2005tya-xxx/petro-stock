@@ -194,7 +194,7 @@ export default async function handler(req, res) {
       const done = !!tl.tallied_at;
       if (action === 'tally_reopen') {
         if (!done) return fail(res, 'This shift is not tallied', 409);
-        await query('UPDATE shifts SET tallied_at=NULL, tallied_by=NULL WHERE id=$1', [id]); await audit(id, 'tally_reopen');
+        await query('UPDATE shifts SET tallied_at=NULL, tallied_by=NULL, tally_signature=NULL WHERE id=$1', [id]); await audit(id, 'tally_reopen');
       } else if (action === 'tally_save' || action === 'tally_confirm') {
         if (done) return fail(res, 'This shift is already tallied. Reopen it to change the cash.', 409);
         if (action === 'tally_save' || Array.isArray(b.rows)) {
@@ -212,7 +212,8 @@ export default async function handler(req, res) {
           if (missing.length && !b.skip_cash) return fail(res, 'Enter the cash for: ' + missing.join(', '));      // the owner's page confirms a shift without counting cash (skip_cash)
           for (const r of cur.rows) await query(`INSERT INTO shift_tally (shift_id, worker_id, worker_name, needed, handed) VALUES ($1,$2,$3,$4,$5)
             ON CONFLICT (shift_id, worker_name) DO UPDATE SET handed=EXCLUDED.handed, needed=EXCLUDED.needed`, [id, r.worker_id, r.name, r.needed, r.handed]);      // what the instalments add up to, kept for the history
-          await query('UPDATE shifts SET tallied_at=now(), tallied_by=$2 WHERE id=$1', [id, user.name || 'Owner']);
+          const sig = typeof b.signature === 'string' && b.signature.length <= 90000 && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(b.signature) ? b.signature : null;
+          await query('UPDATE shifts SET tallied_at=now(), tallied_by=$2, tally_signature=$3 WHERE id=$1', [id, user.name || 'Owner', sig]);
           await audit(id, 'tally_confirm', cur.rows.map((r) => `${r.name}: needed ${r.needed}, handed ${r.handed}`).join('; '));
         }
       } else return fail(res, 'Unknown action');

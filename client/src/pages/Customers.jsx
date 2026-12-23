@@ -7,6 +7,9 @@ import { tr } from '../i18n.js';
 import { waNumber, paymentMessage } from '../dayend.js';
 import { useSettings, pumpName } from '../settings.js';
 import { useTemplates } from '../templates.js';
+import Sheet from '../touch/Sheet.jsx';
+import Chips from '../touch/Chips.jsx';
+import { LongPressRow } from '../touch/gestures.jsx';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -119,10 +122,13 @@ function Detail({ c, role, onBack }) {
     setData((d) => ({ ...d, entries: d.entries.map((x) => (x.id === en.id ? { ...x, notified: true } : x)) }));
     try { await api('ledger', { method: 'PATCH', body: { id: en.id, notified: true } }); } catch (x) { setMsg(x.message); }
   }
-  async function voidIt(en) {
-    const reason = window.prompt(`Delete this ${en.kind} of ${inr(en.amount)}? Reason:`);
-    if (!reason) return;
-    try { await api('ledger', { method: 'PATCH', body: { id: en.id, reason } }); load(); } catch (x) { setMsg(x.message); }
+  // delete an entry: a sheet with the reason as chips (long-press a row or tap Delete); no typing needed
+  const [delFor, setDelFor] = useState(null); const [why, setWhy] = useState('mistake'); const [whyText, setWhyText] = useState('');
+  const voidIt = (en) => { setWhy('mistake'); setWhyText(''); setDelFor(en); };
+  async function doVoid() {
+    const en = delFor, reason = why === 'other' ? whyText.trim() : tr('cust.r.' + why); if (!reason) return;
+    setDelFor(null);
+    try { await api('ledger', { method: 'PATCH', body: { id: en.id, reason } }); toast(tr('cust.deleted')); load(); } catch (x) { setMsg(x.message); }
   }
   return (
     <div className="card">
@@ -131,6 +137,7 @@ function Detail({ c, role, onBack }) {
         {canPin && <button type="button" className={'pinline' + (pinned ? ' on' : '')} aria-pressed={pinned} data-testid="pin-detail" onClick={togglePin} title="Pinned customers are shown as a reminder whenever the credit section opens">📌 {pinned ? 'Pinned' : 'Pin this customer'}</button>}
       </div>
       <div className="picked"><PhotoAvatar c={photo ? { ...c, photo } : c} size={76} onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }} /><div style={{ flex: 1, minWidth: 0 }}><h3>{c.name}</h3><small className="muted">{c.phone}</small></div></div>
+      {c.phone && waNumber(c.phone) && <div className="callrow"><a className="btnlink call" href={`tel:${c.phone}`}>📞 {tr('cust.call')}</a><a className="btnlink wa" href={`https://wa.me/${waNumber(c.phone)}`} target="_blank" rel="noreferrer">WhatsApp</a></div>}
       {data && <h2 className={data.balance > 0 ? 'neg' : ''}>{data.balance > 0 ? 'Owes ' : data.balance < 0 ? 'Advance ' : ''}{inr(Math.abs(data.balance))}</h2>}
       {role === 'owner' && (
         <form className="card inner" onSubmit={pay}>
@@ -143,6 +150,7 @@ function Detail({ c, role, onBack }) {
           </div>
         </form>)}
       {msg && <p className="err">{msg}</p>}
+      {delFor && <Sheet title={tr('cust.delTitle')} onClose={() => setDelFor(null)} footer={<button type="button" className="primary big bad" disabled={why === 'other' && !whyText.trim()} onClick={doVoid}>{tr('cust.delete')}</button>}><p style={{ margin: 0 }}><b>{inr(delFor.amount)}</b> · {delFor.kind === 'debt' ? 'Credit sale' : 'Payment'}</p><b>{tr('cust.reason')}</b><Chips label={tr('cust.reason')} value={why} onChange={setWhy} options={['mistake', 'wrongCust', 'wrongAmt', 'dup', 'other'].map((k) => ({ value: k, label: tr('cust.r.' + k) }))} />{why === 'other' && <input autoFocus maxLength={120} value={whyText} onChange={(e) => setWhyText(e.target.value)} aria-label={tr('cust.reason')} />}</Sheet>}
       {shot && <div className="photomodal" onClick={() => setShot(null)}><div className="card" onClick={(e) => e.stopPropagation()}><b>{shot.en.kind === 'debt' ? 'Credit sale' : 'Payment'} · {inr(shot.en.amount)}</b>{shot.src === null ? <p className="muted">Loading…</p> : shot.src ? <img src={shot.src} alt="Photo taken with this entry" style={{ width: '100%', borderRadius: 10 }} /> : <p className="err">Photo not available</p>}<button type="button" onClick={() => setShot(null)}>Close</button></div></div>}
       {data && (() => {
         // newest first; the running balance after each entry is worked back from the customer's current balance
@@ -167,7 +175,7 @@ function Detail({ c, role, onBack }) {
                 <thead><tr><th>Date</th>{on('desc') && <th>Description</th>}{on('fuel') && <th>Fuel</th>}{on('man') && <th>Salesman</th>}{on('qty') && <th className="r">Qty (L)</th>}{on('amt') && <th className="r">Amount</th>}{on('debt') && <th className="r">Debt</th>}{on('credit') && <th className="r">Credit</th>}{on('bal') && <th className="r">Balance</th>}<th /></tr></thead>
                 <tbody>
                   {rows.map(({ en, bal }) => (
-                    <tr key={en.id} className={(en.voided ? 'void ' : '') + (en.kind === 'payment' ? 'lg-pay' : en.fuel === 'Diesel' ? 'lg-diesel' : en.fuel === 'Petrol' ? 'lg-petrol' : 'lg-debt')}>
+                    <LongPressRow key={en.id} onLong={() => { if (role === 'owner' && !en.voided) voidIt(en); }} className={(en.voided ? 'void ' : '') + (en.kind === 'payment' ? 'lg-pay' : en.fuel === 'Diesel' ? 'lg-diesel' : en.fuel === 'Petrol' ? 'lg-petrol' : 'lg-debt')}>
                       <td className="nw"><b>{d8(en.created_at)}</b><small>{t8(en.created_at)}</small></td>
                       {on('desc') && <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">DELETED: {en.void_reason}</small>}{en.has_photo && <button type="button" className="mini" aria-label="See photo" onClick={() => openShot(en)}>📷</button>}</td>}
                       {on('fuel') && <td>{en.fuel ? <span className={'fuel ' + en.fuel}>{en.fuel}</span> : <span className="muted">—</span>}</td>}
@@ -178,7 +186,7 @@ function Detail({ c, role, onBack }) {
                       {on('credit') && <td className="r pos">{en.kind !== 'debt' ? inr(en.amount) : ''}</td>}
                       {on('bal') && <td className={'r bal ' + (bal > 0.005 ? 'neg' : bal < -0.005 ? 'pos' : '')}>{inr(Math.abs(bal))}{bal > 0.005 ? ' Dr' : bal < -0.005 ? ' Cr' : ''}</td>}
                       <td className="r nw">{role === 'owner' && en.kind === 'payment' && !en.voided && <button type="button" className={'wabtn' + (en.notified ? ' sent' : '')} aria-label={tr(en.notified ? 'wa.sent' : 'wa.send')} title={tr(en.notified ? 'wa.sent' : 'wa.send')} onClick={() => sendPay(en)}><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5zm0 1.8a7.7 7.7 0 1 1-3.9 14.3l-.3-.2-2.8.8.8-2.7-.2-.3A7.7 7.7 0 0 1 12 4.3zM8.9 7.6c-.2 0-.5.1-.7.3-.3.3-.9.9-.9 2.1s.9 2.4 1 2.6c.1.2 1.8 2.8 4.4 3.8 2.2.8 2.6.7 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2l-.4-.2-1.6-.8c-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1-.7-.3-1.9-.9-2.9-2.2-.2-.3-.5-.7-.6-1-.1-.2 0-.4.1-.5l.4-.5.2-.4v-.4l-.7-1.7c-.2-.4-.4-.4-.6-.4z"/></svg></button>}{role === 'owner' && !en.voided && <button className="mini" onClick={() => voidIt(en)}>Delete</button>}</td>
-                    </tr>))}
+                    </LongPressRow>))}
                   <tr className="tot"><td colSpan={lead}>Total{data.entries.length >= 200 ? ' (latest 200 entries)' : ''}</td>{on('debt') && <td className="r neg">{inr(totDebt)}</td>}{on('credit') && <td className="r pos">{inr(totCredit)}</td>}{on('bal') && <td className={'r ' + (data.balance > 0.005 ? 'neg' : 'pos')}>{inr(Math.abs(data.balance))}{data.balance > 0.005 ? ' Dr' : data.balance < -0.005 ? ' Cr' : ''}</td>}<td /></tr>
                 </tbody>
               </table>

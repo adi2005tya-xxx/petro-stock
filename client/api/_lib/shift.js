@@ -87,7 +87,7 @@ export async function loadTally(id, summary) {
   const sx = (await query(`SELECT to_char(shift_date,'YYYY-MM-DD') AS d, shift_no AS n FROM shifts WHERE id=$1`, [id])).rows[0];
   const colls = sx ? await collectionsFor(sx.d, sx.n) : [];
   const rows = (await query('SELECT worker_name, needed::float8 AS needed, handed::float8 AS handed, note FROM shift_tally WHERE shift_id=$1', [id])).rows;
-  const sh = (await query('SELECT tallied_at, tallied_by FROM shifts WHERE id=$1', [id])).rows[0] || {};
+  const sh = (await query('SELECT tallied_at, tallied_by, tally_signature FROM shifts WHERE id=$1', [id])).rows[0] || {};
   const base = workersOf(summary);
   for (const n of new Set(colls.map((c) => c.worker_name))) if (!base.some((w) => w.name === n)) base.push({ worker_id: null, name: n, collection: 0, extra: true });     // someone who paid in but is not on the meters
   const list = base.map((w) => {
@@ -95,7 +95,7 @@ export async function loadTally(id, summary) {
     const collected = mine.length ? r2(sum(mine, (c) => c.total)) : null;                       // instalments add up; without any, the old typed figure (if any) counts
     return { worker_id: w.worker_id, name: w.name, needed: w.collection, handed: collected !== null ? collected : r ? r.handed : null, note: r ? r.note || '' : '', collections: mine, extra: !!w.extra };
   });
-  return { rows: list, tallied_at: sh.tallied_at || null, tallied_by: sh.tallied_by || null };
+  return { rows: list, tallied_at: sh.tallied_at || null, tallied_by: sh.tallied_by || null, signature: sh.tally_signature || null };
 }
 
 // typical litres sold per shift from each tank: the average of the last 14 closed shifts (used to judge the tank reading)

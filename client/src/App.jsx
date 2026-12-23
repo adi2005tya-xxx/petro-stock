@@ -113,7 +113,7 @@ export default function App() {
       </header>
       <main>
         <Suspense fallback={<div className="skel"><i className="card" /></div>}>
-        {owner && tab === 'home' && <OwnerHome role={role} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
+        {owner && tab === 'home' && <OwnerHome role={role} goTab={setTab} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
         {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} goClose={() => setTab('close')} />}
         {owner && tab === 'close' && <Close role="ledger" goTab={setTab} />}
         {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}

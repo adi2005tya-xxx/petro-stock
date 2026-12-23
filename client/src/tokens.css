@@ -428,3 +428,25 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .staffset{display:flex;flex-direction:column;gap:10px}
 .smfield textarea{width:100%;box-sizing:border-box}.smmeta{display:flex;justify-content:space-between;align-items:center}.smmeta .bad{color:var(--st-bad);font-weight:700}
 .smphone{max-width:360px;width:100%;margin:0 auto;padding:12px;border:1px dashed var(--border);border-radius:16px}
+
+/* Phase 3: tappable dashboard, person picker buttons, call / WhatsApp row */
+.tap{cursor:pointer}.tap:active{transform:scale(.99)}
+.kv.tap{min-height:48px;align-items:center}
+.crewpick{width:100%;min-height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface);color:var(--text-muted);font-size:15px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.crewpick.set{color:var(--text);font-weight:600}.crewpick.wide{font-size:16px}
+.tav.sm{width:28px;height:28px;font-size:13px}
+.callrow{display:flex;gap:8px}.callrow a{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-weight:700;text-decoration:none}.callrow a.wa{color:#1f9d55;border-color:#1f9d55}
+.primary.bad{background:var(--st-bad);color:#fff}
+
+/* signature pad */
+.signbox{display:flex;flex-direction:column;gap:6px}
+.sigpad{position:relative;border:1.5px dashed var(--border);border-radius:14px;background:#fff;overflow:hidden}
+.sigpad canvas{display:block;width:100%;touch-action:none;cursor:crosshair}
+.sighint{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#8a8f98;pointer-events:none}
+.sigclear{position:absolute;right:8px;top:8px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.sigimg{max-width:180px;height:auto;background:#fff;border-radius:8px;border:1px solid var(--border);margin-top:6px}
+
+/* PIN pad */
+.pinpad{display:flex;flex-direction:column;align-items:center;gap:12px}.pintitle{font-size:20px}
+.pindots{display:flex;gap:16px;margin:4px 0}.pindots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--text-muted)}.pindots i.on{background:var(--primary);border-color:var(--primary)}
+.pinkeys{display:grid;grid-template-columns:repeat(3,76px);gap:12px;justify-content:center}.pinkeys button{height:68px;border-radius:50%;font-size:28px;font-weight:600;background:var(--surface-2,var(--surface));border:1px solid var(--border);color:var(--text);padding:0}

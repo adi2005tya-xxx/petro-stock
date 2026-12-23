@@ -7,6 +7,8 @@ import { useSettings, pumpName } from '../settings.js';
 import { leftLogo } from '../../shared/brand.js';
 import { ShiftTag } from '../components.jsx';
 import RangeDownload from './RangeDownload.jsx';
+import SignaturePad from '../touch/SignaturePad.jsx';
+import { tr } from '../i18n.js';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const STATE = { closed: 'closed by the manager · waiting for you', tallied: 'confirmed' };
@@ -23,7 +25,8 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   const done = s.status === 'tallied';
   const blocked = !!full && badMeters(full.summary).length > 0;
   useEffect(() => { preloadPdf(); }, []);                      // the PDF library is fetched while the report is read, not when the button is pressed
-  async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true })) { await reload(); window.scrollTo({ top: 0 }); onBack?.(); } }
+  const [sig, setSig] = useState(null);
+  async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true, signature: sig })) { await reload(); window.scrollTo({ top: 0 }); onBack?.(); } }
   // The owner can correct a report at any time: a confirmed shift is reopened first, then it is unlocked (with a reason, kept in the history) and opens in the editor
   async function editReport() {
     const reason = window.prompt('Why are you changing this report? (kept in the history)'); if (!reason) return;
@@ -32,7 +35,7 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   }
   async function pdf() {
     setPdfBusy(true); setErr('');
-    try { await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null }); }
+    try { await downloadShiftPdf(full.summary, { signature: full.tally && full.tally.signature, lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null }); }
     catch (e) { setErr('Could not make the PDF: ' + e.message); }
     setPdfBusy(false);
   }
@@ -43,7 +46,8 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
         <div className="step"><h4 style={{ margin: 0 }}>Shift report</h4>
           <span className="row" style={{ flex: 'none' }}><button className="mini" disabled={busy} onClick={editReport}>✎ Edit report</button>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : '⬇ PDF'}</button>}</span></div>
         <small className="muted">Closed by the manager{s.locked_at ? ' on ' + when(s.locked_at) : ''}{done ? ` · confirmed by ${s.tallied_by || 'owner'} on ${when(s.tallied_at)}. The manager can no longer change it.` : ''}</small>
-        {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={null} signoff={{ closedBy: full.shift.locked_by, closedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at }} />}
+        {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={null} signoff={{ closedBy: full.shift.locked_by, closedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at, signature: full.tally && full.tally.signature }} />}
+        {!done && <div className="signbox"><b>{tr('sign.title')}</b><SignaturePad onChange={setSig} /></div>}
         {!done && <button className="primary big" disabled={busy || blocked} data-testid="confirm-shift" onClick={confirm}>{busy ? 'Saving…' : 'Confirm this shift ✓'}</button>}
         {!done && blocked && <small className="err">A meter reads lower at the end than at the start. Correct it (Edit report) before confirming.</small>}
         {!done && <small className="muted">Confirming locks it for the manager. You can still edit it later.</small>}

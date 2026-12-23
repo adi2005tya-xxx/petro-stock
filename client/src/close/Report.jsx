@@ -71,7 +71,7 @@ export default function ShiftReport({ s, tally, signoff }) {
       <section className="rsec"><h3>Signed / confirmed by</h3>
         <div className="signrow">
           <div><small>Closed by</small><b>{(signoff && signoff.closedBy) || '—'}</b><small>{when(signoff && signoff.closedAt)}</small></div>
-          <div><small>Confirmed by</small><b>{(signoff && signoff.confirmedBy) || (tally && tally.tallied_by) || 'Not yet'}</b><small>{when((signoff && signoff.confirmedAt) || (tally && tally.tallied_at))}</small></div>
+          <div><small>Confirmed by</small><b>{(signoff && signoff.confirmedBy) || (tally && tally.tallied_by) || 'Not yet'}</b><small>{when((signoff && signoff.confirmedAt) || (tally && tally.tallied_at))}</small>{signoff && signoff.signature && <img className="sigimg" src={signoff.signature} alt="Signature" />}</div>
         </div>
       </section>
     </div>

@@ -3,7 +3,8 @@ import { api } from '../api.js';
 import { NOZZLES, TANKS, FUELS, ROLE_LABEL, BIG_JUMP_LITRES as BIG_DEFAULT } from '../config.js';
 import { useSettings } from '../settings.js';
 import { Icon } from '../components.jsx';
-import { FieldMsg } from '../ui.jsx';
+import { FieldMsg, toast } from '../ui.jsx';
+import { PickerSheet } from '../touch/Pickers.jsx';
 import { fmtL, fmtR, num } from './fmt.js';
 import { describeDip } from './dip.js';
 import { resolveMeter } from './resolve.js';
@@ -186,6 +187,7 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
 
 /* every machine as [nozzles on side A] machine name [nozzles on side B], a fuel-coloured short code above each dropdown (used for this shift and for the next shift's people) */
 export function CrewGrid({ sp, value, onPick, control }) {
+  const [pf, setPf] = useState(null);                       // the nozzle whose person is being chosen
   // the nozzles of each machine, in the machine's order; a pump set up without sides is drawn as one side
   const machines = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => {
     const list = NOZZLES.filter((n) => n.machine === no);
@@ -198,9 +200,8 @@ export function CrewGrid({ sp, value, onPick, control }) {
       {machines.map((mc) => {
         const dl = draw(mc.list), [L, R] = faces(dl);
         const cell = (z) => (
-          <label key={z.key} className="crewcell"><span className={'fcode ' + z.fuel} title={z.label}>{shortName(z, dl)}</span>
-            {control ? control(z) : <select id={'crew-' + z.key} aria-label={z.label} value={value(Number(z.key))} onChange={(e) => onPick(Number(z.key), e.target.value)}>
-              <option value="">{tr('crew.choose')}</option>{sp.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>}</label>);
+          <div key={z.key} className="crewcell"><span className={'fcode ' + z.fuel} title={z.label}>{shortName(z, dl)}</span>
+            {control ? control(z) : (() => { const w = sp.find((x) => String(x.id) === String(value(Number(z.key)))); return <button type="button" id={'crew-' + z.key} className={'crewpick' + (w ? ' set' : '')} aria-label={z.label + ': ' + (w ? w.name : tr('crew.choose'))} onClick={() => setPf(z)}>{w ? <><span className="tav sm">{w.name.slice(0, 1).toUpperCase()}</span>{w.name}</> : tr('crew.choose')}</button>; })()}</div>);
         return (
           <div key={mc.no} className="card crewgrid">
             <div className="crewface">{L.map(cell)}</div>
@@ -208,6 +209,7 @@ export function CrewGrid({ sp, value, onPick, control }) {
             <div className="crewface">{R.map(cell)}</div>
           </div>);
       })}
+      {pf && <PickerSheet title={pf.label} items={[...sp.map((w) => ({ id: w.id, name: w.name, sub: w.role === 'manager' ? tr('rem.a.manager') : undefined })), { id: '', name: tr('crew.none') }]} onPick={(w) => onPick(Number(pf.key), String(w.id))} onClose={() => setPf(null)} />}
   </>;
 }
 
@@ -218,11 +220,12 @@ export function CrewStep({ data, act, workers, goWorkers }) {
   const free = () => NOZZLES.filter((n) => !m(n.id).worker_id);
   async function choose(id, wid) {                           // the person picked also covers every meter that has nobody yet
     const cur = m(id);
-    if (cur.worker_id && String(cur.worker_id) !== String(wid)) {          // somebody was already given: ask before changing
-      const to = (sp.find((w) => String(w.id) === String(wid)) || {}).name || '-';
-      if (!window.confirm(tr('crew.change', { nozzle: (NOZZLES.find((n) => n.id === id) || {}).label, from: cur.worker || '-', to }))) return;
-    }
+    const changed = cur.worker_id && String(cur.worker_id) !== String(wid);
     await act({ action: 'meter', nozzle_id: id, worker_id: wid || null });
+    if (changed) {                                           // somebody was already given: say so, with an Undo
+      const to = (sp.find((w) => String(w.id) === String(wid)) || {}).name || '-';
+      toast(tr('crew.changed', { nozzle: (NOZZLES.find((n) => n.id === id) || {}).label, from: cur.worker || '-', to }), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: () => act({ action: 'meter', nozzle_id: id, worker_id: cur.worker_id }) } });
+    }
     if (wid) for (const n of free()) if (n.id !== id) await act({ action: 'meter', nozzle_id: n.id, worker_id: wid });
   }
   const people = [...new Set(NOZZLES.map((n) => m(n.id).worker).filter(Boolean))].map((name) => ({ name, nozzles: NOZZLES.filter((n) => m(n.id).worker === name) }));
