@@ -15,7 +15,7 @@ const GROUPS = ['overdue', 'today', 'week', 'later'];
 function Row({ r, rem, onEdit, onMenu, readOnly }) {
   const tap = useRef(null);
   const fading = rem.leaving.includes(r.id), isDone = r.status === 'done' || fading, auto = !!r.auto;
-  const complete = () => { if (auto) return r.onOpen && r.onOpen(); if (r.status === 'done') rem.reopen(r); else rem.done(r); };
+  const complete = () => { if (fading) return; if (auto) return r.onOpen && r.onOpen(); if (r.status === 'done') rem.reopen(r); else rem.done(r); };
   const onTap = () => {
     if (auto) return r.onOpen && r.onOpen();
     if (tap.current) { clearTimeout(tap.current); tap.current = null; complete(); return; }       // a double tap / double click is a shortcut for done

@@ -281,6 +281,7 @@ CREATE TABLE IF NOT EXISTS reminders (
   assigned_to TEXT NOT NULL DEFAULT 'owner', linked_customer_id INT REFERENCES customers(id) ON DELETE SET NULL, category TEXT,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','snoozed')), done_at TIMESTAMPTZ, done_by TEXT, snoozed_until TIMESTAMPTZ,
   created_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), deleted_at TIMESTAMPTZ);
+ALTER TABLE reminders ADD COLUMN IF NOT EXISTS parent_id INT;       -- the reminder this repeat was made from
 CREATE INDEX IF NOT EXISTS reminders_pump_due ON reminders (pump_id, due_date) WHERE deleted_at IS NULL;
 CREATE TABLE IF NOT EXISTS msg_templates (id SERIAL PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('statement','payment')), name TEXT NOT NULL, body TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT false, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_litres NUMERIC(10,3) NOT NULL DEFAULT 0;     -- fuel taken out for testing (put back in the tank), counted as credit

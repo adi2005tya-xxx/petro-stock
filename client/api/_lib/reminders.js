@@ -39,18 +39,20 @@ export default async function remindersApi(req, res, user) {
   if (!id) return res.status(400).json({ error: 'id is required' });
   const r = await mine(b.action === 'rem_delete' && b.restore); if (!r) return res.status(404).json({ error: 'Reminder not found' });
   if (b.action === 'rem_done') {
-    if (b.undo) {                                             // take the tick back (and the next repeat that was made)
+    if (b.undo) {                                             // take the tick back, and remove the repeat that tick made (still open)
       await query("UPDATE reminders SET status='open', done_at=NULL, done_by=NULL WHERE id=$1", [id]);
-      if (b.next_id) await query('UPDATE reminders SET deleted_at=now() WHERE id=$1 AND status=\'open\'', [Number(b.next_id)]);
+      await query("UPDATE reminders SET deleted_at=now() WHERE parent_id=$1 AND status='open' AND deleted_at IS NULL", [id]);
       return res.json(await list());
     }
+    if (r.status === 'done') return res.json({ ...(await list()), next_id: null });     // ticked twice: nothing more happens
     await query("UPDATE reminders SET status='done', done_at=now(), done_by=$2 WHERE id=$1", [id, who]);
     let next = null;
     const nd = nextDue(r.due_date, r.repeat, r.repeat_days);
-    if (nd) {                                                 // a repeating reminder: the next one is made now and shows under its future date
+    const have = nd ? (await query("SELECT id FROM reminders WHERE parent_id=$1 AND status='open' AND deleted_at IS NULL LIMIT 1", [id])).rows[0] : null;
+    if (nd && !have) {                                                 // a repeating reminder: the next one is made now and shows under its future date
       let d = nd; const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
       for (let i = 0; i < 400 && d <= today; i++) d = nextDue(d, r.repeat, r.repeat_days);
-      next = (await query('INSERT INTO reminders (pump_id, title, note, due_date, due_time, repeat, repeat_days, remind_before, assigned_to, linked_customer_id, category, created_by) SELECT pump_id, title, note, $2, due_time, repeat, repeat_days, remind_before, assigned_to, linked_customer_id, category, created_by FROM reminders WHERE id=$1 RETURNING id', [id, d])).rows[0].id;
+      next = (await query('INSERT INTO reminders (pump_id, title, note, due_date, due_time, repeat, repeat_days, remind_before, assigned_to, linked_customer_id, category, created_by, parent_id) SELECT pump_id, title, note, $2, due_time, repeat, repeat_days, remind_before, assigned_to, linked_customer_id, category, created_by, id FROM reminders WHERE id=$1 RETURNING id', [id, d])).rows[0].id;
     }
     return res.json({ ...(await list()), next_id: next });
   }

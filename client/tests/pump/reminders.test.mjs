@@ -43,3 +43,14 @@ test('snooze moves it, delete hides it and restore brings it back', async () => 
   assert.equal((await owner({ action: 'rem_assign', id: r.id, assigned_to: 'owner' })).s, 200);
   assert.equal((await run('ledger', 'POST', { action: 'rem_assign', id: r.id, assigned_to: 'manager' })).s, 404);       // not assigned to the manager any more
 });
+
+test('ticking a repeating reminder twice, or ticking, undoing and ticking again, never leaves two future copies', async () => {
+  await owner({ action: 'rem_save', title: 'Fire check', due_date: '2026-12-20', repeat: 'daily' });
+  const r = (await list()).find((x) => x.title === 'Fire check');
+  await owner({ action: 'rem_done', id: r.id }); await owner({ action: 'rem_done', id: r.id });                    // a double tap
+  assert.equal((await list()).filter((x) => x.title === 'Fire check' && x.status === 'open').length, 1);
+  await owner({ action: 'rem_done', id: r.id, undo: true }); await owner({ action: 'rem_done', id: r.id });          // undo, then tick again
+  assert.equal((await list()).filter((x) => x.title === 'Fire check' && x.status === 'open').length, 1);
+  await owner({ action: 'rem_done', id: r.id, undo: true });
+  assert.deepEqual((await list()).filter((x) => x.title === 'Fire check').map((x) => x.status), ['open']);               // only the original is left
+});
