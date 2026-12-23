@@ -95,7 +95,7 @@ function ShiftCard({ s, open, onToggle, reload, onEdit }) {
           <span className="sh-col"><small>{tr('tally.diesel')}</small><b>{lit(s.diesel_l)} L</b></span>
           <span className="sh-col sales"><small>{tr('tally.sales')}</small><b>{s.sales != null ? fmtR(s.sales) : '—'}</b></span>
         </button>
-        {s.status === 'closed' && s.id && <button type="button" className="sh-btn ok" data-testid="quick-confirm" disabled={busy} onClick={quickConfirm}>✓ {tr('tally.confirmNow')}</button>}
+        {s.status === 'closed' && s.id ? <button type="button" className="sh-btn ok" data-testid="quick-confirm" disabled={busy} onClick={quickConfirm}>✓ {tr('tally.confirmNow')}</button> : <span className="sh-gap" aria-hidden="true" />}
         <button type="button" className="sh-btn dl" aria-label={tr('tally.download')} title={tr('tally.download')} disabled={!s.id || busy} onClick={download}>{busy ? '…' : <>{DL}<span>PDF</span></>}</button>
         <button type="button" className="sh-btn" aria-label={tr('tally.open')} title={tr('tally.open')} onClick={onToggle}>›</button>
       </div>
