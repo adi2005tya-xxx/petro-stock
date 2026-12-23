@@ -42,14 +42,16 @@ async function buildCleanPdf(s0, meta, K) {
   }
   const shiftName = SHIFT_NAMES && SHIFT_NAMES[s.shift.no] ? ` (${SHIFT_NAMES[s.shift.no]})` : '';
   const d = new Date(s.shift.date + 'T00:00:00');
-  text(name, tx, y + 13, { size: 14, bold: true });
+  // the three lines (pump name, title, date and shift) are spread over exactly the height of the logo: first line level with its top, last line at its bottom
+  const H0 = logoH || 44;
+  text(name, tx, y + H0 * 0.30, { size: logoH ? 15 : 14, bold: true });
   // contact details at the top right: phone, email, address (only those that are filled in)
   const c = meta.contact || {}, right = [c.phone, c.email].filter(Boolean);
   if (c.address) right.push(...doc.setFont('helvetica', 'normal').setFontSize(9).splitTextToSize(String(c.address), CW * 0.34));
-  right.forEach((t, i) => text(t, W - M, y + 11 + i * 12, { size: 9, grey: true, align: 'right' }));
-  text('Shift report', tx, y + 29, { size: 13 });
-  text(`${d.toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}  ·  Shift ${s.shift.no}${shiftName}`, tx, y + 43, { size: 10.5 });
-  y += Math.max(58, logoH + 12);
+  right.forEach((t, i) => text(t, W - M, y + H0 * 0.30 + i * 12, { size: 9, grey: true, align: 'right' }));
+  text('Shift report', tx, y + H0 * 0.62, { size: logoH ? 12 : 11.5 });
+  text(`${d.toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}  ·  Shift ${s.shift.no}${shiftName}`, tx, y + H0 * 0.92, { size: logoH ? 10 : 9.5, grey: true });
+  y += Math.max(50, H0 + 12);
 
   // ---- summary box
   const cash = (s.workers || []).reduce((a, w) => a + (w.collection || 0), 0);
@@ -74,7 +76,10 @@ async function buildCleanPdf(s0, meta, K) {
       headStyles: { fontStyle: 'bold', fontSize: 9.5 * K, textColor: 20, fillColor: false },
       columnStyles: Object.fromEntries(head.map((_, i) => [i, { halign: right.includes(i) ? 'right' : 'left', ...(widths && widths[i] ? { cellWidth: widths[i] } : {}) }])),
       showHead: 'everyPage', rowPageBreak: 'avoid',
-      didParseCell: (h) => { if (h.section === 'body' && totals.includes(h.row.index)) h.cell.styles.fontStyle = 'bold'; },
+      didParseCell: (h) => {
+        if (h.section === 'body' && totals.includes(h.row.index)) h.cell.styles.fontStyle = 'bold';
+        if (h.section === 'head') { h.cell.styles.halign = right.includes(h.column.index) ? 'right' : 'left'; h.cell.styles.valign = 'bottom'; }          // a heading sits over its numbers, on the same side
+      },
       didDrawCell: (h) => {
         const c = h.cell; doc.setDrawColor(h.section === 'head' ? 20 : LINE); doc.setLineWidth(h.section === 'head' ? 1 : 0.5);
         doc.line(c.x, c.y + c.height, c.x + c.width, c.y + c.height);
@@ -99,7 +104,7 @@ async function buildCleanPdf(s0, meta, K) {
     }
     mtot.push(mrows.length); mrows.push([`Total ${f}`, '', '', lit(s.fuelTotals[f].litres), '', num(s.fuelTotals[f].amount)]);
   }
-  section('Meters', mrows.length + 1, () => table({ head: ['Meter', 'Opening', 'Closing', 'Diff (L)', 'Rate', 'Amount (Rs.)'], right: [1, 2, 3, 4, 5], totals: mtot, body: mrows }));
+  section('Meters', mrows.length + 1, () => table({ head: ['Meter', 'Opening', 'Closing', 'Diff (L)', 'Rate', 'Amount (Rs.)'], right: [1, 2, 3, 4, 5], widths: [132, 84, 84, 60, 56, 94], totals: mtot, body: mrows }));
 
   const onN = new Map(); for (const r of s.meters) { const k = r.worker || '-'; if (!onN.has(k)) onN.set(k, { n: [], l: 0 }); const e = onN.get(k); e.n.push(r.label); e.l += r.litres || 0; }
   const nzRows = [...onN].map(([k, e]) => [k, e.n.join(', '), lit(Math.round(e.l * 1000) / 1000)]);
