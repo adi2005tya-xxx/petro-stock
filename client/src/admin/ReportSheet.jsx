@@ -49,8 +49,9 @@ export default function ReportSheet({ d, act }) {
     const t = setTimeout(async () => {
       setBusy(true); setPerr('');
       try {
-        const { makeShiftPdf } = await import('../close/pdf.js');
-        const doc = await makeShiftPdf(SAMPLE_SUMMARY, { pumpName: d.pump.name, footer: settings.footer_text, report: r, lockedBy: 'Manager', lockedAt: new Date().toISOString(), tally: SAMPLE_TALLY, logos: { left: leftLogo(settings), right: settings.logo_right } });
+        // the same builder the real shift PDFs use, so this preview is what a downloaded report looks like
+        const { makeCleanPdf } = await import('../close/reportPdf.js');
+        const doc = await makeCleanPdf(SAMPLE_SUMMARY, { pumpName: d.pump.name, footer: settings.footer_text, lockedBy: 'Manager', lockedAt: new Date().toISOString(), confirmedBy: 'Owner', confirmedAt: new Date().toISOString(), tally: SAMPLE_TALLY, contact: { phone: settings.phone, email: settings.email, address: settings.address }, logos: { left: leftLogo(settings), right: settings.logo_right } });
         if (dead) return;
         const u = doc.output('bloburl'); if (last.current) URL.revokeObjectURL(last.current); last.current = u; setUrl(u);
       } catch (e) { if (!dead) setPerr(e.message); }
