@@ -98,7 +98,7 @@ export default function App() {
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
   const tabs = role === 'sales' ? [] : owner
     ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']]
-    : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['work', 'Workers', 'user'], ['link', 'Settings', 'link']];
+    : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cash', 'Cash count', 'wallet'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['link', 'Settings', 'link']];
   const barOn = (k) => tab === k;
   return (
     <div className={owner ? 'ownerview' : undefined}>

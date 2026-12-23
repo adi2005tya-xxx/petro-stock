@@ -481,3 +481,9 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
   .shiftrow .sh-col{text-align:right;align-items:flex-end}
   .shiftrow .sh-btn.ok,.shiftrow .sh-btn.dl{width:100%;box-sizing:border-box}
 }
+
+/* Day and Night shifts in different colours */
+.shiftname.sn-day,.shiftname.sn-aft,.shiftname.sn-eve,.shiftname.sn-night{padding:2px 10px;border-radius:999px;font-weight:700}
+.shiftname.sn-day{--sc:#0284c7}.shiftname.sn-aft{--sc:#0d9488}.shiftname.sn-eve{--sc:#be185d}.shiftname.sn-night{--sc:#5b4bd6}
+.shiftname.sn-day,.shiftname.sn-aft,.shiftname.sn-eve,.shiftname.sn-night{background:color-mix(in srgb,var(--sc) 15%,var(--surface));color:color-mix(in srgb,var(--sc) 72%,var(--text))}
+.shiftname.sn-night::before{content:"☾ "}.shiftname.sn-day::before{content:"☀ "}

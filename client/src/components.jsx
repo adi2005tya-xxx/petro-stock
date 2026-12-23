@@ -4,10 +4,12 @@ import { clearAuth } from './api.js';
 import { ROLE_LABEL, SHIFT_NAMES } from './config.js';
 
 // "15 Dec 2026  Shift 2 · Night": the date and the shift, with the shift's name picked out
+// each part of the day has its own colour: day = blue, afternoon = teal, evening = pink, night = indigo
+export const shiftKind = (name) => { const n = String(name || '').toLowerCase(); return n.includes('night') ? 'night' : n.includes('evening') ? 'eve' : n.includes('afternoon') ? 'aft' : 'day'; };
 export function ShiftTag({ date, no, short }) {
   const name = SHIFT_NAMES[no] || '';
   const d = new Date(date + 'T00:00:00').toLocaleDateString('en-IN', short ? { weekday: 'short', day: '2-digit', month: 'short' } : { day: '2-digit', month: 'short', year: 'numeric' });
-  return <span className="shifttag"><b>{d}</b> <span className={'shiftname s' + no}>Shift {no}{name ? ' · ' + name : ''}</span></span>;
+  return <span className="shifttag"><b>{d}</b> <span className={'shiftname s' + no + ' sn-' + shiftKind(name)}>Shift {no}{name ? ' · ' + name : ''}</span></span>;
 }
 
 // The firm / oil-company mark in the top bar: the uploaded logo, else the pump type's name as a badge.
