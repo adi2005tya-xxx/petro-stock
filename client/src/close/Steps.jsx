@@ -200,13 +200,12 @@ export function CrewGrid({ sp, value, onPick, control }) {
       {machines.map((mc) => {
         const dl = draw(mc.list), [L, R] = faces(dl);
         const cell = (z) => (
-          <div key={z.key} className="crewcell"><span className={'fcode ' + z.fuel} title={z.label}>{shortName(z, dl)}</span>
-            {control ? control(z) : (() => { const w = sp.find((x) => String(x.id) === String(value(Number(z.key)))); return <button type="button" id={'crew-' + z.key} className={'crewpick' + (w ? ' set' : '')} aria-label={z.label + ': ' + (w ? w.name : tr('crew.choose'))} onClick={() => setPf(z)}>{w ? <><span className="tav sm">{w.name.slice(0, 1).toUpperCase()}</span>{w.name}</> : tr('crew.choose')}</button>; })()}</div>);
+          <div key={z.key} className="crewcell"><span className={'fcode sm ' + z.fuel} title={z.label}>{shortName(z, dl)}</span>
+            {control ? control(z) : (() => { const w = sp.find((x) => String(x.id) === String(value(Number(z.key)))); return <button type="button" id={'crew-' + z.key} className={'crewpick' + (w ? ' set' : '')} aria-label={z.label + ': ' + (w ? w.name : tr('crew.choose'))} onClick={() => setPf(z)}>{w ? w.name : tr('crew.choose')}</button>; })()}</div>);
         return (
-          <div key={mc.no} className="card crewgrid">
-            <div className="crewface">{L.map(cell)}</div>
-            <div className="crewmid" aria-label={mc.name}><span>{mc.name}</span></div>
-            <div className="crewface">{R.map(cell)}</div>
+          <div key={mc.no} className="card crewgrid2">
+            <div className="crewhead">{mc.name}</div>
+            <div className="crewcols"><div className="crewface">{L.map(cell)}</div><div className="crewface">{R.map(cell)}</div></div>
           </div>);
       })}
       {pf && <PickerSheet title={pf.label} items={[...sp.map((w) => ({ id: w.id, name: w.name, sub: w.role === 'manager' ? tr('rem.a.manager') : undefined })), { id: '', name: tr('crew.none') }]} onPick={(w) => onPick(Number(pf.key), String(w.id))} onClose={() => setPf(null)} />}

@@ -79,8 +79,8 @@ export default function GlobalTouch() {
     const away = (e) => { if (kpRef.current && !e.target.closest('.tkeypad') && !(e.target.closest && e.target.closest('input') === kpRef.current)) { if (!isNum(e.target.closest && e.target.closest('input'))) setKp(null); } };
     const tick = (e) => { const b = e.target.closest && e.target.closest('button.primary,.tchip,.rcheck'); if (b && !b.disabled) haptic(8); };
     document.addEventListener('pointerdown', pd, true); document.addEventListener('click', click, true); document.addEventListener('focusin', fin, true); document.addEventListener('focusout', fout, true);
-    document.addEventListener('keydown', key, true); document.addEventListener('pointerdown', away); document.addEventListener('pointerdown', tick);
-    return () => { document.removeEventListener('pointerdown', pd, true); document.removeEventListener('click', click, true); document.removeEventListener('focusin', fin, true); document.removeEventListener('focusout', fout, true); document.removeEventListener('keydown', key, true); document.removeEventListener('pointerdown', away); document.removeEventListener('pointerdown', tick); };
+    document.addEventListener('keydown', key, true); document.addEventListener('click', away); document.addEventListener('pointerdown', tick);
+    return () => { document.removeEventListener('pointerdown', pd, true); document.removeEventListener('click', click, true); document.removeEventListener('focusin', fin, true); document.removeEventListener('focusout', fout, true); document.removeEventListener('keydown', key, true); document.removeEventListener('click', away); document.removeEventListener('pointerdown', tick); };
   }, []);
 
   useEffect(() => { document.body.classList.toggle('kp-open', !!kp); return () => document.body.classList.remove('kp-open'); }, [kp]);

@@ -533,3 +533,22 @@ body.kp-open{padding-bottom:300px}
 .wabg{background:#E7DFD3;border-radius:12px;padding:12px}:root[data-theme="dark"] .wabg{background:#1d2a26}
 .tplprev.wabubble{background:#DCF8C6;color:#111;border:0;border-radius:4px 14px 14px 14px;max-width:92%;box-shadow:0 1px 1px rgba(0,0,0,.15)}
 .tplact{flex-wrap:nowrap;flex:none}.tplact button{white-space:nowrap}
+
+/* Salesperson / testing / next workers: a compact machine card (name on top, the two sides below), small fuel codes inside each row */
+.crewgrid2{display:flex;flex-direction:column;gap:6px;padding:10px 12px!important}
+.crewhead{font-weight:800;font-size:15px;color:var(--text-muted);text-align:center}
+.crewcols{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.crewgrid2 .crewface{gap:8px;justify-content:flex-start}
+.crewgrid2 .crewcell{flex-direction:row;align-items:center;gap:6px}
+.fcode.sm{font-size:12px;padding:2px 7px;min-width:28px;text-align:center;flex:none}
+.crewgrid2 .crewpick{min-height:48px;padding:0 10px;font-size:15px;border-radius:12px}
+.crewgrid2 .testin input{min-height:48px;padding:0 8px;font-size:16px}
+/* the step numbers across the top on a phone: small, all of them in one row */
+@media (max-width:700px){
+  .barsteps{gap:6px}
+  .barsteps .stepper{display:flex;gap:4px;flex:1;min-width:0;overflow:visible}
+  .barsteps .stepper .dot{flex:1 1 0;min-width:0;min-height:0;height:30px;padding:0;border-radius:15px;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .barsteps .stepper .dot em.dl{display:none}
+  .barback{min-width:0!important;min-height:0!important;width:36px!important;height:30px!important;font-size:18px;padding:0;border-radius:10px}
+}
+.crewgrid2 .crewcell .fcode{align-self:center}
