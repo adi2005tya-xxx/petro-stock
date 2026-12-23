@@ -74,6 +74,18 @@ function ShiftCard({ s, open, onToggle, reload, onEdit }) {
     } catch (x) { toast(x.message, 'bad'); }
     setBusy(false);
   }
+  // confirm straight from the list: the same check as on the report, then an Undo for 5 seconds
+  async function quickConfirm(e) {
+    e.stopPropagation(); if (busy) return; setBusy(true);
+    try {
+      const full = await api('shifts?id=' + s.id);
+      if (badMeters(full.summary).length) { toast(tr('tally.fixFirst'), 'bad'); setBusy(false); return; }
+      await api('shifts', { method: 'POST', body: { action: 'tally_confirm', id: s.id, skip_cash: true } });
+      await reload();
+      toast(tr('tally.confirmed'), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: async () => { try { await api('shifts', { method: 'POST', body: { action: 'tally_reopen', id: s.id } }); await reload(); } catch (x) { toast(x.message, 'bad'); } } } });
+    } catch (x) { toast(x.message, 'bad'); }
+    setBusy(false);
+  }
   return (
     <section className={'shiftcard ' + s.status + (open ? ' open' : '')} data-key={s.key}>
       <div className="shiftrow">
@@ -83,6 +95,7 @@ function ShiftCard({ s, open, onToggle, reload, onEdit }) {
           <span className="sh-col"><small>{tr('tally.diesel')}</small><b>{lit(s.diesel_l)} L</b></span>
           <span className="sh-col sales"><small>{tr('tally.sales')}</small><b>{s.sales != null ? fmtR(s.sales) : '—'}</b></span>
         </button>
+        {s.status === 'closed' && s.id && <button type="button" className="sh-btn ok" data-testid="quick-confirm" disabled={busy} onClick={quickConfirm}>✓ {tr('tally.confirmNow')}</button>}
         <button type="button" className="sh-btn dl" aria-label={tr('tally.download')} title={tr('tally.download')} disabled={!s.id || busy} onClick={download}>{busy ? '…' : <>{DL}<span>PDF</span></>}</button>
         <button type="button" className="sh-btn" aria-label={tr('tally.open')} title={tr('tally.open')} onClick={onToggle}>›</button>
       </div>
