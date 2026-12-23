@@ -1,4 +1,4 @@
-import pg from 'pg';
+﻿import pg from 'pg';
 import crypto from 'crypto';
 
 let pool, ready;
@@ -273,6 +273,12 @@ ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS photo TEXT;
+ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_is_default BOOLEAN NOT NULL DEFAULT true;      -- testing litres of this shift: as usual (default) or changed for the day
+ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_changed_by TEXT;
+ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_changed_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS testing_settings (pump_id INT PRIMARY KEY, default_litres NUMERIC(8,3) NOT NULL DEFAULT 5);
+CREATE TABLE IF NOT EXISTS nozzle_shift_status (shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE, nozzle_id INT NOT NULL, status TEXT NOT NULL CHECK (status IN ('in_use','not_in_use')), reason TEXT, set_by TEXT, set_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (shift_id, nozzle_id));
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;
 CREATE TABLE IF NOT EXISTS device_pins (user_id INT NOT NULL REFERENCES pump_users(id) ON DELETE CASCADE, device_id TEXT NOT NULL, pin_hash TEXT NOT NULL, fails INT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, device_id));       -- a 4-digit PIN kept per person and per phone
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tally_signature TEXT;       -- the owner's finger signature when approving a shift
 CREATE TABLE IF NOT EXISTS reminders (
@@ -320,6 +326,20 @@ async function ensureSchema() {
   } catch { /* fall through and run the script */ }
   await query(SCHEMA);
   await query("INSERT INTO app_meta (k, v) VALUES ('schema', $1) ON CONFLICT (k) DO UPDATE SET v = EXCLUDED.v", [SCHEMA_ID]);
+  await migrateTesting().catch((e) => console.error('testing migration', e.message));
+}
+// Testing used to be recorded as credit given to customers named "MS Testing" / "HS Testing". Move those litres into the shifts' own testing figures (the built-in
+// petrol and diesel nozzles) and hide the customers. Runs once.
+export async function migrateTesting() {
+  if ((await query("SELECT 1 FROM app_meta WHERE k='testing-migrated-v1'")).rows[0]) return;
+  const custs = (await query("SELECT id, name FROM customers WHERE name ~* '^\\s*(ms|hs|hsd)\\s+testing\\s*$'")).rows;
+  for (const c of custs) {
+    const nozzle = /^\s*ms/i.test(c.name) ? 1 : 2;
+    const rows = (await query("SELECT shift_id, litres::float8 AS litres FROM ledger WHERE customer_id=$1 AND kind='debt' AND NOT voided AND shift_id IS NOT NULL AND litres > 0", [c.id])).rows;
+    for (const r of rows) await query("UPDATE shift_meters SET test_litres = test_litres + $3, test_is_default=false, test_changed_by='migration', test_changed_at=now() WHERE shift_id=$1 AND nozzle_id=$2", [r.shift_id, nozzle, r.litres]);
+    await query('UPDATE customers SET hidden=true WHERE id=$1', [c.id]);
+  }
+  await query("INSERT INTO app_meta (k, v) VALUES ('testing-migrated-v1', $1) ON CONFLICT (k) DO NOTHING", [String(custs.length)]);
 }
 export function init() {
   ready ||= ensureSchema().catch((e) => { ready = null; throw e; });

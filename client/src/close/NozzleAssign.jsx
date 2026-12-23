@@ -35,8 +35,10 @@ export default function NozzleAssign({ data, act, staff, subtitle, primary, goSt
   const [dragId, setDragId] = useState(null);
   const press = useRef(null);
 
-  const assigned = NOZZLES.filter((n) => who(n.id)).length;
-  const freeIds = NOZZLES.filter((n) => !who(n.id));
+  const unusedNow = (nid) => !!(data.meters.find((x) => x.nozzle_id === nid) || {}).not_in_use;        // marked "Not in use this shift"
+  const active = NOZZLES.filter((n) => !unusedNow(n.id));
+  const assigned = active.filter((n) => who(n.id)).length;
+  const freeIds = active.filter((n) => !who(n.id));
 
   // Give these nozzles to a person (or nobody) in one go, with one Undo that puts every one of them back
   async function give(ids, person) {
@@ -65,7 +67,7 @@ export default function NozzleAssign({ data, act, staff, subtitle, primary, goSt
   const Row = (n, m, side) => {
     const p = who(n.id), c = code(n, m.list), full = `${m.name}, ${tr('na.side' + side)}, ${n.label}`;
     const chip = <span className={'na-chip ' + (n.fuel === 'Petrol' ? 'p' : n.fuel === 'Diesel' ? 'd' : 'o')} aria-hidden>{c}</span>;
-    const person = p ? <span className="na-who"><Avatar p={p} /><span className="na-name">{first(p.name)}</span></span> : <span className="na-who na-empty"><span className="na-plus">+</span><span className="na-assign">{tr('na.assign')}</span></span>;
+    const person = unusedNow(n.id) ? <span className="na-who na-unused">{tr('unused.tag')}</span> : p ? <span className="na-who"><Avatar p={p} /><span className="na-name">{first(p.name)}</span></span> : <span className="na-who na-empty"><span className="na-plus">+</span><span className="na-assign">{tr('na.assign')}</span></span>;
     return (
       <button key={n.id} type="button" className={'na-row ' + (side === 'A' ? 'a' : 'b')} aria-label={`${full}: ${p ? p.name : tr('na.assign')}`} onClick={() => setSheet({ title: `${m.name} · ${tr('na.side' + side)} · ${n.label}`, ids: [n.id], current: p })} {...dnd([n.id])}>
         {side === 'A' ? <>{person}{chip}</> : <>{chip}{person}</>}
@@ -92,7 +94,7 @@ export default function NozzleAssign({ data, act, staff, subtitle, primary, goSt
   return (
     <div className="na">
       <div className="na-top">
-        <span className="muted na-prog">{tr('na.progress', { a: assigned, t: NOZZLES.length })}</span>
+        <span className="muted na-prog">{tr('na.progress', { a: assigned, t: active.length })}</span>
         <button type="button" className="na-pill" onClick={sameAsLast}>{tr('na.same')}</button>
       </div>
       {subtitle && <small className="muted na-sub">{subtitle}</small>}

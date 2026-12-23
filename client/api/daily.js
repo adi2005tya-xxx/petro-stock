@@ -13,7 +13,7 @@ export default async function handler(req, res) {
         SELECT l.id, l.customer_id, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.method, l.note,
                l.created_at, l.notified_at, c.name, c.phone, c.photo
         FROM ledger l JOIN customers c ON c.id = l.customer_id
-        WHERE NOT l.voided AND ${TODAY}
+        WHERE NOT l.voided AND NOT c.hidden AND ${TODAY}
         ORDER BY lower(c.name), l.created_at`)).rows;
       const bal = (await query(`
         SELECT l.customer_id, COALESCE(SUM(CASE WHEN l.kind='debt' THEN l.amount ELSE -l.amount END),0)::float8 AS balance

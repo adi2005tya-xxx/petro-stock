@@ -1,6 +1,7 @@
 import { fmtL, fmtR, fmtSigned, signClass, person } from './fmt.js';
 import MachinesTable from './MachinesTable.jsx';
 import { tr } from '../i18n.js';
+import { FUELS } from '../config.js';
 
 const when = (t) => (t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 
@@ -42,6 +43,7 @@ export default function ShiftReport({ s, tally, signoff }) {
       <section className="rsec"><h3>Meters</h3>
         {bad.length > 0 && <div className="warnbox bad" role="alert">{bad.map((m) => m.label).join(', ')}: closing is lower than opening. Fix the reading or mark a meter reset before confirming.</div>}
         <MachinesTable meters={s.meters} fuelTotals={s.fuelTotals} big />
+        {(s.meters || []).some((m) => m.test > 0) && <small className="muted">{tr('rep.testing')}: {FUELS.map((f) => [f, (s.meters || []).filter((m) => m.fuel === f).reduce((a, m) => a + (m.test || 0), 0)]).filter((x) => x[1] > 0).map(([f, l]) => `${f} ${fmtL(l)} L`).join(' · ')}</small>}
         {s.extras.items.length > 0 && (<>
           <h4>Additional sales</h4>
           <table className="rtbl"><tbody>{s.extras.items.map((x, i) => <tr key={i}><td>{x.item} <small className="muted">{x.worker || ''}</small></td><td>{fmtR(x.amount)}</td></tr>)}

@@ -589,3 +589,33 @@ body.kp-open{padding-bottom:300px}
 .na-person{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:96px;padding:10px 6px;border:1px solid var(--border);border-radius:14px;background:var(--surface);cursor:pointer;color:inherit}.na-person.on{border-color:var(--accent);background:var(--accent-soft)}
 .na-pname{font-size:14px;font-weight:600;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .na-menubtn{min-height:48px;border-radius:12px;border:1px solid var(--border);background:var(--surface);font-weight:600;cursor:pointer;color:inherit}.na-menubtn.danger{color:var(--danger-text,#B91C1C)}
+
+/* Testing: the step in Close shift and the defaults screen */
+.fcode.grey{background:var(--border);color:var(--text-muted)}
+.testcard{display:flex;flex-direction:column;gap:10px}
+.testbig{display:flex;align-items:baseline;gap:10px}.testbig b{font-size:34px}.testbig b span{font-size:16px;font-weight:600}.testbig small{color:var(--text-muted)}
+.testtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.testcard .tchips{display:flex;flex-wrap:wrap;gap:6px}.testcard .chip2.off{opacity:.65}
+.testrows,.tdefmach{display:flex;flex-direction:column;gap:8px}
+.trow,.tdefrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;padding:6px 8px;border:1.5px solid var(--border);border-radius:14px}
+.trow .trname,.tdefrow .trname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.trbox{display:flex;align-items:center;gap:4px}.trbox input{width:84px;text-align:right;font-size:18px;font-weight:700;padding:0 8px;min-height:48px;border:1.5px solid var(--border);border-radius:12px}
+.trow.chg,.tdefrow.chg{border-color:#d97706}.trow.chg .trbox input,.tdefrow.chg .trbox input{border-color:#d97706;background:color-mix(in srgb,#d97706 10%,var(--surface))}
+.trow.bad{border-color:var(--st-bad)}
+.trnote{grid-column:1/-1;color:#b45309;font-weight:600}.trnote.err{color:var(--st-bad)}
+.trmore{width:48px;height:48px;border-radius:50%;border:0;background:transparent;font-size:22px;color:var(--text-muted)}
+.trow.off,.tdefrow.off,.unusedrow{opacity:.7}
+.trow.off{grid-template-columns:auto minmax(0,1fr) auto}
+.tdefrow{grid-template-columns:auto minmax(0,1fr) auto}.tdefrow.off{grid-template-columns:auto minmax(0,1fr) auto}
+.tdeftop{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tdeftext{display:flex;flex-direction:column;gap:6px}
+.tdefbox{display:inline-flex;align-items:center;gap:4px}.tdefbox input{width:64px;text-align:right;font-weight:800;font-size:17px;min-height:44px;padding:0 8px;border:1.5px solid var(--border);border-radius:10px}
+.tdefamber{all:unset;cursor:pointer;color:#b45309;font-weight:600;font-size:13.5px;line-height:1.35;min-height:44px;display:flex;align-items:center}
+.testtot .kv.big{border-top:1px solid var(--border);padding-top:8px;font-size:17px}
+.meterrow.unusedrow{display:flex;align-items:center;gap:10px;padding:10px 4px}.unusedbtn{align-self:flex-start;margin:2px 0 8px}
+.na-unused{color:var(--text-muted);font-size:13px;font-weight:700}
+@media (max-width:700px){
+  .rpt960 .histtbl td[data-l="Testing"]{order:3}.rpt960 .histtbl td[data-l="Sold"]{order:4}.rpt960 .histtbl td[data-l="Rate"]{order:5}.rpt960 .histtbl td[data-l="Total"]{order:6}
+}
+.tdeftop{flex-direction:row!important}.tdeftop .switchrow{flex:none}
+.trow .trmore{grid-column:4;grid-row:1}.trow .trnote{grid-row:2}

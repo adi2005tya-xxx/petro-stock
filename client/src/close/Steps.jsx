@@ -16,6 +16,7 @@ import { shrinkJpeg } from './shrink.js';
 import AddDebt from '../pages/AddDebt.jsx';
 import { Person, shortName } from '../machine/MachineView.jsx';
 import { tr } from '../i18n.js';
+import { NotInUseSheet, codeOf } from './Testing.jsx';
 
 const Fuel = ({ f }) => <span className={'fuel ' + f}>{f}</span>;
 
@@ -134,6 +135,7 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
   const [scanning, setScanning] = useState(() => NOZZLES.every((n) => ((data.meters.find((x) => x.nozzle_id === n.id) || {}).closing ?? null) === null));     // opens by itself while no reading is in
   const refs = useRef([]);
   const nextRow = (i) => { if (i < NOZZLES.length - 1) refs.current[i + 1]?.focus(); else onAdvance?.(); };     // → on the keyboard: next meter, then next step
+  const [unusedFor, setUnusedFor] = useState(null);       // the nozzle being marked "Not in use this shift"
   const [pick, setPick] = useState(null);          // {reading, label}: scanned but the meter is unclear
   const [acks, setAcks] = useState({});
   const rates = data.shift.rates;
@@ -175,8 +177,12 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
           : <button className="scanstart" onClick={() => setScanning(true)}><Icon name="camera" size={34} /><b>{doneCount === NOZZLES.length ? 'Scan again' : 'Scan meters'}</b></button>}
       </div>
       <div className="card readings">
-        {NOZZLES.map((n, i) => <MeterRow key={n.id} index={i} total={NOZZLES.length} inputRef={(el) => (refs.current[i] = el)} onEnter={nextRow} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} onLocal={onLocal} shiftId={data.shift.id} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} />)}
+        {NOZZLES.map((n, i) => (m(n.id).not_in_use ? (
+          <div key={n.id} className="meterrow unusedrow"><span className="fcode sm grey">{codeOf(n)}</span><b>{n.label}</b><span className="badge">{tr('unused.tag')}</span>
+            <button type="button" className="linkbtn" onClick={() => act({ action: 'nozzle_status', nozzle_id: n.id, status: 'in_use' })}>{tr('unused.use')}</button></div>
+        ) : <div key={n.id}><MeterRow index={i} total={NOZZLES.length} inputRef={(el) => (refs.current[i] = el)} onEnter={nextRow} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} onLocal={onLocal} shiftId={data.shift.id} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} /><button type="button" className="linkbtn unusedbtn" onClick={() => setUnusedFor(n)}>{tr('unused.btn')}</button></div>))}
       </div>
+      {unusedFor && <NotInUseSheet n={unusedFor} act={act} onClose={() => setUnusedFor(null)} />}
       {pick && (
         <div className="modal"><div className="modalcard"><h3>Which meter?</h3>
           <p style={{ margin: 0 }}><b>{pick.reading}</b>{pick.label ? ` (tag ${pick.label})` : ''}</p>
@@ -339,29 +345,5 @@ export function LoadStep({ data, act, suggestions, onNoLoad }) {
   );
 }
 
-/* ---------- Testing: fuel taken out of a nozzle for testing and poured back. Counted as credit, not cash. The manager sets a default per nozzle. ---------- */
-export function TestingStep({ data, act }) {
-  const mt = (id) => data.meters.find((x) => x.nozzle_id === id) || {};
-  const [vals, setVals] = useState(() => Object.fromEntries(NOZZLES.map((n) => [n.id, mt(n.id).test_litres ? String(mt(n.id).test_litres) : ''])));
-  const [done, setDone] = useState(false);
-  const timers = useRef({}), pending = useRef({});
-  const send = (id, v) => act({ action: 'meter', nozzle_id: id, test_litres: v === '' ? 0 : Number(v) }, { quiet: true });
-  const change = (id, raw) => {
-    const v = raw.replace(/[^0-9.]/g, ''); setVals((p) => ({ ...p, [id]: v })); setDone(false); pending.current[id] = v;
-    clearTimeout(timers.current[id]); timers.current[id] = setTimeout(() => { delete pending.current[id]; send(id, v); }, 400);
-  };
-  useEffect(() => () => { Object.values(timers.current).forEach(clearTimeout); for (const [id, v] of Object.entries(pending.current)) send(Number(id), v); }, []);       // eslint-disable-line react-hooks/exhaustive-deps
-  const rate = data.shift.rates || {};
-  const litres = NOZZLES.reduce((a, n) => a + (Number(vals[n.id]) || 0), 0), amount = NOZZLES.reduce((a, n) => a + (Number(vals[n.id]) || 0) * (rate[n.fuel] || 0), 0);
-  async function makeDefault() { for (const n of NOZZLES) await act({ action: 'meter', nozzle_id: n.id, test_litres: Number(vals[n.id]) || 0, test_default: true }, { quiet: true }); setDone(true); }
-  return (
-    <>
-      <div className="card"><div className="step"><h3>{tr('test.title')}</h3></div><small className="muted">{tr('test.help')}</small></div>
-      <CrewGrid sp={[]} value={() => ''} onPick={() => {}} control={(z) => (
-        <span className="testin"><input inputMode="decimal" placeholder="0" aria-label={z.label} value={vals[z.key] ?? ''} onChange={(e) => change(Number(z.key), e.target.value)} /><small>L</small></span>)} />
-      <div className="card testsum"><b>{tr('test.total', { l: fmtL(litres), amt: fmtR(amount) })}</b>
-        <button type="button" className="ghost" onClick={makeDefault}>{tr('test.default')}</button>
-        {done && <small className="ok">{tr('test.defaultDone')}</small>}</div>
-    </>
-  );
-}
+/* ---------- Testing: see Testing.jsx ---------- */
+export { default as TestingStep } from './Testing.jsx';

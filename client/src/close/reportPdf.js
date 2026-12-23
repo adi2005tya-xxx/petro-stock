@@ -65,7 +65,7 @@ export async function makeCleanPdf(s0, meta = {}) {
   y += boxH + GAP;
 
   // ---- tables: a header row, 0.5 pt grey lines between rows, a black line above a total
-  function table({ head, body, right = [], widths, totals = [], subs = [], left = ML, rightMargin = ML, width }) {
+  function table({ head, body, right = [], widths, totals = [], subs = [], greyRows = [], left = ML, rightMargin = ML, width }) {
     autoTable(doc, {
       startY: y, head: [head], body, theme: 'plain', margin: { left, right: rightMargin, top: MT, bottom: H - LIMIT }, tableWidth: width || CW,
       styles: { font: F, fontSize: 9.5, textColor: INK, cellPadding: { top: 3.6, bottom: 3.6, left: 3, right: 3 }, lineWidth: 0, overflow: 'linebreak', valign: 'middle' },
@@ -75,6 +75,7 @@ export async function makeCleanPdf(s0, meta = {}) {
       didParseCell: (h) => {
         if (h.section === 'body' && (totals.includes(h.row.index) || subs.includes(h.row.index))) h.cell.styles.fontStyle = 'bold';
         if (h.section === 'head') h.cell.styles.halign = right.includes(h.column.index) ? 'right' : 'left';
+        if (h.section === 'body' && greyRows.includes(h.row.index)) h.cell.styles.textColor = LABEL;
         if (fonts && hasDeva && DEVA.test(h.cell.text.join(''))) h.cell.styles.font = 'NotoDeva';
       },
       didDrawCell: (h) => {
@@ -99,20 +100,24 @@ export async function makeCleanPdf(s0, meta = {}) {
     body: s.stock.map((t) => [t.label || t.fuel, t.dip != null ? Number(t.dip).toFixed(1) + ' cm' : '', t.litres != null ? lit1(t.litres) + ' L' : '']) }) + GAP;
 
   // ---- 4. meters (a "Total <fuel>" row when a fuel has two or more nozzles)
-  const mrows = [], subs = []; let sum = 0;
+  const mrows = [], subs = [], unusedRows = []; let sum = 0;
   for (const f of [...new Set(s.meters.map((m) => m.fuel))]) {
     const rows = s.meters.filter((m) => m.fuel === f);
     for (const m of rows) {
+      if (m.unused) { unusedRows.push(mrows.length); mrows.push([(m.machine_name ? m.machine_name + ' · ' : '') + m.label, 'Not in use', '—', '—', '—', '—', '—', '—']); continue; }
       const bad = m.opening != null && m.closing != null && m.closing < m.opening && !m.reset;
       const who = m.segments && m.segments.length > 1 ? m.segments.map((g) => g.name).join(' → ') : (m.worker || '–');
-      mrows.push([(m.machine_name ? m.machine_name + ' · ' : '') + m.label + (m.reset ? ' (meter reset)' : '') + (bad ? ' (closing lower than opening)' : ''), who, lit(m.opening), lit(m.closing), lit(m.litres), money(m.rate), money(m.amount)]);
+      mrows.push([(m.machine_name ? m.machine_name + ' · ' : '') + m.label + (m.reset ? ' (meter reset)' : '') + (bad ? ' (closing lower than opening)' : ''), who, lit(m.opening), lit(m.closing), m.test ? lit(m.test) : '—', lit(m.litres), money(m.rate), money(m.amount)]);
     }
     const ft = s.fuelTotals[f] || zero(); sum += Number(ft.amount) || 0;
-    if (rows.length >= 2) { subs.push(mrows.length); mrows.push([`Total ${f}`, '', '', '', lit(ft.litres), '', money(ft.amount)]); }
+    if (rows.length >= 2) { subs.push(mrows.length); mrows.push([`Total ${f}`, '', '', '', rows.reduce((a, m) => a + (m.test || 0), 0) ? lit(rows.reduce((a, m) => a + (m.test || 0), 0)) : '—', lit(ft.litres), '', money(ft.amount)]); }
   }
-  mrows.push(['Total', '', '', '', '', '', R + money(sum)]);
+  mrows.push(['Total', '', '', '', '', '', '', R + money(sum)]);
   heading('Meters');
-  y = table({ head: ['Nozzle', 'Salesperson', 'Opening', 'Closing', 'Sold (L)', 'Rate', 'Amount'], right: [1, 2, 3, 4, 5, 6], widths: [128, 88, 60, 60, 50, 44, CW - 430], totals: [mrows.length - 1], subs, body: mrows }) + GAP;
+  y = table({ head: ['Nozzle', 'Salesperson', 'Opening', 'Closing', 'Testing (L)', 'Sold (L)', 'Rate', 'Amount'], right: [1, 2, 3, 4, 5, 6, 7], widths: [98, 74, 62, 62, 58, 46, 40, CW - 440], totals: [mrows.length - 1], subs, greyRows: unusedRows, body: mrows }) + 6;
+  const testTot = ['Petrol', 'Diesel'].map((f) => [f, s.meters.filter((m) => m.fuel === f).reduce((a, m) => a + (m.test || 0), 0)]).filter((x) => x[1] > 0);
+  if (testTot.length) { text('Testing: ' + testTot.map(([f, l]) => `${f} ${lit(l)} L`).join('  ·  '), ML, y + 8, { size: 8.5, color: LABEL }); y += 12; }
+  y += GAP - 6;
 
   // ---- 5. credit (left) beside cash to collect (right)
   const gap = 8 * MM, LW = (CW - gap) * 0.43, RW = CW - gap - LW, RX = ML + LW + gap;

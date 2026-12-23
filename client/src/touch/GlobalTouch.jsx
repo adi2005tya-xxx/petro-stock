@@ -19,8 +19,11 @@ function Keypad({ el, onClose, onKeyboard }) {
   const [, tick] = useState(0);
   const orig = el.dataset.im || 'decimal', decimal = orig !== 'numeric' && !(el.type === 'number' && el.step === '1');
   useEffect(() => { const f = () => tick((n) => n + 1); el.addEventListener('input', f); return () => el.removeEventListener('input', f); }, [el]);
+  const fresh = useRef(true);                           // a box that already holds a number: the first digit typed replaces it
   const press = (k) => {
     haptic(6); let v = el.value || '';
+    if (fresh.current && k !== '⌫') v = '';
+    fresh.current = false;
     if (k === '⌫') v = v.slice(0, -1);
     else if (k === 'C') v = '';
     else if (k === '.') { if (!decimal || v.includes('.')) return; v = v === '' ? '0.' : v + '.'; }

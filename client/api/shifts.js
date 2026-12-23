@@ -3,7 +3,7 @@ import { useLayout } from './_lib/layout.js';
 import { authed } from './_lib/auth.js';
 import { NOZZLES, TANKS, FUELS, LAYOUT } from '../shared/pump.js';
 import { ccMeta, ccAdd, ccCancel, ccList } from './_lib/cashcount.js';
-import { loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, collectionsFor, currentShift, shiftAfter, DENOMS } from './_lib/shift.js';
+import { testingDefaults, loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, collectionsFor, currentShift, shiftAfter, DENOMS } from './_lib/shift.js';
 
 const fail = (res, msg, code = 400, extra = {}) => res.status(code).json({ error: msg, ...extra });
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -14,8 +14,8 @@ async function dashboard() {
   const rows = (q, p) => query(q, p).then((r) => r.rows);
   const lastP = rows(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, locked_at, tallied_at, summary FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`);
   const BAL = `SUM(CASE WHEN l.voided THEN 0 WHEN l.kind='debt' THEN l.amount ELSE -l.amount END)`;
-  const debtorsP = rows(`SELECT c.id, c.name, ${BAL}::float8 AS balance FROM customers c JOIN ledger l ON l.customer_id=c.id GROUP BY c.id, c.name HAVING ${BAL} > 0 ORDER BY balance DESC LIMIT 8`);
-  const owedP = rows(`SELECT COALESCE(SUM(b),0)::float8 AS total, count(*)::int AS people FROM (SELECT ${BAL} AS b FROM customers c JOIN ledger l ON l.customer_id=c.id GROUP BY c.id HAVING ${BAL} > 0) x`);
+  const debtorsP = rows(`SELECT c.id, c.name, ${BAL}::float8 AS balance FROM customers c JOIN ledger l ON l.customer_id=c.id WHERE NOT c.hidden GROUP BY c.id, c.name HAVING ${BAL} > 0 ORDER BY balance DESC LIMIT 8`);
+  const owedP = rows(`SELECT COALESCE(SUM(b),0)::float8 AS total, count(*)::int AS people FROM (SELECT ${BAL} AS b FROM customers c JOIN ledger l ON l.customer_id=c.id WHERE NOT c.hidden GROUP BY c.id HAVING ${BAL} > 0) x`);
   const parts = {
     to_tally: rows(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, summary->'totals' AS totals FROM shifts WHERE status='locked' AND tallied_at IS NULL ORDER BY shift_date DESC, shift_no DESC LIMIT 30`),
     trend: rows(`SELECT to_char(shift_date,'YYYY-MM-DD') AS date, shift_no, (summary->'totals'->>'sales')::float8 AS sales FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 14`),
@@ -172,12 +172,12 @@ export default async function handler(req, res) {
       try { sid = (await query('INSERT INTO shifts (shift_date, shift_no, rates, opened_by) VALUES ($1,$2,$3::jsonb,$4) RETURNING id', [date, no, JSON.stringify(info.rates), user.role])).rows[0].id; }
       catch (e) { if (e.code === '23505') return fail(res, 'That shift already exists', 409); throw e; }
       const prevCrew = ((await query(`SELECT next_crew FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0] || {}).next_crew;
-      const defTest = Object.fromEntries((await query('SELECT nozzle_id, litres::float8 AS litres FROM test_defaults')).rows.map((r) => [r.nozzle_id, r.litres]));
+      const td = await testingDefaults();
       for (const n of NOZZLES) {
         // default salesperson = whoever worked this nozzle in the same shift number last time
         const planned = prevCrew && prevCrew[n.id] ? Number(prevCrew[n.id]) : null;          // chosen when the last shift was closed
         const w = planned ? { worker_id: planned } : (await query(`SELECT m.worker_id FROM shift_meters m JOIN shifts x ON x.id = m.shift_id WHERE m.nozzle_id=$1 AND x.shift_no=$2 AND x.status='locked' AND m.worker_id IS NOT NULL ORDER BY x.shift_date DESC LIMIT 1`, [n.id, no])).rows[0];
-        await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening, opening_source, worker_id, test_litres) VALUES ($1,$2,$3,$4,$5,$6)', [sid, n.id, info.openings[n.id] ?? null, info.first ? 'assumed' : 'carried', w ? w.worker_id : null, defTest[n.id] || 0]);
+        await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening, opening_source, worker_id, test_litres) VALUES ($1,$2,$3,$4,$5,$6)', [sid, n.id, info.openings[n.id] ?? null, info.first ? 'assumed' : 'carried', w ? w.worker_id : null, no === 1 ? (td.nozzles[n.id] || 0) : 0]);
       }
       for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank, opening_litres, opening_source) VALUES ($1,$2,$3,$4)', [sid, t.id, info.opening_litres[t.id] ?? null, info.first ? 'assumed' : 'carried']);
       await audit(sid, 'start');
@@ -256,6 +256,36 @@ export default async function handler(req, res) {
         for (const n of NOZZLES) { const wid = Number((b.crew || {})[n.id]); if (wid && (await query('SELECT 1 FROM workers WHERE id=$1 AND active', [wid])).rows.length) crew[n.id] = wid; }
         await query('UPDATE shifts SET next_crew=$2::jsonb WHERE id=$1', [id, JSON.stringify(crew)]);
         await audit(id, 'next_crew', null, crew);
+        break;
+      }
+      case 'testing': {                                                    // the testing litres of this shift (Close shift > Testing > Change), several nozzles at once
+        const vals = b.values && typeof b.values === 'object' ? b.values : {}, td = await testingDefaults();
+        const cur = Object.fromEntries((await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.reset_reason, (st.status = 'not_in_use') AS unused FROM shift_meters m LEFT JOIN nozzle_shift_status st ON st.shift_id = m.shift_id AND st.nozzle_id = m.nozzle_id WHERE m.shift_id=$1`, [id])).rows.map((r) => [r.nozzle_id, r]));
+        const list = [];
+        for (const [k, v] of Object.entries(vals)) {
+          const nid = Number(k), n = NOZZLES.find((x) => x.id === nid); if (!n) return fail(res, 'Unknown nozzle');
+          const l = numOrNull(v); if (l === null || Number.isNaN(l) || l < 0 || l > 1000) return fail(res, `${n.label}: enter the testing litres (0 to 1000)`);
+          const c = cur[nid] || {};
+          if (c.unused && l > 0) return fail(res, `${n.label} is not in use this shift`);
+          if (c.opening != null && c.closing != null && !c.reset_reason && l > c.closing - c.opening + 1e-9) return fail(res, `${n.label}: testing is more than the litres through the meter`);
+          list.push([nid, l]);
+        }
+        for (const [nid, l] of list) await query('UPDATE shift_meters SET test_litres=$3, test_is_default=$4, test_changed_by=$5, test_changed_at=now() WHERE shift_id=$1 AND nozzle_id=$2', [id, nid, l, Math.abs(l - (td.nozzles[nid] ?? 0)) < 1e-9, user.name || user.role]);
+        await audit(id, 'testing', null, vals);
+        break;
+      }
+      case 'nozzle_status': {                                              // "Not in use this shift": no reading, no testing, no salesperson needed
+        const nid = Number(b.nozzle_id); if (!NOZZLES.some((n) => n.id === nid)) return fail(res, 'Unknown nozzle');
+        if (b.status === 'not_in_use') {
+          const reason = ['repair', 'no_stock', 'no_staff', 'other'].includes(b.reason) ? b.reason : null;
+          await query("INSERT INTO nozzle_shift_status (shift_id, nozzle_id, status, reason, set_by) VALUES ($1,$2,'not_in_use',$3,$4) ON CONFLICT (shift_id, nozzle_id) DO UPDATE SET status='not_in_use', reason=$3, set_by=$4, set_at=now()", [id, nid, reason, user.name || user.role]);
+          await query('UPDATE shift_meters SET closing=opening, test_litres=0, test_is_default=false, worker_id=NULL, reset_reason=NULL WHERE shift_id=$1 AND nozzle_id=$2', [id, nid]);
+        } else {
+          await query('DELETE FROM nozzle_shift_status WHERE shift_id=$1 AND nozzle_id=$2', [id, nid]);
+          const td = await testingDefaults();
+          await query('UPDATE shift_meters SET closing=CASE WHEN closing = opening THEN NULL ELSE closing END, test_litres=$3, test_is_default=true WHERE shift_id=$1 AND nozzle_id=$2', [id, nid, sh.shift_no === 1 ? (td.nozzles[nid] || 0) : 0]);
+        }
+        await audit(id, 'nozzle_status', b.reason || null, { nozzle_id: nid, status: b.status });
         break;
       }
       case 'meter': {

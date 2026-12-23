@@ -23,19 +23,19 @@ const netSale = (p, f) => Math.round(((p.fuel_totals[f].amount || 0) - ((p.debt 
 
 // cash the owner took from creditors: kept out of the manager's list
 const ownerPay = (e) => e.kind === 'payment' && e.by_role === 'owner';
-const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Fuel load', 'Salesperson', 'Testing', 'Credit', 'Other sales', 'Next workers', 'Report'];
+const STEPS = ['Prices', 'Dip & stock', 'Meters', 'Testing', 'Fuel load', 'Salesperson', 'Credit', 'Other sales', 'Next workers', 'Report'];
 // plain words for each step: a title and one sentence on what to do
-const STEP_NEXT = ['Prices', 'Dips', 'Meters', 'Fuel load', 'Salesperson', 'Testing', 'Credit', 'Other sales', 'Workers', 'Report'];
-const STEP_TITLE = ['Fuel prices', 'Tank dip', 'Meter readings', 'Fuel delivery', 'Who sold', 'Testing', 'Credit entries', 'Other sales', 'Next shift workers', 'Check and close'];
-const STEP_DO = ['Check the price of petrol and diesel. Tap Confirm if it is correct.', 'Type the dip (in cm) of each tank.', 'Type the closing reading for each meter, or scan it with the camera.', 'The stock went up. Confirm the tanker quantity, or say there was none.', 'Choose who was on each meter.', 'Fuel taken out for testing on each nozzle. It is counted as credit.', 'Check each credit entry and tap Confirm.', 'Add oil or other things sold, if any.', 'Choose who works the next shift.', 'Look at the totals and close the shift.'];
+const STEP_NEXT = ['Prices', 'Dips', 'Meters', 'Testing', 'Fuel load', 'Salesperson', 'Credit', 'Other sales', 'Workers', 'Report'];
+const STEP_TITLE = ['Fuel prices', 'Tank dip', 'Meter readings', 'Testing', 'Fuel delivery', 'Who sold', 'Credit entries', 'Other sales', 'Next shift workers', 'Check and close'];
+const STEP_DO = ['Check the price of petrol and diesel. Tap Confirm if it is correct.', 'Type the dip (in cm) of each tank.', 'Type the closing reading for each meter, or scan it with the camera.', 'Fuel taken out for testing on each nozzle. It is counted as credit.', 'The stock went up. Confirm the tanker quantity, or say there was none.', 'Choose who was on each meter.', 'Check each credit entry and tap Confirm.', 'Add oil or other things sold, if any.', 'Choose who works the next shift.', 'Look at the totals and close the shift.'];
 
 // The first step that still needs work (so "Continue" opens where you left off)
 function firstIncomplete(d) {
   if (!d.shift.prices_confirmed) return 0;
   if (d.dips.some((x) => x.litres == null || x.opening_litres == null)) return 1;
   if (d.meters.some((m) => m.opening == null || m.closing == null)) return 2;
-  if (loadSuggestions(d).length) return 3;
-  if (d.meters.some((m) => !m.worker_id)) return 4;
+  if (loadSuggestions(d).length) return 4;
+  if (d.meters.some((m) => !m.not_in_use && !m.worker_id)) return 5;
   if (d.entries.some((e) => !e.confirmed && !ownerPay(e))) return 6;
   return 8;
 }
@@ -84,7 +84,7 @@ export default function Close({ role, goTab, autoContinue, backTab }) {
           <h3>Close a shift</h3>
           <div className="row">
             <label className="lbl">Date<input type="date" value={so.date} onChange={(e) => setStartOpts({ ...startOpts, date: e.target.value })} /></label>
-            <label className="lbl">Shift<select value={so.no} onChange={(e) => setStartOpts({ ...startOpts, no: Number(e.target.value) })}><option value={1}>Shift 1</option><option value={2}>Shift 2</option></select></label>
+            <label className="lbl">Shift<select value={so.no} onChange={(e) => setStartOpts({ ...startOpts, no: Number(e.target.value) })}>{Array.from({ length: LAYOUT.shifts }, (_, i) => <option key={i + 1} value={i + 1}>Shift {i + 1}</option>)}</select></label>
           </div>
           <button className="primary big" disabled={busy} onClick={start}>{busy ? 'Starting…' : 'Start closing this shift'}</button>
         </div>)}
@@ -143,7 +143,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   // "Fuel load" only appears when a tank's stock rose more than the sales explain; "Other sales" can be switched off
   const [noLoad, setNoLoad] = useState([]);
   const loads = loadSuggestions(data).filter((t) => !noLoad.includes(t.tank));
-  const skipped = (i) => (i === 3 && loads.length === 0 && stepRef.current !== 3) || i === 7;
+  const skipped = (i) => (i === 4 && loads.length === 0 && stepRef.current !== 4) || i === 7;
   const nxt = (s) => { let n = s + 1; while (n < STEPS.length - 1 && skipped(n)) n++; return n; };
   const prv = (s) => { let n = s - 1; while (n > 0 && skipped(n)) n--; return n; };
 
@@ -165,13 +165,13 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const stepRef = useRef(step); stepRef.current = step;
   const priceFn = useRef(null);                        // set by the price step: confirms (or saves the changed) prices
   const okRef = useRef(false);
-  const nc = data.shift.next_crew || {}, crewSet = data.meters.every((m) => nc[m.nozzle_id]);       // the next shift's people are set (they default to the current ones)
+  const nc = data.shift.next_crew || {}, crewSet = data.meters.every((m) => m.not_in_use || nc[m.nozzle_id]);       // the next shift's people are set (they default to the current ones)
   const dipsSaved = data.dips.every((x) => x.litres != null && x.opening_litres != null);
-  const crewDone = data.meters.every((m) => m.worker_id), entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
+  const crewDone = data.meters.every((m) => m.not_in_use || m.worker_id), entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
   // `ready` lights the Next button the moment the last value is typed; `ok` is true once everything is saved, and only then does the step change
-  const ready = [true, dipState.ready || dipsSaved, meterState.ready, loads.length === 0, crewDone, true, entriesDone, true, crewSet, true][step];
-  const ok = [true, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, loads.length === 0, crewDone, true, entriesDone, true, crewSet, true][step];
-  const hint = ['Confirm prices', 'Enter the tank readings', 'Enter readings', 'Confirm the fuel load', 'Choose salesperson', '', 'Confirm entries', '', 'Choose the next workers', ''][step];
+  const ready = [true, dipState.ready || dipsSaved, meterState.ready, true, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
+  const ok = [true, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, true, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
+  const hint = ['Confirm prices', 'Enter the tank readings', 'Enter readings', '', 'Confirm the fuel load', 'Choose salesperson', 'Confirm entries', '', 'Choose the next workers', ''][step];
 
   okRef.current = ok;
   // The keyboard's → / Enter key: go to the next step as soon as this step is complete (it waits a moment for the last value to be saved).
@@ -205,9 +205,9 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       {step === 0 && <PriceStep data={data} act={act} bind={(f) => { priceFn.current = f; }} />}
       {step === 1 && <TankReading data={data} act={act} onAdvance={advance} onReady={setDip} />}
       {step === 2 && <MeterStep data={data} act={act} onReady={setMeter} onAdvance={advance} />}
-      {step === 3 && <LoadStep data={data} act={act} suggestions={loads} onNoLoad={(tank) => setNoLoad((x) => [...x, tank])} />}
-      {step === 4 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
-      {step === 5 && <TestingStep data={data} act={act} />}
+      {step === 3 && <TestingStep data={data} act={act} />}
+      {step === 4 && <LoadStep data={data} act={act} suggestions={loads} onNoLoad={(tank) => setNoLoad((x) => [...x, tank])} />}
+      {step === 5 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
       {step === 6 && <DebtStep data={data} act={act} role={role} reload={reload} />}
       {step === 7 && <ExtrasStep data={data} act={act} workers={workers} />}
       {step === 8 && <NextCrew data={data} act={act} workers={workers} />}

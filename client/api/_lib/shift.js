@@ -29,11 +29,18 @@ export async function nextInfo() {
   return out;
 }
 
+// the usual testing litres: one value for the pump, and a value for any nozzle that differs
+export async function testingDefaults() {
+  const def = (await query('SELECT default_litres::float8 AS d FROM testing_settings ORDER BY pump_id LIMIT 1')).rows[0];
+  const d = def ? def.d : 5, per = {};
+  for (const r of (await query('SELECT nozzle_id, litres::float8 AS litres FROM test_defaults')).rows) per[r.nozzle_id] = r.litres;
+  return { default_litres: d, nozzles: Object.fromEntries(NOZZLES.map((n) => [n.id, per[n.id] ?? d])) };
+}
 export async function loadShift(id) {
   const s = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE id=$1`, [id])).rows[0];
   if (!s) return null;
-  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.test_litres::float8 AS test_litres, m.source, m.opening_source, m.reset_reason, m.reset_by, (m.photo IS NOT NULL) AS has_photo, w.name AS worker
-    FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id])).rows;
+  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.test_litres::float8 AS test_litres, m.test_is_default, (st.status = 'not_in_use') AS not_in_use, st.reason AS unused_reason, m.source, m.opening_source, m.reset_reason, m.reset_by, (m.photo IS NOT NULL) AS has_photo, w.name AS worker
+    FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id LEFT JOIN nozzle_shift_status st ON st.shift_id = m.shift_id AND st.nozzle_id = m.nozzle_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id])).rows;
   const dips = (await query(`SELECT tank, dip::float8 AS dip, litres::float8 AS litres, opening_litres::float8 AS opening_litres, source, opening_source FROM shift_dips WHERE shift_id=$1 ORDER BY tank`, [id])).rows;
   const receipts = (await query(`SELECT id, tank, litres::float8 AS litres, note FROM shift_receipts WHERE shift_id=$1 ORDER BY id`, [id])).rows;
   const extras = (await query(`SELECT e.id, e.item, e.amount::float8 AS amount, e.worker_id, w.name AS worker
@@ -42,7 +49,7 @@ export async function loadShift(id) {
   const entries = (await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.method, l.note,
       l.by_role, l.by_name, l.created_at, (l.shift_id = $1 AND l.confirmed_at IS NOT NULL) AS confirmed, (l.notified_at IS NOT NULL) AS notified, (l.edited_at IS NOT NULL) AS edited
     FROM ledger l JOIN customers c ON c.id = l.customer_id
-    WHERE NOT l.voided AND ${where} ORDER BY l.created_at, l.id`, [id])).rows;
+    WHERE NOT l.voided AND NOT c.hidden AND ${where} ORDER BY l.created_at, l.id`, [id])).rows;
   const prev = await nextInfoBefore(s);
   const tank_avg = await tankAverages(s);
   const data = { shift: s, meters, dips, receipts, extras, entries };
@@ -53,7 +60,8 @@ export async function loadShift(id) {
     const rows = (await query(`SELECT m.nozzle_id, m.worker_id FROM shift_meters m WHERE m.worker_id IS NOT NULL AND m.shift_id = (SELECT id FROM shifts WHERE status='locked' AND (shift_date, shift_no) < ($1::date, $2::int) ORDER BY shift_date DESC, shift_no DESC LIMIT 1)`, [s.shift_date, s.shift_no]).catch(() => ({ rows: [] }))).rows;
     for (const r of rows) prev_crew[r.nozzle_id] = r.worker_id;
   }
-  return { ...data, prev_crew, prev_litres: prev, tank_avg, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
+  const testing = { due: s.shift_no === 1, ...(await testingDefaults()) };
+  return { ...data, testing, prev_crew, prev_litres: prev, tank_avg, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
 }
 
 // The owner's cash count for a closed shift: what each worker needed to hand in (from the closed summary) and what the owner counted.
@@ -127,9 +135,11 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
   const rows = NOZZLES.map((n) => {
     const m = meters.find((x) => x.nozzle_id === n.id) || {};
     const ok = m.closing != null && m.opening != null;
-    const litres = ok ? (m.reset_reason && m.closing < m.opening ? r3(m.closing) : r3(m.closing - m.opening)) : null;       // a reset meter counts again from zero
-    const test = Number(m.test_litres) || 0;
-    return { nozzle_id: n.id, label: n.label, machine_name: n.machine_name || null, fuel: n.fuel, tank: n.tank, test, test_amount: r2(test * rates[n.fuel]), opening: m.opening ?? null, closing: m.closing ?? null, litres,
+    const unused = !!m.not_in_use;
+    const through = ok ? (m.reset_reason && m.closing < m.opening ? r3(m.closing) : r3(m.closing - m.opening)) : null;       // litres through the meter (a reset meter counts again from zero)
+    const test = unused ? 0 : Math.min(Number(m.test_litres) || 0, through == null ? Infinity : through);
+    const litres = through === null ? null : r3(through - test);                                                           // sold
+    return { nozzle_id: n.id, label: n.label, machine_name: n.machine_name || null, fuel: n.fuel, tank: n.tank, test, unused, through, opening: m.opening ?? null, closing: m.closing ?? null, litres,
       rate: rates[n.fuel], amount: litres === null ? null : r2(litres * rates[n.fuel]), worker_id: m.worker_id ?? null, worker: m.worker ?? null, source: m.source ?? null, reset: m.reset_reason || null, has_photo: !!m.has_photo, opening_assumed: m.opening_source === 'assumed' };
   });
   const fuelTotals = {};
@@ -174,16 +184,11 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
     const L = sum(rs, (r) => r.litres);
     for (const r of rs) {
       const w = W(r.worker_id, r.worker); w.fuel += r.amount;
-      w.credit += (L > 0 ? (debt[f].amount * r.litres) / L : rs.length ? debt[f].amount / rs.length : 0) + (r.test_amount || 0);
+      w.credit += L > 0 ? (debt[f].amount * r.litres) / L : rs.length ? debt[f].amount / rs.length : 0;
     }
   }
   for (const e of extras) W(e.worker_id, e.worker).extras += e.amount;
   const workers = [...wmap.values()].map((w) => ({ worker_id: w.worker_id, name: w.name, fuel: r2(w.fuel), extras: r2(w.extras), sales: r2(w.fuel + w.extras), credit: r2(w.credit), collection: r2(w.fuel + w.extras - w.credit) }));
-  // fuel taken for testing is assumed to be credit: it shows in the credit list as "Testing" and is not cash to collect
-  for (const r of rows.filter((x) => x.test > 0)) {
-    debt[r.fuel].litres = r3(debt[r.fuel].litres + r.test); debt[r.fuel].amount = r2(debt[r.fuel].amount + r.test_amount); debt.total = r2(debt.total + r.test_amount);
-    debt.entries.push({ name: 'Testing', fuel: r.fuel, litres: r.test, amount: r.test_amount, by: null, testing: true, label: r.label });
-  }
   const extrasTotal = r2(sum(extras, (e) => e.amount));
   const fuel = r2(sum(FUELS, (f) => fuelTotals[f].amount));
   const sales = r2(fuel + extrasTotal);
@@ -199,6 +204,8 @@ export function lockProblems(data) {
   if (!shift.prices_confirmed) p.push('Confirm the prices');
   for (const n of NOZZLES) {
     const m = meters.find((x) => x.nozzle_id === n.id) || {};
+    if (m.not_in_use) continue;
+    if (m.opening != null && m.closing != null && Number(m.test_litres) > m.closing - m.opening + 1e-9 && !m.reset_reason) p.push(`${n.label}: testing is more than the litres through the meter`);
     if (m.opening == null) p.push(`${n.label}: opening reading is missing`);
     if (m.closing == null) p.push(`${n.label}: closing reading is missing`);
     else if (m.opening != null && m.closing < m.opening && !m.reset_reason) p.push(`${n.label}: closing is lower than opening`);
