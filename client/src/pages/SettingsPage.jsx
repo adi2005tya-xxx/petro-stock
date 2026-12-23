@@ -4,9 +4,26 @@ import { ThemeSwitch, ComfortSwitch } from '../themeMode.jsx';
 import { toast } from '../ui.jsx';
 import Templates from '../owner/Templates.jsx';
 import StaffMessageSettings from '../owner/StaffMessageSettings.jsx';
+import { tr } from '../i18n.js';
 
 // Settings: appearance, the owner's team (add managers and salespeople), and sign out
 const KIND = { manager: 'Manager', worker: 'Salesperson', owner: 'Owner' };
+
+
+// Each settings group is a closed row with a title; tapping it opens it (only the groups you open are shown)
+function Fold({ icon, title, hint, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className={'card fold' + (open ? ' open' : '')}>
+      <button type="button" className="foldhead" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="foldicon" aria-hidden>{icon}</span>
+        <span className="foldtitle"><b>{title}</b>{hint && <small>{hint}</small>}</span>
+        <span className="foldchev" aria-hidden>▾</span>
+      </button>
+      {open && <div className="foldbody">{children}</div>}
+    </section>
+  );
+}
 
 const ACT = { unlock: 'Report edited', meter_reset: 'Meter reset' };
 function Changes() {
@@ -90,14 +107,15 @@ function Team() {
 }
 
 export default function SettingsPage({ role }) {
+  const owner = role === 'owner';
   return (
     <>
-      <div className="card"><h3>Appearance</h3><ThemeSwitch /><ComfortSwitch /></div>
-      {role === 'owner' && <StaffMessageSettings />}
-      {role === 'owner' && <Templates />}
-      {role === 'owner' && <Team />}
-      {role === 'owner' && <Changes />}
-      {role === 'owner' && <Readings />}
+      <Fold icon="🎨" title="Appearance" hint="Theme and text size"><div className="card"><ThemeSwitch /><ComfortSwitch /></div></Fold>
+      {owner && <Fold icon="💬" title={tr('staffmsg.title')} hint={tr('staffmsg.sub')}><StaffMessageSettings /></Fold>}
+      {owner && <Fold icon="📨" title={tr('tpl.title')} hint={tr('tpl.sub')}><Templates /></Fold>}
+      {owner && <Fold icon="👥" title="Team" hint="Add managers and salespeople, new passwords, switch off"><Team /></Fold>}
+      {owner && <Fold icon="🕘" title="Change history" hint="Reports edited and meters reset"><Changes /></Fold>}
+      {owner && <Fold icon="⛽" title="Past meter readings" hint="Closing readings with the scanner photo"><Readings /></Fold>}
       <div className="card"><h3>Account</h3><button type="button" data-testid="sign-out" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button></div>
     </>
   );

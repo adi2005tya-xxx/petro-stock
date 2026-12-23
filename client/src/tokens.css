@@ -512,3 +512,24 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .tkp-act.one{grid-template-columns:1fr}
 body.kp-open{padding-bottom:300px}
 @media (min-width:1024px){body.kp-open{padding-bottom:0}}
+
+/* Settings: each group is a closed row that opens when tapped */
+.fold{padding:0;overflow:hidden}
+.foldhead{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;background:transparent;border:0;border-radius:0;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.foldicon{display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:12px;background:var(--accent-soft);font-size:18px;flex:none}
+.foldtitle{display:flex;flex-direction:column;min-width:0;flex:1}.foldtitle b{font-size:16px}
+.foldtitle small{color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foldchev{transition:transform .18s;color:var(--text-muted);font-size:18px}.fold.open .foldchev{transform:rotate(180deg)}
+.foldbody{padding:4px 14px 16px;border-top:1px solid var(--border)}
+.foldbody>.card,.foldbody>section.card,.foldbody>div.card{border:0;box-shadow:none;background:transparent;padding:10px 0 0}
+.foldbody>.card>h3:first-child,.foldbody>section.card>h3:first-child{display:none}
+.foldbody>.card>h3:first-child+small,.foldbody>section.card>h3:first-child+small{display:none}
+/* Message templates: framed groups */
+.tplseg{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tplseg button{padding:10px}
+.tplframe{border:1px solid var(--border);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.tpledit{display:flex;flex-direction:column;gap:12px}
+.tpl .aibox.tplframe{border-style:dashed}
+.tplrow{box-shadow:0 1px 0 color-mix(in srgb,var(--text) 4%,transparent)}
+.wabg{background:#E7DFD3;border-radius:12px;padding:12px}:root[data-theme="dark"] .wabg{background:#1d2a26}
+.tplprev.wabubble{background:#DCF8C6;color:#111;border:0;border-radius:4px 14px 14px 14px;max-width:92%;box-shadow:0 1px 1px rgba(0,0,0,.15)}
+.tplact{flex-wrap:nowrap;flex:none}.tplact button{white-space:nowrap}
