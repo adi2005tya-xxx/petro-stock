@@ -87,7 +87,7 @@ export default async function handler(req, res) {
         }
         const doneN = Math.min(Math.max(parseInt(req.query.done, 10) || 10, 1), 200);
         const doneTotal = (await query(`SELECT count(*)::int AS n FROM shifts WHERE status='locked' AND tallied_at IS NOT NULL`)).rows[0].n;
-        const closedInfo = (w) => ({ sales: w.summary && w.summary.totals ? w.summary.totals.sales : null, locked_at: w.locked_at, locked_by: w.locked_by, tallied_at: w.tallied_at, tallied_by: w.tallied_by, crew: ((w.summary && w.summary.meters) || []).map((m) => ({ nozzle_id: m.nozzle_id, fuel: m.fuel, name: m.worker || null })) });
+        const closedInfo = (w) => ({ sales: w.summary && w.summary.totals ? w.summary.totals.sales : null, petrol_l: w.summary && w.summary.fuelTotals && w.summary.fuelTotals.Petrol ? w.summary.fuelTotals.Petrol.litres : null, diesel_l: w.summary && w.summary.fuelTotals && w.summary.fuelTotals.Diesel ? w.summary.fuelTotals.Diesel.litres : null, locked_at: w.locked_at, locked_by: w.locked_by, tallied_at: w.tallied_at, tallied_by: w.tallied_by, crew: ((w.summary && w.summary.meters) || []).map((m) => ({ nozzle_id: m.nozzle_id, fuel: m.fuel, name: m.worker || null })) });
         const out = [];
         // completed shifts (faded, below the pending ones)
         for (const w of (await query(`SELECT id, to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, summary, locked_at, locked_by, tallied_at, tallied_by FROM (SELECT * FROM shifts WHERE status='locked' AND tallied_at IS NOT NULL ORDER BY shift_date DESC, shift_no DESC LIMIT ${doneN}) x ORDER BY shift_date DESC, shift_no DESC`)).rows) {

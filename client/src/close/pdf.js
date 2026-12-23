@@ -288,7 +288,8 @@ export async function downloadShiftPdf(s, meta) {
   try {
     const { makeCleanPdf } = await import('./reportPdf.js');
     const doc = await makeCleanPdf(s, meta);
-    doc.save(`shift-report-${s.shift.date}-shift${s.shift.no}.pdf`);
+    const sh = s.shift || (meta && meta.shift) || {};
+    doc.save(`shift-report-${sh.date || 'shift'}-shift${sh.no || ''}.pdf`);
   } catch (e) {
     // a tab left open across an update asks for files that no longer exist: say so, then load the new version (once)
     if (STALE.test(String((e && e.message) || e))) {

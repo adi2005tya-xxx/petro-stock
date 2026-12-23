@@ -450,3 +450,17 @@ button.mv-noz{cursor:pointer}.mv-noz.sel{outline:2px solid var(--primary);outlin
 .pinpad{display:flex;flex-direction:column;align-items:center;gap:12px}.pintitle{font-size:20px}
 .pindots{display:flex;gap:16px;margin:4px 0}.pindots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--text-muted)}.pindots i.on{background:var(--primary);border-color:var(--primary)}
 .pinkeys{display:grid;grid-template-columns:repeat(3,76px);gap:12px;justify-content:center}.pinkeys button{height:68px;border-radius:50%;font-size:28px;font-weight:600;background:var(--surface-2,var(--surface));border:1px solid var(--border);color:var(--text);padding:0}
+
+/* Shifts list: date and shift, petrol L, diesel L, sales, download, open arrow */
+.shiftrow{display:grid;grid-template-columns:minmax(0,1fr) 52px 52px;align-items:center;gap:6px;padding:6px 8px 6px 0}
+.shiftrow .shifthead{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:10px;align-items:center;padding:8px 12px;min-height:56px}
+.sh-col{display:flex;flex-direction:column;text-align:right}.sh-col small{color:var(--text-muted);font-size:12px}.sh-col b{font-size:15px;font-variant-numeric:tabular-nums}.sh-col.sales b{font-size:16px}
+.sh-btn{width:48px;height:48px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:22px;padding:0;display:grid;place-items:center}
+@media (max-width:640px){.shiftrow{grid-template-columns:minmax(0,1fr) 48px 48px;gap:4px}.shiftrow .shifthead{grid-template-columns:1fr 1fr;row-gap:6px}.shiftrow .sh-main{grid-column:1/-1}.sh-col{text-align:left}}
+.shiftcard.open>.shiftrow{border-bottom:1px solid var(--border)}
+.doneban{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:16px;border:2px solid var(--st-ok);background:var(--st-ok-bg,var(--accent-soft));color:var(--text)}
+.doneban b{font-size:18px}
+/* Net sale: Petrol, Diesel and the total one below the other */
+.dnet .tiles{grid-template-columns:1fr!important;gap:8px}
+.dnet .tile{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;padding:12px 14px}
+.dnet .tile>small:first-child{grid-column:1;grid-row:1}.dnet .tile>b{grid-column:2;grid-row:1/3;font-size:26px}.dnet .tile>small:last-child{grid-column:1;grid-row:2}

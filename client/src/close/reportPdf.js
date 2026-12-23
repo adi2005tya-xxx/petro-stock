@@ -11,7 +11,16 @@ const rs = (n) => (n === null || n === undefined ? '' : 'Rs. ' + num(n));
 const when = (t) => (t ? new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const GREY = 120, LINE = 200;
 
-export async function makeCleanPdf(s, meta = {}) {
+// Shifts closed by older versions of the app can lack some parts of the summary: fill in what is missing so the PDF can always be made
+const zero = () => ({ litres: 0, amount: 0 });
+function complete(s, meta) {
+  const t = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  return { ...s, shift: s.shift || meta.shift || { date: t, no: '' }, totals: { sales: 0, debt: 0, fuel: 0, extras: 0, ...(s.totals || {}) },
+    fuelTotals: { Petrol: zero(), Diesel: zero(), ...(s.fuelTotals || {}) }, stock: s.stock || [], meters: s.meters || [], workers: s.workers || [],
+    extras: { items: [], total: 0, ...(s.extras || {}) }, debt: { customers: [], Petrol: zero(), Diesel: zero(), total: 0, ...(s.debt || {}) } };
+}
+export async function makeCleanPdf(s0, meta = {}) {
+  const s = complete(s0, meta);
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 15 * MM, CW = W - 2 * M;

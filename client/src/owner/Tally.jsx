@@ -4,6 +4,7 @@ import { fmtR, fmtSigned, signClass } from '../close/fmt.js';
 import ShiftReport, { badMeters } from '../close/Report.jsx';
 import { downloadShiftPdf, preloadPdf } from '../close/pdf.js';
 import { useSettings, pumpName } from '../settings.js';
+import { toast } from '../ui.jsx';
 import { leftLogo } from '../../shared/brand.js';
 import { ShiftTag } from '../components.jsx';
 import RangeDownload from './RangeDownload.jsx';
@@ -22,11 +23,12 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   const loadFull = () => (s.id ? api('shifts?id=' + s.id).then(setFull).catch((e) => setErr(e.message)) : Promise.resolve());
   useEffect(() => { setFull(null); loadFull(); }, [s.id]);       // eslint-disable-line react-hooks/exhaustive-deps
   async function post(body) { setErr(''); setBusy(true); try { const r = await api('shifts', { method: 'POST', body }); setBusy(false); return r; } catch (e) { setErr(e.message); setBusy(false); return null; } }
-  const done = s.status === 'tallied';
+  const [justDone, setJustDone] = useState(false);
+  const done = s.status === 'tallied' || justDone;
   const blocked = !!full && badMeters(full.summary).length > 0;
   useEffect(() => { preloadPdf(); }, []);                      // the PDF library is fetched while the report is read, not when the button is pressed
   const [sig, setSig] = useState(null);
-  async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true, signature: sig })) { await reload(); window.scrollTo({ top: 0 }); onBack?.(); } }
+  async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true, signature: sig })) { await loadFull(); setJustDone(true); window.scrollTo({ top: 0 }); } }
   // The owner can correct a report at any time: a confirmed shift is reopened first, then it is unlocked (with a reason, kept in the history) and opens in the editor
   async function editReport() {
     const reason = window.prompt('Why are you changing this report? (kept in the history)'); if (!reason) return;
@@ -35,18 +37,19 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   }
   async function pdf() {
     setPdfBusy(true); setErr('');
-    try { await downloadShiftPdf(full.summary, { signature: full.tally && full.tally.signature, lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null }); }
+    try { await downloadShiftPdf(full.summary, { signature: full.tally && full.tally.signature, lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, confirmedBy: s.tallied_by || (full.tally && full.tally.tallied_by), confirmedAt: s.tallied_at || (full.tally && full.tally.tallied_at), pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null }); }
     catch (e) { setErr('Could not make the PDF: ' + e.message); }
     setPdfBusy(false);
   }
   return (
     <div className="shiftbody">
       {err && <div className="warnbox bad">{err}</div>}
+      {justDone && <div className="doneban" role="status" data-testid="confirmed-banner"><b>✓ {tr('tally.confirmed')}</b><div className="row"><button type="button" className="primary big" disabled={!full || pdfBusy} data-testid="download-confirmed" onClick={pdf}>{pdfBusy ? tr('tally.making') : '⬇ ' + tr('tally.download')}</button><button type="button" className="big" onClick={async () => { await reload(); onBack?.(); }}>{tr('touch.done')}</button></div></div>}
       <div className="subcard reportcard">
         <div className="step"><h4 style={{ margin: 0 }}>Shift report</h4>
           <span className="row" style={{ flex: 'none' }}><button className="mini" disabled={busy} onClick={editReport}>✎ Edit report</button>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : '⬇ PDF'}</button>}</span></div>
         <small className="muted">Closed by the manager{s.locked_at ? ' on ' + when(s.locked_at) : ''}{done ? ` · confirmed by ${s.tallied_by || 'owner'} on ${when(s.tallied_at)}. The manager can no longer change it.` : ''}</small>
-        {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={null} signoff={{ closedBy: full.shift.locked_by, closedAt: full.shift.locked_at, confirmedBy: s.tallied_by, confirmedAt: s.tallied_at, signature: full.tally && full.tally.signature }} />}
+        {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={null} signoff={{ closedBy: full.shift.locked_by, closedAt: full.shift.locked_at, confirmedBy: s.tallied_by || (full.tally && full.tally.tallied_by), confirmedAt: s.tallied_at || (full.tally && full.tally.tallied_at), signature: full.tally && full.tally.signature }} />}
         {!done && <div className="signbox"><b>{tr('sign.title')}</b><SignaturePad onChange={setSig} /></div>}
         {!done && <button className="primary big" disabled={busy || blocked} data-testid="confirm-shift" onClick={confirm}>{busy ? 'Saving…' : 'Confirm this shift ✓'}</button>}
         {!done && blocked && <small className="err">A meter reads lower at the end than at the start. Correct it (Edit report) before confirming.</small>}
@@ -56,15 +59,31 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   );
 }
 
-// One card per shift: the header is the button; opening it shows everything inside the same card. Remaining shifts on top, completed ones faded below.
+// One row per shift: date and shift, petrol litres, diesel litres, sales in rupees, a download button and an arrow that opens the report.
+// Remaining shifts on top, completed ones faded below.
+const lit = (n) => (n == null ? '—' : Number(n).toLocaleString('en-IN', { maximumFractionDigits: 1 }));
 function ShiftCard({ s, open, onToggle, reload, onEdit }) {
+  const cfg = useSettings(); const [busy, setBusy] = useState(false);
+  async function download(e) {
+    e.stopPropagation(); if (!s.id || busy) return; setBusy(true);
+    try {
+      const full = await api('shifts?id=' + s.id);
+      await downloadShiftPdf(full.summary, { signature: full.tally && full.tally.signature, lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, confirmedBy: s.tallied_by || (full.tally && full.tally.tallied_by), confirmedAt: s.tallied_at || (full.tally && full.tally.tallied_at), pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null });
+    } catch (x) { toast(x.message, 'bad'); }
+    setBusy(false);
+  }
   return (
     <section className={'shiftcard ' + s.status + (open ? ' open' : '')} data-key={s.key}>
-      <button className="shifthead" aria-expanded={open} onClick={onToggle}>
-        <span className="sh-main"><ShiftTag date={s.date} no={s.no} /><small className="sh-state">{STATE[s.status]}</small></span>
-        <span className="sh-amt">{s.sales != null ? fmtR(s.sales) + ' sales' : ''}</span>
-        <span className="sh-chev">{CHEV}</span>
-      </button>
+      <div className="shiftrow">
+        <button className="shifthead" aria-expanded={open} aria-label={tr('tally.open')} onClick={onToggle}>
+          <span className="sh-main"><ShiftTag date={s.date} no={s.no} /><small className="sh-state">{STATE[s.status]}</small></span>
+          <span className="sh-col"><small>{tr('tally.petrol')}</small><b>{lit(s.petrol_l)} L</b></span>
+          <span className="sh-col"><small>{tr('tally.diesel')}</small><b>{lit(s.diesel_l)} L</b></span>
+          <span className="sh-col sales"><small>{tr('tally.sales')}</small><b>{s.sales != null ? fmtR(s.sales) : '—'}</b></span>
+        </button>
+        <button type="button" className="sh-btn" aria-label={tr('tally.download')} title={tr('tally.download')} disabled={!s.id || busy} onClick={download}>{busy ? '…' : '⬇'}</button>
+        <button type="button" className="sh-btn" aria-label={tr('tally.open')} title={tr('tally.open')} onClick={onToggle}>›</button>
+      </div>
       {open && <ShiftBody s={s} reload={reload} onEdit={onEdit} />}
     </section>
   );
