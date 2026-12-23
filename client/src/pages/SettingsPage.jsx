@@ -107,10 +107,11 @@ function Team() {
   );
 }
 
-export default function SettingsPage({ role }) {
+export default function SettingsPage({ role, goAttendance }) {
   const owner = role === 'owner';
   return (
     <>
+      {goAttendance && <section className="card fold"><button type="button" className="foldhead" data-testid="my-attendance" onClick={goAttendance}><span className="foldicon" aria-hidden>📅</span><span className="foldtitle"><b>My attendance</b><small>Days and shifts you worked</small></span><span className="foldchev" aria-hidden>›</span></button></section>}
       <Fold icon="🎨" title="Appearance" hint="Theme and text size"><div className="card"><ThemeSwitch /><ComfortSwitch /></div></Fold>
       {owner && <Fold icon="💬" title={tr('staffmsg.title')} hint={tr('staffmsg.sub')}><StaffMessageSettings /></Fold>}
       {owner && <Fold icon="📨" title={tr('tpl.title')} hint={tr('tpl.sub')}><Templates /></Fold>}

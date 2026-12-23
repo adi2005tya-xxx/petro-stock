@@ -145,14 +145,12 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
       {pend > 0 && <p className="warn-s">📴 {pend} entr{pend === 1 ? 'y' : 'ies'} waiting for internet <button onClick={sync}>Send now</button></p>}
 
       {!cust ? (<>
-        <div className="step"><h3>Who is it for?</h3><small className="muted">tap a photo</small></div>
         <input className="search" placeholder="Search name or phone" value={q} onChange={(e) => setQ(e.target.value)} />
         {loadErr && <p className="err">{loadErr}</p>}
         <div className="chips">
           {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span></button>)}
         </div>
         {msg && <p className="err">{msg}</p>}
-        {goAttendance && <button type="button" className="ghost" onClick={goAttendance}>My attendance</button>}
         {role === 'sales' && <><ThemeSwitch /><SignOut role={role} /></>}
       </>) : (<>
         <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b></span>

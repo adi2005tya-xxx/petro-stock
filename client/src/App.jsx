@@ -108,7 +108,7 @@ export default function App() {
           <BrandMark logo={leftLogo(cfg)} text={type.short} side="l" />
           <div className="barname" style={{ fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
           <span className="brandright"><BrandMark logo={cfg.logo_right} text="" side="r" /></span>
-          <PhoneMenu canSettings={role !== 'sales'} goSettings={() => setTab('link')} />
+          <PhoneMenu canSettings goSettings={() => setTab('link')} />
         </div>
       </header>
       <main>
@@ -119,11 +119,11 @@ export default function App() {
         {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}
         {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}
         {owner && tab === 'hist' && <History />}
-        {role !== 'sales' && tab === 'link' && <SettingsPage role={role} />}
-        {tab === 'att' && role === 'sales' && <button className="ghost" onClick={() => setTab('add')}>← Back to credit</button>}
+        {tab === 'link' && <SettingsPage role={role} goAttendance={role === 'sales' ? () => setTab('att') : undefined} />}
+        {tab === 'att' && role === 'sales' && <button className="ghost" onClick={() => setTab('link')}>← Back to settings</button>}
         {tab === 'att' && <Attendance role={role} />}
         {owner && tab === 'cust' && <Customers role={role} />}
-        {!owner && tab === 'add' && <AddDebt role={role} goAttendance={role === 'sales' ? () => setTab('att') : undefined} goClose={role !== 'sales' ? () => setTab('close') : undefined} />}
+        {!owner && tab === 'add' && <AddDebt role={role} goClose={role !== 'sales' ? () => setTab('close') : undefined} />}
         {!owner && tab === 'close' && role !== 'sales' && <Close role={role} goTab={setTab} />}
         {!owner && tab === 'cust' && role !== 'sales' && <Customers role={role} />}
         {!owner && tab === 'work' && role !== 'sales' && <Workers role={role} />}
