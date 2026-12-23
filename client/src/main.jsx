@@ -6,6 +6,8 @@ const RojmelApp = React.lazy(() => import('./rojmel/RojmelApp.jsx'));
 import './style.css';
 import './theme.css';
 import './tokens.css';
+import './touch.css';
+import GlobalTouch from './touch/GlobalTouch.jsx';
 
 // /admin = platform admin portal; /rojmel = the rojmel page; /<pump-code> = that petrol pump's own link; / = the app
 const seg = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -24,7 +26,7 @@ class Guard extends React.Component {
     return <main><div className="card" style={{ textAlign: 'center' }}><h3>Something went wrong on this screen</h3><p className="muted">{String(this.state.err.message || this.state.err).slice(0, 160)}</p><button className="primary big" onClick={() => location.reload()}>Reload</button></div></main>;
   }
 }
-createRoot(document.getElementById('root')).render(<Guard><React.Suspense fallback={null}>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</React.Suspense></Guard>);
+createRoot(document.getElementById('root')).render(<Guard><React.Suspense fallback={null}>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</React.Suspense><GlobalTouch /></Guard>);
 
 // After a new version is published, an open tab can still ask for files of the old version that no longer exist: load the new version once instead of failing
 window.addEventListener('vite:preloadError', (e) => {

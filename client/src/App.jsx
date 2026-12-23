@@ -15,7 +15,7 @@ import { getAuth } from './api.js';
 import { useTheme } from './themeMode.jsx';
 import { useShift } from './rates.js';
 import { Toaster } from './ui.jsx';
-import { ThemeSwitch } from './themeMode.jsx';
+import { ThemeSwitch, useComfort } from './themeMode.jsx';
 import { clearAuth } from './api.js';
 import { useSettings, useLoadSettings, pumpName } from './settings.js';
 import { PUMP_TYPES, FONTS, leftLogo } from '../shared/brand.js';
@@ -57,7 +57,7 @@ export default function App() {
   });
   const setTab = (t) => { setTabRaw(t); try { const a = getAuth(); sessionStorage.setItem(TABKEY, JSON.stringify({ who: a && (a.name || a.role), tab: t })); } catch { /* ignore */ } };
   const [tallyId, setTallyId] = useState(null);
-  useTheme(auth && (auth.name || auth.role));              // applies the saved or system theme; the switch itself is in Settings
+  useTheme(auth && (auth.name || auth.role)); useComfort(auth && (auth.name || auth.role));              // applies the saved or system theme; the switch itself is in Settings
   useEffect(() => { if (auth?.role === 'owner' && tab === 'add') setTab('home'); }, [auth, tab]);
   useEffect(() => { if (!auth) return undefined; const t = setTimeout(warm, 1500); return () => clearTimeout(t); }, [!!auth]);      // eslint-disable-line react-hooks/exhaustive-deps
   const shift = useShift(tab, !!auth);

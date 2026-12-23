@@ -6,6 +6,8 @@ import { Icon } from '../components.jsx';
 import { NOZZLES, TANKS, SHIFT_NAMES } from '../config.js';
 import { LAYOUT } from '../../shared/pump.js';
 import { tr } from '../i18n.js';
+import { RemindersPanel } from '../reminders/Reminders.jsx';
+import { useReminders } from '../reminders/data.js';
 import TankReading from '../close/TankReading.jsx';
 import { PriceStep, MeterStep, LoadStep, CrewStep, CrewGrid, TestingStep, DebtStep, ExtrasStep } from '../close/Steps.jsx';
 import { loadSuggestions } from '../close/load.js';
@@ -40,6 +42,7 @@ function firstIncomplete(d) {
 
 // autoContinue + backTab: the owner opens a report for editing; the draft opens straight away and leaving returns to the Tally tab
 export default function Close({ role, goTab, autoContinue, backTab }) {
+  const rem = useReminders(role === 'ledger');            // the manager's own to-do items
   const [info, setInfo] = useState(null);
   const [data, setData] = useState(null);          // the shift being worked on or viewed
   const [err, setErr] = useState('');
@@ -68,6 +71,7 @@ export default function Close({ role, goTab, autoContinue, backTab }) {
   return (
     <>
       {err && <p className="err">{err}</p>}
+      {role === 'ledger' && (rem.list || []).some((r) => r.status === 'open') && <RemindersPanel rem={rem} role="ledger" limit={5} title={tr('rem.mine')} />}
       {draft ? (
         <div className="card">
           <div className="step"><h3>Shift in progress</h3><span className="badge warn">Not closed</span></div>

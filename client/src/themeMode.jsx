@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getAuth } from './api.js';
+import { tr } from './i18n.js';
 
 // Light is the default. The user's own choice is remembered per user; on a first launch the phone's setting decides.
 const who = () => { const a = getAuth(); return 'theme-' + (a?.pump?.code || 'x') + '-' + (a?.name || a?.role || 'guest'); };
@@ -24,6 +25,24 @@ export function ThemeSwitch() {
     <div className="seg themeswitch" role="group" aria-label="Theme">
       <button type="button" data-testid="theme-light" className={t === 'light' ? 'on' : ''} aria-pressed={t === 'light'} onClick={() => pick('light')}>☀ Light</button>
       <button type="button" data-testid="theme-dark" className={t === 'dark' ? 'on' : ''} aria-pressed={t === 'dark'} onClick={() => pick('dark')}>☾ Dark</button>
+    </div>
+  );
+}
+
+// "Comfortable size": about 12% larger text and controls. On by default for owners, chosen per person.
+const ckey = () => 'comfort-' + (getAuth()?.pump?.code || 'x') + '-' + (getAuth()?.name || getAuth()?.role || 'guest');
+export const comfortOn = () => { try { const v = localStorage.getItem(ckey()); return v === null ? getAuth()?.role === 'owner' : v === '1'; } catch { return false; } };
+export const applyComfort = (on) => { try { document.documentElement.dataset.comfort = on ? '1' : '0'; } catch { /* ignore */ } };
+export function useComfort(userKey) { useEffect(() => { applyComfort(comfortOn()); }, [userKey]); }
+export function ComfortSwitch() {
+  const [on, setOn] = useState(comfortOn);
+  const [pad, setPad] = useState(() => { try { return localStorage.getItem('keypad-off') !== '1'; } catch { return true; } });
+  const flip = () => { const n = !on; setOn(n); try { localStorage.setItem(ckey(), n ? '1' : '0'); } catch { /* ignore */ } applyComfort(n); };
+  const flipPad = () => { const n = !pad; setPad(n); try { localStorage.setItem('keypad-off', n ? '0' : '1'); } catch { /* ignore */ } };
+  return (
+    <div className="comfortbox">
+      <label className="switchrow"><span><b>{tr('touch.comfort')}</b><small>{tr('touch.comfortHint')}</small></span><input type="checkbox" role="switch" checked={on} onChange={flip} /></label>
+      <label className="switchrow"><span><b>{tr('touch.padSetting')}</b><small>{tr('touch.padHint')}</small></span><input type="checkbox" role="switch" checked={pad} onChange={flipPad} /></label>
     </div>
   );
 }

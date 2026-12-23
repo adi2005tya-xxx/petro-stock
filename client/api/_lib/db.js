@@ -273,6 +273,13 @@ ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS photo TEXT;
+CREATE TABLE IF NOT EXISTS reminders (
+  id SERIAL PRIMARY KEY, pump_id INT REFERENCES pumps(id) ON DELETE CASCADE, title TEXT NOT NULL, note TEXT,
+  due_date DATE NOT NULL, due_time TEXT, repeat TEXT NOT NULL DEFAULT 'none', repeat_days INT, remind_before INT[] NOT NULL DEFAULT '{}',
+  assigned_to TEXT NOT NULL DEFAULT 'owner', linked_customer_id INT REFERENCES customers(id) ON DELETE SET NULL, category TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','snoozed')), done_at TIMESTAMPTZ, done_by TEXT, snoozed_until TIMESTAMPTZ,
+  created_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), deleted_at TIMESTAMPTZ);
+CREATE INDEX IF NOT EXISTS reminders_pump_due ON reminders (pump_id, due_date) WHERE deleted_at IS NULL;
 CREATE TABLE IF NOT EXISTS msg_templates (id SERIAL PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('statement','payment')), name TEXT NOT NULL, body TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT false, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_litres NUMERIC(10,3) NOT NULL DEFAULT 0;     -- fuel taken out for testing (put back in the tank), counted as credit
 CREATE TABLE IF NOT EXISTS test_defaults (nozzle_id INT PRIMARY KEY, litres NUMERIC(10,3) NOT NULL DEFAULT 0, set_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());

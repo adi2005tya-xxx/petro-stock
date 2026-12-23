@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, clearAuth } from '../api.js';
-import { ThemeSwitch } from '../themeMode.jsx';
+import { ThemeSwitch, ComfortSwitch } from '../themeMode.jsx';
 import { toast } from '../ui.jsx';
 import Templates from '../owner/Templates.jsx';
 
@@ -91,7 +91,7 @@ function Team() {
 export default function SettingsPage({ role }) {
   return (
     <>
-      <div className="card"><h3>Appearance</h3><ThemeSwitch /></div>
+      <div className="card"><h3>Appearance</h3><ThemeSwitch /><ComfortSwitch /></div>
       {role === 'owner' && <Templates />}
       {role === 'owner' && <Team />}
       {role === 'owner' && <Changes />}

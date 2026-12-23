@@ -1,0 +1,98 @@
+/* ===== Touch rules for the whole app (loaded last): finger first, mouse and keyboard as extras =====
+   48px targets with 8px between them, 52px primary buttons, a pressed state on every tap, a visible focus ring,
+   sheets, the number pad, calendar and time wheels, swipe rows, "Comfortable size". Hover is only ever extra styling. */
+:root{--tap:48px;--gap-min:8px}
+html{overscroll-behavior-y:contain;touch-action:manipulation}                 /* no 300 ms tap delay; pinch-zoom still works */
+html[data-comfort="1"]{zoom:1.12}                                              /* Comfortable size: about 12% larger text and controls */
+
+/* 1. targets: at least 48px tall, 8px apart */
+button,select,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,[role=button],a.btnlink,summary{min-height:var(--tap)}
+.primary,.primary.big{min-height:52px}
+.row,.wizbar,.chipsrow,.shiftactions,.detailtop,.dayact,.seg,.tchips,.rchips,.colchips,.pricebtns{gap:max(var(--gap-min),8px)}
+.mini,.xb,.ac-x,.iconbtn,.barback,.attnav .mini,.pinbtn,.rowbtn,.linkbtn{min-width:var(--tap);min-height:var(--tap)}
+.linkbtn{display:inline-flex;align-items:center;justify-content:center;padding:0 8px}
+.iconbtn{width:var(--tap);height:var(--tap)}
+.tab{min-height:56px}.tab svg{width:24px;height:24px}.tab{font-size:11.5px}
+.dot,.stepper .dot,.barsteps .dot{min-height:var(--tap);min-width:40px}       /* eight step dots share one row: 40px wide, 48px tall */
+.stepper{overflow-x:auto;scrollbar-width:none}.stepper::-webkit-scrollbar{display:none}
+.ac-tabs button,.ac-btn,.ac-btn.sm,.ac-seg button,.ac-nav{min-height:var(--tap)}
+input[type=checkbox],input[type=radio]{width:24px;height:24px}
+label:has(>input[type=checkbox]),label:has(>input[type=radio]),.switchrow{min-height:var(--tap);display:flex;align-items:center;gap:12px}
+.switchrow{justify-content:space-between;padding:4px 0}.switchrow span{display:flex;flex-direction:column}.switchrow small{color:var(--text-muted)}
+.switchrow input[type=checkbox][role=switch]{width:48px;height:28px;appearance:none;border-radius:999px;background:var(--border);position:relative;flex:none;transition:background .15s}
+.switchrow input[role=switch]::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.switchrow input[role=switch]:checked{background:var(--primary)}.switchrow input[role=switch]:checked::after{transform:translateX(20px)}
+@media (any-pointer:coarse){
+  .ltbl td,.ltbl th,.tbl td,.tbl th,.rtbl td,.rtbl th,table.xl td,table.xl th,.histtbl td{height:52px}      /* tables: 52px rows on touch */
+  .scrollx,.ledgerwrap,.sheetscroll{-webkit-overflow-scrolling:touch}
+}
+
+/* 2. nothing works by hover only: hover is extra colour, never function */
+@media (hover:hover){button:hover:not(:disabled){filter:brightness(.97)}}
+
+/* 14. a pressed state within 100 ms of every tap */
+button:active:not(:disabled),[role=button]:active,.tchip:active,.rrowwrap .rrow:active,.swface:active{transform:scale(.98);filter:brightness(.92);transition:none}
+/* 13. a visible focus ring for keyboard users */
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px;border-radius:8px}
+
+/* 15. Reduce Motion */
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Chips: short choices without a dropdown */
+.tchips{display:flex;flex-wrap:wrap;gap:8px}.tchips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.tchip{min-height:var(--tap);padding:0 18px;border-radius:999px;border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-weight:600;font-size:15px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.tchip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-text)}
+
+/* Sheets: bottom sheet on a phone, side sheet on a laptop */
+body.sheet-open{overflow:hidden}
+.tsheet-scrim{position:fixed;inset:0;z-index:90;background:rgba(10,12,16,.5);display:flex;align-items:flex-end;justify-content:center}
+.tsheet{background:var(--surface);color:var(--text);width:100%;max-width:560px;max-height:92vh;display:flex;flex-direction:column;border-radius:22px 22px 0 0;box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:tsheetup .22s ease-out}
+.tsheet-grip{display:grid;place-items:center;height:28px;cursor:grab;touch-action:none}.tsheet-grip i{width:44px;height:5px;border-radius:3px;background:var(--border)}
+.tsheet-head{display:flex;align-items:center;justify-content:space-between;padding:0 16px 8px}.tsheet-head h3{margin:0;font-size:19px}
+.tsheet-x{width:var(--tap);height:var(--tap);border-radius:50%;border:0;background:var(--surface-2,var(--surface));font-size:18px}
+.tsheet-body{padding:4px 16px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+.tsheet-foot{padding:12px 16px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px}
+@keyframes tsheetup{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+@media (min-width:1024px){
+  .tsheet-scrim{align-items:stretch;justify-content:flex-end}
+  .tsheet{max-width:440px;max-height:none;height:100%;border-radius:22px 0 0 22px;animation:tsheetside .22s ease-out}.tsheet-grip{display:none}.tsheet-head{padding-top:16px}
+  @keyframes tsheetside{from{transform:translateX(40px);opacity:.4}to{transform:none;opacity:1}}
+}
+
+/* Calendar */
+.tcal{display:flex;flex-direction:column;gap:8px}
+.tcalhead{display:flex;align-items:center;justify-content:space-between}.tcalhead button{width:var(--tap);height:var(--tap);border-radius:50%;font-size:24px;border:1px solid var(--border);background:var(--surface)}
+.tcalgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.tcalgrid small{color:var(--text-muted);padding:6px 0}
+.tcalgrid button{min-height:var(--tap);padding:0;border-radius:12px;border:1px solid transparent;background:transparent;font-size:16px;color:var(--text)}
+.tcalgrid button.today{border-color:var(--primary)}.tcalgrid button.on{background:var(--primary);color:var(--on-primary);font-weight:700}.tcalgrid button:disabled{opacity:.3}
+.tquick{display:flex;gap:8px}.tquick button{flex:1}
+/* Time wheels */
+.twheels{display:flex;align-items:center;justify-content:center;gap:8px;position:relative;height:240px}.twheels b{font-size:28px}
+.twmark{position:absolute;left:12%;right:12%;top:96px;height:48px;border-radius:12px;background:var(--accent-soft);pointer-events:none}
+.twheel{height:240px;width:96px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;position:relative;z-index:1;display:flex;flex-direction:column}.twheel::-webkit-scrollbar{display:none}
+.twheel i{flex:none;display:block}.twheel button{flex:none;height:48px;scroll-snap-align:start;border:0;background:transparent;font-size:24px;font-variant-numeric:tabular-nums;color:var(--text-muted)}.twheel button.on{color:var(--text);font-weight:700}
+/* Searchable list */
+.tsearch{width:100%;box-sizing:border-box}
+.tpicklist{display:flex;flex-direction:column;gap:6px}.tpicklist button{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 10px;border-radius:14px;border:1px solid var(--border);background:var(--surface);text-align:left;color:var(--text)}
+.tpicklist span:last-child{display:flex;flex-direction:column}.tpicklist small{color:var(--text-muted)}
+.tav{width:40px;height:40px;border-radius:50%;background:var(--accent-soft);color:var(--accent-text);display:grid;place-items:center;font-weight:700;object-fit:cover;flex:none}
+
+/* The big number pad: bottom right on a laptop (where a hand rests), full width on a phone */
+.tkeypad{position:fixed;z-index:95;left:0;right:0;bottom:0;background:var(--surface);color:var(--text);border-top:1px solid var(--border);box-shadow:0 -10px 40px rgba(0,0,0,.22);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;border-radius:20px 20px 0 0}
+.tkp-top{display:flex;align-items:center;gap:8px}.tkp-label{flex:1;color:var(--text-muted);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tkp-x{width:var(--tap);height:var(--tap);border-radius:50%;border:0;background:var(--surface-2,var(--surface));font-size:18px}
+.tkp-val{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;min-height:44px;word-break:break-all}
+.tkp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tkp-grid button{height:56px;font-size:26px;font-weight:600;border-radius:16px;background:var(--surface-2,var(--surface));border:1px solid var(--border);color:var(--text)}
+.tkp-act{display:grid;grid-template-columns:64px 1fr 1.4fr;gap:8px}.tkp-act button{height:52px;border-radius:16px;font-size:16px;font-weight:700}
+body.kp-open{padding-bottom:370px}
+@media (min-width:1024px){.tkeypad{left:auto;right:16px;bottom:16px;width:340px;border-radius:20px;border:1px solid var(--border)}}
+.tpull{position:fixed;top:0;left:50%;z-index:96;width:40px;height:40px;border-radius:50%;background:var(--surface);box-shadow:0 4px 14px rgba(0,0,0,.2);display:grid;place-items:center;font-size:22px;color:var(--primary)}
+
+/* Swipe rows */
+.swrow{position:relative;overflow:hidden;border-radius:14px}
+.swface{position:relative;background:var(--surface);touch-action:pan-y;transition:transform .18s ease-out}
+.swactions{position:absolute;right:0;top:0;bottom:0;display:flex}.swactions button{flex:1;border:0;border-radius:0;background:var(--surface-2,var(--surface));font-weight:700}.swactions button.bad{background:var(--st-bad);color:#fff}
+.swhint{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--st-ok)}
+/* Toast with Undo */
+.toastundo{margin-left:12px;min-height:var(--tap);padding:0 16px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font-weight:700}
+.toaster .toast{display:flex;align-items:center}

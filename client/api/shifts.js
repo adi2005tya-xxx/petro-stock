@@ -33,6 +33,7 @@ export default async function handler(req, res) {
   const user = authed(req, res, ['stock', 'ledger', 'owner']); if (!user) return;
   try {
     await init(); await useLayout(user);
+    if ((req.query && req.query.reminders !== undefined) || String((req.body || {}).action || '').startsWith('rem_')) return (await import('./_lib/reminders.js')).default(req, res, user);       // owner reminders (to-do)
 
     if (req.method === 'GET') {
       if (req.query.dashboard) return res.json(await dashboard());

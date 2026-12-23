@@ -3,6 +3,10 @@ import { api } from '../api.js';
 import { fmtDate, fmtR, fmtL, fmtSigned, signClass } from '../close/fmt.js';
 
 import { TANKS } from '../config.js';
+import { tr } from '../i18n.js';
+import { RemindersPanel, RemindersPage } from '../reminders/Reminders.jsx';
+import { useReminders, todayStr } from '../reminders/data.js';
+import { useRefresh } from '../touch/gestures.jsx';
 
 const short = (n) => { n = Number(n) || 0; const a = Math.abs(n); return (n < 0 ? '−' : '') + '₹' + (a >= 1e7 ? (a / 1e7).toFixed(2) + ' Cr' : a >= 1e5 ? (a / 1e5).toFixed(2) + ' L' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'k' : Math.round(a)); };
 
@@ -56,12 +60,32 @@ function TankGauge({ t }) {
   );
 }
 
+const useWide = () => { const q = '(min-width:1024px)'; const [w, setW] = useState(() => window.matchMedia(q).matches); useEffect(() => { const m = window.matchMedia(q), f = () => setW(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return w; };
+// to-do items the app raises by itself: they disappear when the thing they point at is sorted out
+function autoItems(d, goTally) {
+  const out = [], base = { auto: true, due_date: todayStr(), status: 'open', repeat: 'none' };
+  if (d.to_tally && d.to_tally.length) out.push({ ...base, id: 'a-tally', title: tr('rem.auto.tally', { n: d.to_tally.length }), onOpen: () => goTally(null) });
+  const L = d.latest && d.latest.stock ? d.latest : null;
+  for (const t of (L ? L.stock : [])) {
+    const cap = (TANKS.find((x) => x.id === t.tank) || {}).capacity || 20000;
+    if (t.litres != null && (t.litres / cap) * 100 < 15) out.push({ ...base, id: 'a-low-' + t.tank, title: tr('rem.auto.low', { tank: t.label }) });
+    if (t.variance != null && Math.abs(t.variance) >= 40) out.push({ ...base, id: 'a-mm-' + t.tank, title: tr('rem.auto.mismatch', { tank: t.label, l: fmtL(Math.abs(t.variance)) }) });
+  }
+  return out;
+}
+
 export default function OwnerHome({ role, goTally }) {
   const [d, setD] = useState(null); const [err, setErr] = useState('');
-  useEffect(() => { api('shifts?dashboard=1').then(setD).catch((e) => setErr(e.message)); }, []);
+  const rem = useReminders(); const wide = useWide(); const [page, setPage] = useState(false);
+  const load = () => api('shifts?dashboard=1').then(setD).catch((e) => setErr(e.message));
+  useEffect(() => { load(); }, []);
+  useRefresh(() => { load(); rem.reload(); });
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   const L = d.latest && d.latest.totals && d.latest.fuelTotals ? d.latest : null;            // (an incomplete record must not blank the screen)
+  const autos = autoItems(d, goTally);
+  if (page) return <RemindersPage rem={rem} autos={autos} role="owner" onBack={() => setPage(false)} />;
   return (
+    <div className="dashwrap">
     <div className="dash">
       {L && (
         <div className="card dstock dtop"><div className="step"><h3>Fuel stock</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
@@ -119,6 +143,8 @@ export default function OwnerHome({ role, goTally }) {
         {!d.shortages.length && <p className="muted" style={{ margin: 0 }}>Appears once you have tallied a shift.</p>}
         {d.shortages.map((w) => <div key={w.name} className="kv"><span>{w.name}<small className="muted"> · {w.shifts} shift{w.shifts === 1 ? '' : 's'}</small></span><b className={signClass(w.diff)}>{fmtSigned(w.diff)}</b></div>)}
       </div>
+    </div>
+    <RemindersPanel rem={rem} autos={autos} role="owner" limit={wide ? 0 : 5} onSeeAll={() => setPage(true)} />
     </div>
   );
 }
