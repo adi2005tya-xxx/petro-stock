@@ -6,7 +6,7 @@ import { Icon } from '../components.jsx';
 // Single mode: reads once, calls onResult and stops.
 // Multi mode: keeps scanning meter after meter. onResult({reading,label}) may return {message, done}; done closes the scanner.
 export default function Scanner({ title, validate, onResult, onClose, multi = false, inline = false }) {
-  const frame = useRef(''), video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(false), tries = useRef(0), done = useRef(false), last = useRef('');
+  const frame = useRef(''), video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(false), tries = useRef(0), done = useRef(false), seen = useRef(new Set());
   const [status, setStatus] = useState('Starting camera…');
   const [live, setLive] = useState('');
   const [log, setLog] = useState([]);
@@ -50,18 +50,24 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
       const res = await fetch('/api/read-meter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: await grab(manual) }) });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || 'Reader unavailable (' + res.status + ')');
-      setLive(j.reading || '');
-      const problem = j.reading && validate ? validate(j.reading) : null;
-      if (j.reading && !problem) {
-        if (!multi) { done.current = true; navigator.vibrate?.(150); stop(); cb.current.onResult({ reading: j.reading, label: j.label || null, image: frame.current }); return; }
-        if (j.reading === last.current) { setStatus('That meter is already saved. Move to the next meter.'); busy.current = false; return later(1500); }
-        last.current = j.reading; navigator.vibrate?.(150);
-        const out = (await cb.current.onResult({ reading: j.reading, label: j.label || null, image: frame.current })) || {};
-        if (out.message) setLog((l) => [...l, out.message]);
-        if (out.done) { done.current = true; stop(); cb.current.onClose(); return; }
+      // a display can show several counters, one per nozzle ("2N0000557355.760" / "4N0000026043.850"): every one of them is read, with its tag
+      const list = j.readings && j.readings.length ? j.readings : j.reading ? [{ reading: j.reading, label: j.label || null }] : [];
+      setLive(list.map((r) => r.reading).join(' · '));
+      const problem = !multi && list[0] && validate ? validate(list[0].reading) : null;
+      if (list.length && !problem) {
+        if (!multi) { done.current = true; navigator.vibrate?.(150); stop(); cb.current.onResult({ reading: list[0].reading, label: list[0].label || null, image: frame.current }); return; }
+        const fresh = list.filter((r) => !seen.current.has(r.reading));
+        if (!fresh.length) { setStatus('That meter is already saved. Move to the next meter.'); busy.current = false; return later(1500); }
+        let out = {};
+        for (const r of fresh) {
+          seen.current.add(r.reading); navigator.vibrate?.(150);
+          out = (await cb.current.onResult({ reading: r.reading, label: r.label || null, image: frame.current })) || {};
+          if (out.message) setLog((l) => [...l, out.message]);
+          if (out.done) { done.current = true; stop(); cb.current.onClose(); return; }
+        }
         tries.current = 0; setStatus(out.message || 'Saved. Move to the next meter.'); busy.current = false; return later(2200);
       }
-      setStatus(problem ? `Read ${j.reading}: ${problem}` : 'Cannot see the number clearly. Move closer, hold steady, reduce glare…');
+      setStatus(problem ? `Read ${list[0].reading}: ${problem}` : 'Cannot see the number clearly. Move closer, hold steady, reduce glare…');
     } catch (e) { setStatus('Reader error: ' + (e.message || e) + '. You can type the reading instead.'); busy.current = false; return; }
     busy.current = false;
     if (tries.current < 12) later(1200); else setStatus('Tap “Read now” when the display is clear, or type the reading.');
