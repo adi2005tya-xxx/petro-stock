@@ -46,7 +46,7 @@ export default async function handler(req, res) {
           MAX(l.created_at) AS last_at,
           (SELECT COALESCE(json_agg(json_build_object('fuel', x.fuel, 'in', x.entered_in)), '[]'::json) FROM (SELECT fuel, entered_in FROM ledger WHERE customer_id = c.id AND kind = 'debt' AND NOT voided ORDER BY created_at DESC, id DESC LIMIT 5) x) AS last5
         FROM customers c LEFT JOIN ledger l ON l.customer_id = c.id
-        GROUP BY c.id ORDER BY recent DESC, last_at DESC NULLS LAST, lower(c.name)`);
+        GROUP BY c.id ORDER BY last_at DESC NULLS LAST, lower(c.name)`);
       return res.json({ customers: r.rows });
     }
     if (req.method === 'POST') {

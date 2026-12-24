@@ -123,7 +123,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   }
   function again() { setSaved(null); setCust(null); setVal(''); setNote(''); setShot(null); setKind('debt'); setMsg(''); }
 
-  const list = q ? customers.filter((c) => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q.toLowerCase())).slice(0, 8) : customers.slice(0, 6);
+  const list = q ? customers.filter((c) => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q.toLowerCase())) : customers;                         // every credit account, the most recent first
 
   if (saved) return (
     <div className="card center">

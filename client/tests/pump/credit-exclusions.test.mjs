@@ -30,3 +30,12 @@ test('such a customer stays in the list, is marked, and cannot get credit; a pay
   await call(customers, 'owner', 'POST', { action: 'exclusion_remove', name: 'ms testing' });
   assert.equal((await call(ledger, 'ledger', 'POST', body(c))).s, 201);
 });
+
+test('the customer list starts with the account that had the latest transaction; accounts without one come last', async () => {
+  const mk = async (n) => (await db.query(`INSERT INTO customers (name) VALUES ($1) RETURNING id`, [n])).rows[0].id;
+  const [a, b, c] = [await mk('Zed Recent'), await mk('Yan Older'), await mk('Xan Never')];
+  await db.query(`INSERT INTO ledger (customer_id, kind, amount, by_role, created_at) VALUES ($1,'debt',100,'ledger', now() - interval '2 days'), ($2,'debt',100,'ledger', now() - interval '5 minutes')`, [b, a]);
+  const names = (await call(customers, 'ledger', 'GET', null, {})).d.customers.map((x) => x.name);
+  assert.ok(names.indexOf('Zed Recent') < names.indexOf('Yan Older') && names.indexOf('Yan Older') < names.indexOf('Xan Never'));
+  assert.ok(c);
+});
