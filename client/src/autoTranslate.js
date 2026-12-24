@@ -25,7 +25,6 @@ export function makeTranslator(L) {
     if (exact.has(k)) return exact.get(k);
     for (const [re, v, , names] of pats) {
       const m = re.exec(k);
-      if (m && (k.includes(' · ') && !re.source.includes(' · ') && m.slice(1).some((x) => x.includes(' · ')))) continue;       // a wildcard never swallows several parts of a line: those are translated one by one
       if (m) { const cap = {}; names.forEach((nm, i) => { cap[nm] = (m[i + 1] || '').trim(); }); return v.replace(/\{(\w+)\}/g, (_, nm) => (one(cap[nm]) ?? cap[nm])); }      // the words in each {x} are translated too, and go where the translation wants them
     }
     for (const sep of [' · ', ' + ', ', ']) {                          // a line made of several parts: each part is translated on its own
