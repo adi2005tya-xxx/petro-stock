@@ -18,7 +18,7 @@ test('lean dip save returns only the tank; tank_avg averages the earlier closed 
   const id = (await db.query(`INSERT INTO shifts (shift_date, shift_no, status, rates) VALUES ('2026-12-17', 1, 'draft', '{"Petrol":100,"Diesel":90}'::jsonb) RETURNING id`)).rows[0].id;
   await db.query(`INSERT INTO shift_dips (shift_id, tank, opening_litres) VALUES ($1,'T1',5000),($1,'T2',4000)`, [id]);
   const r = await call({ action: 'dip', id, tank: 'T1', dip: 142.5, litres: 11780, source: 'chart', lean: true });
-  assert.equal(r.s, 200); assert.deepEqual(r.d, { lean: true, tank: 'T1', dip: 142.5, litres: 11780 });
+  assert.equal(r.s, 200); assert.equal(r.d.lean, true); assert.equal(r.d.tank, 'T1'); assert.equal(r.d.dip, 142.5); assert.equal(r.d.litres, 11780); assert.equal(r.d.dips, undefined);
   const full = await loadShift(id);
   assert.equal(full.dips.find((x) => x.tank === 'T1').litres, 11780); assert.equal(full.tank_avg.T1, 350); assert.equal(full.tank_avg.T2, undefined);
 });

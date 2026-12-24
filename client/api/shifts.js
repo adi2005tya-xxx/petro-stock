@@ -330,7 +330,9 @@ export default async function handler(req, res) {
         if (has(b, 'opening_litres')) sets.push("opening_source='typed'");
         if (!sets.length) return fail(res, 'Nothing to save');
         await query(`UPDATE shift_dips SET ${sets.join(', ')} WHERE shift_id=$1 AND tank=$2`, vals);
-        if (b.lean === true) return res.json({ lean: true, tank: b.tank, dip: numOrNull(b.dip), litres: numOrNull(b.litres) });      // the tank reading screen only needs this back, not the whole shift
+        // a tank with no earlier stock (a new tank): its first reading is taken as the opening stock until the real figure is typed
+        if (!has(b, 'opening_litres') && numOrNull(b.litres) != null) await query("UPDATE shift_dips SET opening_litres=$3, opening_source='assumed' WHERE shift_id=$1 AND tank=$2 AND opening_litres IS NULL", [id, b.tank, numOrNull(b.litres)]);
+        if (b.lean === true) { const o = (await query('SELECT opening_litres::float8 AS opening_litres, opening_source FROM shift_dips WHERE shift_id=$1 AND tank=$2', [id, b.tank])).rows[0] || {}; return res.json({ lean: true, tank: b.tank, dip: numOrNull(b.dip), litres: numOrNull(b.litres), opening_litres: o.opening_litres ?? null, opening_source: o.opening_source ?? null }); }      // the tank reading screen only needs this back, not the whole shift
         break;
       }
       case 'add_receipt': {

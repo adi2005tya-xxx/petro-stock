@@ -63,3 +63,13 @@ test('a tank added after the shift began still gets its row, so its opening stoc
   const w = await run(shifts, as(pump), 'POST', { action: 'dip', id: open, tank, opening_litres: 1200, dip: 100, litres: 900 });
   assert.equal(w.s, 200); assert.equal(w.d.dips.find((d) => d.tank === tank).opening_litres, 1200);
 });
+
+test('a new tank with no earlier stock takes its first reading as the opening stock (assumed) until the real figure is typed', async () => {
+  const open = (await db.query(`SELECT id FROM shifts WHERE status <> 'locked' ORDER BY id DESC LIMIT 1`)).rows[0].id;
+  await db.query(`UPDATE shift_dips SET opening_litres=NULL, opening_source=NULL WHERE shift_id=$1`, [open]);
+  const t = (await db.query('SELECT tank FROM shift_dips WHERE shift_id=$1 LIMIT 1', [open])).rows[0].tank;
+  const r = await run(shifts, as(pump), 'POST', { action: 'dip', id: open, tank: t, dip: 50, litres: 800, lean: true });
+  assert.equal(r.d.opening_litres, 800); assert.equal(r.d.opening_source, 'assumed');
+  const r2 = await run(shifts, as(pump), 'POST', { action: 'dip', id: open, tank: t, opening_litres: 1000 });
+  assert.equal(r2.d.dips.find((d) => d.tank === t).opening_litres, 1000);
+});

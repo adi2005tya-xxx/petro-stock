@@ -215,7 +215,7 @@ export function CrewGrid({ sp, value, onPick, control, unused }) {
             <div className="crewcols"><div className="crewface">{L.map(cell)}</div><div className="crewface">{R.map(cell)}</div></div>
           </div>);
       })}
-      {pf && <PickerSheet title={pf.label} items={[...sp.map((w) => ({ id: w.id, name: w.name, sub: w.role === 'manager' ? tr('rem.a.manager') : undefined })), { id: '', name: tr('crew.none') }]} onPick={(w) => onPick(Number(pf.key), String(w.id))} onClose={() => setPf(null)} />}
+      {pf && <PickerSheet title={pf.label} items={[...sp.map((w) => ({ id: w.id, name: w.name, sub: w.role === 'manager' ? tr('rem.a.manager') : undefined })), { id: '', name: tr('crew.none') }]} search={false} onPick={(w) => onPick(Number(pf.key), String(w.id))} onClose={() => setPf(null)} />}
   </>;
 }
 

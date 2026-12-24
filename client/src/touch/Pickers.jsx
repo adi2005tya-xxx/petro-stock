@@ -57,12 +57,12 @@ export function TimeSheet({ value, onPick, onClose, title, clearable }) {
 }
 
 // A long list (customers, staff) as a searchable sheet with avatars. items: { id, name, sub?, photo? }
-export function PickerSheet({ title, items, onPick, onClose, empty }) {
+export function PickerSheet({ title, items, onPick, onClose, empty, search = true }) {
   const [q, setQ] = useState('');
   const list = useMemo(() => { const s = q.trim().toLowerCase(); return (s ? items.filter((x) => (x.name + ' ' + (x.sub || '')).toLowerCase().includes(s)) : items).slice(0, 60); }, [q, items]);
   return (
     <Sheet title={title} onClose={onClose}>
-      <input type="search" className="tsearch" autoFocus placeholder={tr('touch.search')} aria-label={tr('touch.search')} value={q} onChange={(e) => setQ(e.target.value)} />
+      {search && <input type="search" className="tsearch" autoFocus placeholder={tr('touch.search')} aria-label={tr('touch.search')} value={q} onChange={(e) => setQ(e.target.value)} />}
       <div className="tpicklist" role="listbox">{list.map((x) => (
         <button key={x.id} type="button" role="option" onClick={() => { onPick(x); onClose(); }}>
           {x.photo ? <img className="tav" src={x.photo} alt="" /> : <span className="tav">{String(x.name || '?').trim().slice(0, 1).toUpperCase()}</span>}

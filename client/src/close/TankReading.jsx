@@ -126,10 +126,10 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
         <input id={'tank-in-' + tank.id} ref={(el) => { boxes.current[i] = el; }} className={'bigin' + (cur.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder="cm" value={cur.text} data-testid={'tank-input-' + tank.id} enterKeyHint={next ? 'next' : 'done'}
           onChange={(e) => change(tank.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (next) boxes.current[i + 1] && boxes.current[i + 1].focus(); else { boxes.current[i] && boxes.current[i].blur(); onAdvance?.(); } } }} />
         {cur.error && <FieldMsg kind="bad">{cur.error}</FieldMsg>}
-        {(((data.dips.find((z) => z.tank === tank.id) || {}).opening_litres == null) || openVals[tank.id] !== undefined) && (
-          <label className="openstock"><small>{tr('tank.opening')}</small>
-            <input inputMode="decimal" placeholder="L" data-testid={'tank-opening-' + tank.id} value={openVals[tank.id] ?? ''} onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ''); setOpenVals((x) => ({ ...x, [tank.id]: v })); clearTimeout(otimers.current[tank.id]); if (v !== '' && Number.isFinite(Number(v))) otimers.current[tank.id] = setTimeout(() => act({ action: 'dip', tank: tank.id, opening_litres: Number(v) }, { quiet: true }), 500); }} /></label>)}
         <div className="tankhero" data-testid={'tank-litres-' + tank.id}><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b></div>
+        {(() => { const dd = data.dips.find((z) => z.tank === tank.id) || {}; return dd.opening_litres == null || dd.opening_source === 'assumed' || openVals[tank.id] !== undefined; })() && (
+          <label className="openstock"><small>{tr('tank.opening')}</small>
+            <input inputMode="decimal" data-testid={'tank-opening-' + tank.id} value={openVals[tank.id] ?? (((data.dips.find((z) => z.tank === tank.id) || {}).opening_source === 'assumed' && (data.dips.find((z) => z.tank === tank.id) || {}).opening_litres != null) ? String((data.dips.find((z) => z.tank === tank.id) || {}).opening_litres) : '')} onChange={(e) => { const v = e.target.value.replace(/[^0-9.]/g, ''); setOpenVals((x) => ({ ...x, [tank.id]: v })); clearTimeout(otimers.current[tank.id]); if (v !== '' && Number.isFinite(Number(v))) otimers.current[tank.id] = setTimeout(() => act({ action: 'dip', tank: tank.id, opening_litres: Number(v) }, { quiet: true }), 500); }} /></label>)}
       </div>
     );
   };

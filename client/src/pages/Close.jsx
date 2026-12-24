@@ -152,7 +152,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     if (!quiet) setErr(''); setSaving((n) => n + 1);
     try {
       const d = await api('shifts', { method: 'POST', body: { id, ...body } });
-      if (d && d.lean) setData((p) => ({ ...p, dips: p.dips.map((x) => (x.tank === d.tank ? { ...x, dip: d.dip, litres: d.litres } : x)) }));      // a one-tank save: only that tank changes
+      if (d && d.lean) setData((p) => ({ ...p, dips: p.dips.map((x) => (x.tank === d.tank ? { ...x, dip: d.dip, litres: d.litres, ...(d.opening_litres !== undefined ? { opening_litres: d.opening_litres, opening_source: d.opening_source } : {}) } : x)) }));      // a one-tank save: only that tank changes
       else setData(d);
       setSavedAt(Date.now()); return d;
     }
