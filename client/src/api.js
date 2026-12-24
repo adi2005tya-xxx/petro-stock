@@ -1,3 +1,5 @@
+import { noteNames } from './translit.js';
+import { lang } from './i18n.js';
 const AUTH = 'auth-v1', PQ = 'pending-ledger-v1';
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -16,6 +18,7 @@ export async function api(path, { method = 'GET', body } = {}) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== 'login') { clearAuth(); location.reload(); }
   if (!res.ok) { const e = new Error(data.error || 'Request failed (' + res.status + ')'); e.status = res.status; e.data = data; throw e; }
+  if (lang() !== 'en') noteNames(data);       // names are shown in Devanagari in मराठी / हिंदी
   return data;       // a network failure throws a TypeError with no .status = offline
 }
 

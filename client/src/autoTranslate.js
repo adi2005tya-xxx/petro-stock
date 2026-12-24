@@ -1,4 +1,5 @@
 import { lang } from './i18n.js';
+import { swapNames } from './translit.js';
 import { UI, MONTHS, MONTHS_FULL, WEEKDAYS } from './uiText.js';
 
 // When the person has chosen मराठी or हिंदी, every English text on the screen that is in uiText.js is swapped for its translation, wherever it comes from
@@ -36,7 +37,7 @@ export function makeTranslator(L) {
   return (s) => {
     const k = String(s).replace(/\s+/g, ' ').trim(); if (!k || !/[A-Za-z]/.test(k)) return s;
     const t = one(k);
-    return dates(t != null ? String(s).replace(String(s).trim(), t) : s);
+    return swapNames(dates(t != null ? String(s).replace(String(s).trim(), t) : s));
   };
 }
 
