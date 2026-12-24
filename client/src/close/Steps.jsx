@@ -176,12 +176,14 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
           ? <Scanner inline multi onResult={onScanResult} onClose={() => setScanning(false)} />
           : <button className="scanstart" onClick={() => setScanning(true)}><Icon name="camera" size={34} /><b>{doneCount === NOZZLES.length ? 'Scan again' : 'Scan meters'}</b></button>}
       </div>
-      <div className="card readings">
-        {NOZZLES.map((n, i) => (m(n.id).not_in_use ? (
+      {[...new Set(NOZZLES.map((x) => x.machine))].map((mno) => (
+      <div key={mno} className="card readings">
+        <div className="machhead"><span><b>{(NOZZLES.find((x) => x.machine === mno) || {}).machine_name || tr('meter.machineOne')}</b><small>{tr('meter.last')}</small></span><span>{tr('meter.present')}</span></div>
+        {NOZZLES.map((n, i) => (n.machine !== mno ? null : m(n.id).not_in_use ? (
           <div key={n.id} className="meterrow unusedrow"><span className="fcode sm grey">{codeOf(n)}</span><b>{n.label}</b><span className="badge">{tr('unused.tag')}</span>
             <button type="button" className="linkbtn" onClick={() => act({ action: 'nozzle_status', nozzle_id: n.id, status: 'in_use' })}>{tr('unused.use')}</button></div>
         ) : <div key={n.id}><MeterRow index={i} total={NOZZLES.length} inputRef={(el) => (refs.current[i] = el)} onEnter={nextRow} n={n} m={m(n.id)} rate={rates[n.fuel]} prevLitres={data.prev_litres?.[n.id]} act={act} onLocal={onLocal} shiftId={data.shift.id} acked={!!acks[n.id]} setAck={(v) => setAcks({ ...acks, [n.id]: v })} /><button type="button" className="linkbtn unusedbtn" onClick={() => setUnusedFor(n)}>{tr('unused.btn')}</button></div>))}
-      </div>
+      </div>))}
       {unusedFor && <NotInUseSheet n={unusedFor} act={act} onClose={() => setUnusedFor(null)} />}
       {pick && (
         <div className="modal"><div className="modalcard"><h3>Which meter?</h3>
