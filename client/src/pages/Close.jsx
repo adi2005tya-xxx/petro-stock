@@ -128,11 +128,12 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const [step, setStep] = useState(() => (data.shift.summary ? 9 : firstIncomplete(data)));
   const [err, setErr] = useState('');
   const [workers, setWorkers] = useState([]);
-  const [meterState, setMeterState] = useState({ ready: false, saved: false });      // typed values: ready as soon as they are typed, saved once the server has them
+  const [meterState, setMeterState] = useState({ ready: false, saved: false, left: 0 });      // typed values: ready as soon as they are typed, saved once the server has them
   const [dipState, setDipState] = useState({ ready: false, saved: false });
   const [waiting, setWaiting] = useState(false);
   const [saving, setSaving] = useState(0); const [savedAt, setSavedAt] = useState(0);
-  const sameState = (a, b) => a.ready === b.ready && a.saved === b.saved;
+  const sameState = (a, b) => a.ready === b.ready && a.saved === b.saved && a.left === b.left;
+  const meterFocus = useRef(null);                     // the meter screen's "show me the first empty reading"
   const setMeter = (v) => setMeterState((p) => (sameState(p, v) ? p : v)), setDip = (v) => setDipState((p) => (sameState(p, v) ? p : v));
   const [problems, setProblems] = useState([]);
   const [locking, setLocking] = useState(false);
@@ -195,16 +196,18 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     setLocking(false);
   }
 
+  const vis = STEPS.map((_, k) => k).filter((k) => !skipped(k));
   return (
     <>
       {barSlot && createPortal(
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
-          <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={`Step ${STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}: ${t}`}><span>{STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
+          </div>, barSlot)}
       <div className="wizwrap">
+      <div className="wizhead"><h2>{step === 2 ? tr('meter.title') : STEP_TITLE[step]}</h2><p className="muted">{tr('wiz.sub', { d: new Date(data.shift.shift_date + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' }), n: data.shift.shift_no, a: vis.indexOf(step) + 1, t: vis.length })}</p><div className="segbar" role="list">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} role="listitem" className={'seg' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={`${tr('wiz.stepOf', { a: vis.indexOf(i) + 1, t: vis.length })}: ${t}`} aria-current={i === step ? 'step' : undefined} />))}</div></div>
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} bind={(f) => { priceFn.current = f; }} />}
       {step === 1 && <TankReading data={data} act={act} onAdvance={advance} onReady={setDip} />}
-      {step === 2 && <MeterStep data={data} act={act} onReady={setMeter} onAdvance={advance} />}
+      {step === 2 && <MeterStep data={data} act={act} onReady={setMeter} bind={(f) => { meterFocus.current = f; }} />}
       {step === 3 && <TestingStep data={data} act={act} />}
       {step === 4 && <LoadStep data={data} act={act} suggestions={loads} onNoLoad={(tank) => setNoLoad((x) => [...x, tank])} />}
       {step === 5 && <CrewStep data={data} act={act} workers={workers} goWorkers={() => goTab('work')} />}
@@ -219,7 +222,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <small className="wizhint">Press Enter or → to continue</small>
-          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? (step === 0 && !data.shift.prices_confirmed ? tr('price.confirm') : `Next: ${STEP_NEXT[nxt(step)]} →`) : hint}</button>
+          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={(!ready && step !== 2) || waiting} onClick={() => (step === 2 && !ready ? meterFocus.current?.() : go())}>{waiting ? 'Saving…' : step === 2 ? (meterState.left > 0 ? tr('meter.saveLeft', { n: meterState.left }) : tr('meter.saveAll')) : ready ? (step === 0 && !data.shift.prices_confirmed ? tr('price.confirm') : `Next: ${STEP_NEXT[nxt(step)]} →`) : hint}</button>
         </div>)}
       {step === 9 && <div className="wizbar"><button onClick={() => setStep(prv(9))}>← Back</button><button className="primary ready" data-testid="close-shift-final" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
       </div>
