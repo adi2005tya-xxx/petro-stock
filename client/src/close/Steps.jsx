@@ -115,7 +115,7 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   }
   return (
     <div className={'mrow ' + n.fuel}>
-      <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.label}</b>
+      <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.machine_name ? n.machine_name + ' · ' : ''}{n.label}</b>
         <input ref={(el) => { mbox.current = el; inputRef?.(el); }} className="mval" type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
           onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} />
         <PhotoThumb shiftId={shiftId} nozzleId={n.id} has={!!m.has_photo} label={n.label} /></div>
@@ -193,7 +193,7 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
 }
 
 /* every machine as [nozzles on side A] machine name [nozzles on side B], a fuel-coloured short code above each dropdown (used for this shift and for the next shift's people) */
-export function CrewGrid({ sp, value, onPick, control }) {
+export function CrewGrid({ sp, value, onPick, control, unused }) {
   const [pf, setPf] = useState(null);                       // the nozzle whose person is being chosen
   // the nozzles of each machine, in the machine's order; a pump set up without sides is drawn as one side
   const machines = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => {
@@ -208,7 +208,7 @@ export function CrewGrid({ sp, value, onPick, control }) {
         const dl = draw(mc.list), [L, R] = faces(dl);
         const cell = (z) => (
           <div key={z.key} className="crewcell"><span className={'fcode sm ' + z.fuel} title={z.label}>{shortName(z, dl)}</span>
-            {control ? control(z) : (() => { const w = sp.find((x) => String(x.id) === String(value(Number(z.key)))); return <button type="button" id={'crew-' + z.key} className={'crewpick' + (w ? ' set' : '')} aria-label={z.label + ': ' + (w ? w.name : tr('crew.choose'))} onClick={() => setPf(z)}>{w ? w.name : tr('crew.choose')}</button>; })()}</div>);
+            {unused && unused(Number(z.key)) ? <span className="badge crewoff">{tr('unused.tag')}</span> : control ? control(z) : (() => { const w = sp.find((x) => String(x.id) === String(value(Number(z.key)))); return <button type="button" id={'crew-' + z.key} className={'crewpick' + (w ? ' set' : '')} aria-label={z.label + ': ' + (w ? w.name : tr('crew.choose'))} onClick={() => setPf(z)}>{w ? w.name : tr('crew.choose')}</button>; })()}</div>);
         return (
           <div key={mc.no} className="card crewgrid2">
             <div className="crewhead">{mc.name}</div>
@@ -221,7 +221,19 @@ export function CrewGrid({ sp, value, onPick, control }) {
 
 /* ---------- 4. Salesperson per nozzle: the machines drawn from above, a list to choose who is on each nozzle ---------- */
 export function CrewStep({ data, act, workers, goWorkers }) {
-  return <NozzleAssign data={data} act={act} staff={workers} goStaff={goWorkers} />;
+  const sp = workers.filter((w) => w.active && w.role !== 'other');
+  const m = (id) => data.meters.find((x) => x.nozzle_id === id) || {};
+  const live = NOZZLES.filter((n) => !m(n.id).not_in_use);
+  const done = live.filter((n) => m(n.id).worker_id).length;
+  const choose = (id, wid) => act({ action: 'meter', nozzle_id: id, worker_id: wid || null });
+  const same = async () => { for (const n of live) { const w = data.prev_crew && data.prev_crew[n.id]; await act({ action: 'meter', nozzle_id: n.id, worker_id: w && sp.some((x) => String(x.id) === String(w)) ? w : null }); } };
+  if (!sp.length) return <div className="card"><h3>{tr('crew.title')}</h3><button className="big" onClick={goWorkers}>{tr('crew.first')}</button></div>;
+  return (
+    <>
+      <div className="na-top"><span className="muted na-prog">{tr('na.progress', { a: done, t: live.length })}</span><button type="button" className="na-pill" onClick={same}>{tr('na.same')}</button></div>
+      <CrewGrid sp={sp} value={(id) => m(id).worker_id || ''} onPick={choose} unused={(id) => !!m(id).not_in_use} />
+    </>
+  );
 }
 
 /* ---------- 5. Debt confirmation ---------- */

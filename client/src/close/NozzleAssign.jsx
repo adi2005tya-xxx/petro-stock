@@ -46,9 +46,6 @@ export default function NozzleAssign({ data, act, staff, subtitle, primary, goSt
     const changing = ids.filter((id) => String((before.find((b) => b[0] === id) || [])[1] || '') !== String(person ? person.id : ''));
     if (!changing.length) return;
     for (const id of changing) await act({ action: 'meter', nozzle_id: id, worker_id: person ? person.id : null });
-    const label = changing.length === 1 ? (NOZZLES.find((n) => n.id === changing[0]) || {}).label : '';
-    toast(person ? (changing.length === 1 ? tr('na.changed', { nozzle: label, from: (before.find((b) => b[0] === changing[0])[1] && byId.get(String(before.find((b) => b[0] === changing[0])[1]))?.name) || '–', to: person.name }) : tr('na.done', { n: changing.length, who: first(person.name) })) : tr('na.cleared', { n: changing.length }), 'ok',
-      { ms: 5000, action: { label: tr('na.undo'), run: async () => { for (const [id, w] of before) if (changing.includes(id)) await act({ action: 'meter', nozzle_id: id, worker_id: w }); } } });
   }
   async function sameAsLast() {
     const prev = data.prev_crew || {};

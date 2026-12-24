@@ -26,6 +26,11 @@ export function makeTranslator(L) {
       const m = re.exec(k);
       if (m) { const cap = {}; names.forEach((nm, i) => { cap[nm] = (m[i + 1] || '').trim(); }); return v.replace(/\{(\w+)\}/g, (_, nm) => (one(cap[nm]) ?? cap[nm])); }      // the words in each {x} are translated too, and go where the translation wants them
     }
+    for (const sep of [' · ', ' + ', ', ']) {                          // a line made of several parts: each part is translated on its own
+      if (!k.includes(sep)) continue;
+      const parts = k.split(sep), tp = parts.map((p) => one(p.trim()));
+      if (tp.some((x) => x != null)) return tp.map((x, i) => x ?? parts[i]).join(sep);
+    }
     return null;
   };
   return (s) => {
