@@ -52,3 +52,14 @@ test('a login without a pump still gets the built-in layout', async () => {
   const r = await run(rates, { role: 'ledger', extra: { name: 'm' } }, 'GET', null, {});
   assert.equal(r.s, 200); assert.deepEqual(NOZZLES.map((n) => n.id), [1, 2]); assert.equal(LAYOUT.shifts, 2);
 });
+
+test('a tank added after the shift began still gets its row, so its opening stock and dip can be saved', async () => {
+  const open = (await db.query(`SELECT id FROM shifts WHERE status <> 'locked' ORDER BY id DESC LIMIT 1`)).rows[0].id;
+  await db.query(`INSERT INTO pump_tanks (pump_id, name, fuel, capacity_litres) VALUES ($1,'Extra tank','Diesel',10000)`, [pump]);
+  forgetLayout();
+  const g = await run(shifts, as(pump), 'GET', null, { id: String(open) });
+  assert.equal(g.s, 200); assert.equal(g.d.dips.length, 3);
+  const tank = g.d.dips.find((d) => d.opening_litres == null).tank;
+  const w = await run(shifts, as(pump), 'POST', { action: 'dip', id: open, tank, opening_litres: 1200, dip: 100, litres: 900 });
+  assert.equal(w.s, 200); assert.equal(w.d.dips.find((d) => d.tank === tank).opening_litres, 1200);
+});
