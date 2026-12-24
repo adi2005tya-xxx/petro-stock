@@ -8,6 +8,7 @@ import './theme.css';
 import './tokens.css';
 import './touch.css';
 import GlobalTouch from './touch/GlobalTouch.jsx';
+import { startAutoTranslate } from './autoTranslate.js';
 
 // /admin = platform admin portal; /rojmel = the rojmel page; /<pump-code> = that petrol pump's own link; / = the app
 const seg = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
@@ -27,6 +28,8 @@ class Guard extends React.Component {
   }
 }
 createRoot(document.getElementById('root')).render(<Guard><React.Suspense fallback={null}>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</React.Suspense><GlobalTouch /></Guard>);
+
+startAutoTranslate();          // मराठी / हिंदी: the texts typed into the screens are swapped for their translation
 
 // After a new version is published, an open tab can still ask for files of the old version that no longer exist: load the new version once instead of failing
 window.addEventListener('vite:preloadError', (e) => {
