@@ -5,8 +5,8 @@ import { Icon } from '../components.jsx';
 // Full-screen camera that reads the litre counter (and the nozzle tag) from the pump display.
 // Single mode: reads once, calls onResult and stops.
 // Multi mode: keeps scanning meter after meter. onResult({reading,label}) may return {message, done}; done closes the scanner.
-export default function Scanner({ title, validate, onResult, onClose, multi = false, inline = false }) {
-  const frame = useRef(''), video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(false), tries = useRef(0), done = useRef(false), seen = useRef(new Set());
+export default function Scanner({ title, validate, onResult, onClose, multi = false, inline = false, chips = null }) {
+  const frame = useRef(''), video = useRef(), canvas = useRef(), stream = useRef(), timer = useRef(), busy = useRef(0), tries = useRef(0), done = useRef(false), seen = useRef(new Set());
   const [status, setStatus] = useState('Starting camera…');
   const [live, setLive] = useState('');
   const [log, setLog] = useState([]);
@@ -43,12 +43,15 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
 
   async function readFrame(manual) {
     if (done.current) return;
-    if (busy.current || !video.current?.videoWidth) return later(800);
-    busy.current = true; tries.current++;
+    if (!video.current?.videoWidth) return later(500);
+    if (!manual && busy.current >= 2) return later(250);
+    busy.current += 1; tries.current++;
+    if (!manual) later(650);                              // the next picture follows without waiting for this answer
     try {
-      setStatus('Reading…');
+      if (!chips) setStatus('Reading…');
       const res = await fetch('/api/read-meter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: await grab(manual) }) });
       const j = await res.json().catch(() => ({}));
+      if (done.current) { busy.current -= 1; return; }            // another picture already finished the job
       if (!res.ok) throw new Error(j.error || 'Reader unavailable (' + res.status + ')');
       // a display can show several counters, one per nozzle ("2N0000557355.760" / "4N0000026043.850"): every one of them is read, with its tag
       const list = j.readings && j.readings.length ? j.readings : j.reading ? [{ reading: j.reading, label: j.label || null }] : [];
@@ -57,7 +60,7 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
       if (list.length && !problem) {
         if (!multi) { done.current = true; navigator.vibrate?.(150); stop(); cb.current.onResult({ reading: list[0].reading, label: list[0].label || null, image: frame.current }); return; }
         const fresh = list.filter((r) => !seen.current.has(r.reading));
-        if (!fresh.length) { setStatus('That meter is already saved. Move to the next meter.'); busy.current = false; return later(700); }
+        if (!fresh.length) { if (!chips) setStatus('That meter is already saved. Move to the next meter.'); busy.current -= 1; return; }
         let out = {};
         for (const r of fresh) {
           seen.current.add(r.reading); navigator.vibrate?.(150);
@@ -65,12 +68,12 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
           if (out.message) setLog((l) => [...l, out.message]);
           if (out.done) { done.current = true; stop(); cb.current.onClose(); return; }
         }
-        tries.current = 0; setStatus(out.message || 'Saved. Move to the next meter.'); busy.current = false; return later(1000);
+        tries.current = 0; if (!chips) setStatus(out.message || 'Saved. Move to the next meter.'); busy.current -= 1; return;
       }
-      setStatus(problem ? `Read ${list[0].reading}: ${problem}` : 'Cannot see the number clearly. Move closer, hold steady, reduce glare…');
-    } catch (e) { setStatus('Reader error: ' + (e.message || e) + '. You can type the reading instead.'); busy.current = false; return; }
-    busy.current = false;
-    if (tries.current < 20) later(500); else setStatus('Tap “Read now” when the display is clear, or type the reading.');
+      if (!chips || problem) setStatus(problem ? `Read ${list[0].reading}: ${problem}` : 'Cannot see the number clearly. Move closer, hold steady, reduce glare…');
+    } catch (e) { setStatus('Reader error: ' + (e.message || e) + '. You can type the reading instead.'); busy.current -= 1; return; }
+    busy.current -= 1;
+    if (manual) later(650);
   }
 
   const controls = (
@@ -79,9 +82,10 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
   );
   if (inline) return (
     <div className="scaninline">
-      <div className="viewfinder"><video ref={video} playsInline muted /><div className="live">{live || '…'}</div></div>
+      <div className="viewfinder"><video ref={video} playsInline muted />{!chips && <div className="live">{live || '…'}</div>}</div>
       <canvas ref={canvas} style={{ display: 'none' }} />
-      <p className="scanstatus">{status}</p>
+      {chips && <div className="scanchips" role="list">{chips.map((g) => <div key={g.key} className="scangrp">{g.name && <small>{g.name}</small>}<div>{g.items.map((c) => <span key={c.id} role="listitem" className={'scanchip' + (c.done ? ' on' : '')}>{c.done ? '✓ ' : ''}{c.code}</span>)}</div></div>)}</div>}
+      {(!chips || /error|camera|denied|available|read /i.test(status)) && <p className="scanstatus">{status}</p>}
       {controls}
     </div>
   );

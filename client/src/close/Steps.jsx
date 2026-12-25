@@ -153,6 +153,8 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
     onReady({ ready, saved });
   });
 
+  // one short tag per meter, grouped by machine; it lights up with a tick when that meter's reading is in
+  const chips = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => { const list = NOZZLES.filter((n) => n.machine === no && !m(n.id).not_in_use); return { key: no, name: NOZZLES.length > 2 && (list[0] || {}).machine_name, items: list.map((n) => ({ id: n.id, code: codeOf(n), done: m(n.id).closing != null })) }; }).filter((g) => g.items.length);
   const saveClosing = async (id, reading, label, image) => {
     setAcks((a) => ({ ...a, [id]: false })); if (label) setLabel(label, id);
     let photo; try { photo = image ? await shrinkJpeg(image) : undefined; } catch { photo = undefined; }                  // the picture is kept with the reading (a small copy)
@@ -173,7 +175,7 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
     <>
       <div className="scanhalf">
         {scanning
-          ? <Scanner inline multi onResult={onScanResult} onClose={() => setScanning(false)} />
+          ? <Scanner inline multi chips={chips} onResult={onScanResult} onClose={() => setScanning(false)} />
           : <button className="scanstart" onClick={() => setScanning(true)}><Icon name="camera" size={34} /><b>{doneCount === NOZZLES.length ? 'Scan again' : 'Scan meters'}</b></button>}
       </div>
       {[...new Set(NOZZLES.map((x) => x.machine))].map((mno) => (
