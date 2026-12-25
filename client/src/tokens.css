@@ -633,3 +633,6 @@ body.kp-open{padding-bottom:300px}
   .rpt960 .histtbl tbody tr:not(.hsum){gap:0!important;padding:6px 0}
 }
 .credback{min-height:48px;padding:0 18px;border-radius:12px;font-weight:700;font-size:15px;background:var(--accent-soft);color:var(--accent-text);border:1.5px solid var(--accent);white-space:nowrap}
+.noterow{align-items:flex-start}.photoslot{display:flex;flex-direction:column;align-items:center;gap:2px;flex:none}.photoslot small{font-size:11px;color:var(--text-muted);white-space:nowrap}.photoslot .mini{margin-left:4px}
+.myent{margin-top:12px}.myentbtn{width:100%;min-height:48px;font-weight:700}.myent .kv{padding:8px 4px}
+.ac-editcols,.ac-editrow{display:grid;grid-template-columns:70px minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1fr);gap:6px;align-items:center;margin:4px 0}.ac-editcols{font-size:11px;color:var(--text-muted)}

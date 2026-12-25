@@ -64,6 +64,7 @@ CREATE INDEX IF NOT EXISTS ledger_customer_idx ON ledger (customer_id, created_a
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS shift_id INT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS entered_in TEXT;
+ALTER TABLE ledger ADD COLUMN IF NOT EXISTS photo2 TEXT;      -- the second proof photo of a credit entry (first: the person who took it, second: how much he filled)
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS pinned_owner BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS pinned_manager BOOLEAN NOT NULL DEFAULT false;
@@ -271,6 +272,7 @@ CREATE TABLE IF NOT EXISTS shift_tally (
 );
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
+ALTER TABLE pump_nozzles ADD COLUMN IF NOT EXISTS meter_tag TEXT;      -- the tag printed on the dispenser display for this meter (e.g. 2N), used to know which meter a scan belongs to
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_is_default BOOLEAN NOT NULL DEFAULT true;      -- testing litres of this shift: as usual (default) or changed for the day

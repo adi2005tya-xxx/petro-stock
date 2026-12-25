@@ -161,7 +161,7 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
 
   // One scan session reads meter after meter and puts each reading on the right meter (matched against the previous readings).
   async function onScanResult({ reading, label, image }) {
-    const id = resolveMeter({ meters: data.meters, reading, label, labels: getLabels(), maxJump: BIG_JUMP_LITRES });
+    const id = resolveMeter({ meters: data.meters, reading, label, labels: getLabels(), maxJump: BIG_JUMP_LITRES, tags: Object.fromEntries(NOZZLES.map((n) => [n.id, n.tag])) });
     if (!id) { setScanning(false); setPick({ reading, label, image }); return { done: true }; }
     const n = NOZZLES.find((x) => x.id === id);
     const d = await saveClosing(id, reading, label, image);

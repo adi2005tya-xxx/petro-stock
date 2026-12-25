@@ -17,9 +17,13 @@ export default function ShiftsTab() {
     try { await adminPost({ action: 'delete_shift', date: pick.date, no: pick.no, confirm: typed, reason }); say(`Deleted ${nice(pick.date)} shift ${pick.no}`); setPick(null); setFacts(null); await load(); }
     catch (e) { setErr(e.message); } finally { setBusy(false); }
   }
+  const [allTyped, setAllTyped] = useState('');
+  async function clearAll() { setBusy(true); setErr(''); try { const r = await adminPost({ action: 'clear_all_shifts', confirm: allTyped }); say(`Cleared ${r.cleared} shift(s)`); setAllTyped(''); setPick(null); await load(); } catch (e) { setErr(e.message); } finally { setBusy(false); } }
   if (!list) return <p className="muted">{err || 'Loading…'}</p>;
   return (
     <div className="card" data-testid="admin-shifts">
+      <div className="card inner" data-testid="clear-all"><b>Clear all past shifts</b><p className="muted" style={{ margin: '2px 0' }}>Clears every shift (readings, dips, tally, collections) for a fresh start. Customers, their credit and the machine setup stay. It cannot be undone.</p>
+        <input placeholder="Type CLEAR ALL SHIFTS" value={allTyped} onChange={(e) => setAllTyped(e.target.value)} /><button type="button" className="danger" disabled={busy || allTyped.trim() !== 'CLEAR ALL SHIFTS' || !list.length} data-testid="clear-all-btn" onClick={clearAll}>Clear all {list.length} shifts</button></div>
       <h3>Delete a shift</h3>
       <p className="muted" style={{ margin: 0 }}>Removes the whole shift with its readings, dips, receipts, extras, tally and collections. It cannot be undone.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

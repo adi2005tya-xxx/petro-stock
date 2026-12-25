@@ -2,7 +2,7 @@ import { query, init, errMsg, balanceOf } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 
 const COLS = `id, customer_id, kind, fuel, litres::float8 AS litres, rate::float8 AS rate, amount::float8 AS amount,
-  method, vehicle, note, by_role, by_name, voided, void_reason, created_at, (photo IS NOT NULL) AS has_photo, (notified_at IS NOT NULL) AS notified`;
+  method, vehicle, note, by_role, by_name, voided, void_reason, created_at, (photo IS NOT NULL) AS has_photo, (photo2 IS NOT NULL) AS has_photo2, (notified_at IS NOT NULL) AS notified`;
 const validPhoto = (p) => typeof p === 'string' && p.length <= 400000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p);
 
 // who may add what
@@ -19,9 +19,17 @@ export default async function handler(req, res) {
     await init();
 
     if (req.method === 'GET') {                              // one customer's history
+      if (req.query.mine) {                                  // the entries this person added in the last two shifts (and not yet in a shift)
+        const r = await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.note, l.created_at, (l.confirmed_at IS NOT NULL) AS confirmed
+          FROM ledger l JOIN customers c ON c.id = l.customer_id
+          WHERE NOT l.voided AND ((l.by_uid IS NOT NULL AND l.by_uid = $1) OR (l.by_uid IS NULL AND l.by_name = $2))
+            AND (l.shift_id IN (SELECT id FROM shifts ORDER BY shift_date DESC, shift_no DESC LIMIT 2) OR (l.shift_id IS NULL AND l.created_at > now() - interval '48 hours'))
+          ORDER BY l.created_at DESC, l.id DESC LIMIT 100`, [user.uid || null, user.name ? String(user.name).slice(0, 60) : null]);
+        return res.json({ entries: r.rows });
+      }
       if (user.role === 'sales') return res.status(403).json({ error: 'Your role cannot do this' });
       if (req.query.photo) {                                 // the picture taken with one entry
-        const r = (await query('SELECT photo FROM ledger WHERE id=$1', [Number(req.query.photo)])).rows[0];
+        const r = (await query(req.query.n === '2' ? 'SELECT photo2 AS photo FROM ledger WHERE id=$1' : 'SELECT photo FROM ledger WHERE id=$1', [Number(req.query.photo)])).rows[0];
         return r && r.photo ? res.json({ photo: r.photo }) : res.status(404).json({ error: 'No photo' });
       }
       const cid = Number(req.query.customer);
@@ -42,15 +50,15 @@ export default async function handler(req, res) {
       const litres = kind === 'debt' ? num(b.litres) : null, rate = kind === 'debt' ? num(b.rate) : null;
       const fuel = kind === 'debt' && ['Petrol', 'Diesel'].includes(b.fuel) ? b.fuel : null;
       const enteredIn = kind === 'debt' && ['amount', 'litres'].includes(b.entered_in) ? b.entered_in : null;      // rupees or litres: remembered per customer
-      if (b.photo && !validPhoto(b.photo)) return res.status(400).json({ error: 'Invalid photo' });
+      if ((b.photo && !validPhoto(b.photo)) || (b.photo2 && !validPhoto(b.photo2))) return res.status(400).json({ error: 'Invalid photo' });
       const clientId = typeof b.client_id === 'string' && b.client_id.length <= 64 ? b.client_id : null;
       let entry, duplicate = false;
       try {
         const ins = await query(
-          `INSERT INTO ledger (customer_id, kind, fuel, litres, rate, amount, method, vehicle, note, by_role, client_id, by_name, by_uid, entered_in, photo)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+          `INSERT INTO ledger (customer_id, kind, fuel, litres, rate, amount, method, vehicle, note, by_role, client_id, by_name, by_uid, entered_in, photo, photo2)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
            ON CONFLICT (client_id) DO NOTHING RETURNING ${COLS}`,
-          [cid, kind, fuel, litres, rate, amount, method, String(b.vehicle || '').slice(0, 20) || null, String(b.note || '').slice(0, 200) || null, user.role, clientId, user.name ? String(user.name).slice(0, 60) : null, user.uid || null, enteredIn, b.photo || null]);   // who gave it (the signed-in person)
+          [cid, kind, fuel, litres, rate, amount, method, String(b.vehicle || '').slice(0, 20) || null, String(b.note || '').slice(0, 200) || null, user.role, clientId, user.name ? String(user.name).slice(0, 60) : null, user.uid || null, enteredIn, b.photo || null, b.photo2 || null]);   // who gave it (the signed-in person)
         entry = ins.rows[0];
       } catch (e) {
         if (e.code === '23503') return res.status(400).json({ error: 'Unknown customer' });

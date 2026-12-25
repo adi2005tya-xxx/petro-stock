@@ -3,6 +3,7 @@ import { api, inr, inrShort, queueEntry, flushPending, pendingCount } from '../a
 import { useRates } from '../rates.js';
 import { debtPrefs } from './debtPrefs.js';
 import { useBackStep } from '../nav.js';
+import { tr } from '../i18n.js';
 import { Avatar, PhotoAvatar, Icon } from '../components.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -47,7 +48,9 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const [mode, setMode] = useState('amount');                // amount | litres
   const [val, setVal] = useState('');
   const [note, setNote] = useState('');
-  const [shot, setShot] = useState(null);                    // photo of the bill / vehicle, taken with the camera
+  const [shot, setShot] = useState(null);                    // photo 1: the person who took the credit
+  const [shot2, setShot2] = useState(null);                  // photo 2: how much he filled
+  const [mine, setMine] = useState(null), [showMine, setShowMine] = useState(false);       // a worker's own entries of this and the last shift
   const [method, setMethod] = useState('online');
   const [saved, setSaved] = useState(null);
   const [undoLeft, setUndoLeft] = useState(0);
@@ -57,6 +60,8 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const timer = useRef();
   const top = useRef();                          // the card: brought into view after picking a customer, so you never scroll up
 
+  const loadMine = () => api('ledger?mine=1').then((d) => setMine(d.entries)).catch(() => {});
+  useEffect(() => { if (role === 'sales') loadMine(); }, [saved]);        // eslint-disable-line react-hooks/exhaustive-deps
   const canPay = true;                                       // sales: online only, ledger: cash or online, stock: no payments
   const kinds = ['debt'];                                    // only the owner records payments (from the customer's page)
 
@@ -101,7 +106,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
       customer_id: cust.id, kind, client_id: uuid(), amount, entered_in: kind === 'debt' ? mode : null,
       fuel: kind === 'debt' ? fuel : null, litres: kind === 'debt' ? litres : null, rate: kind === 'debt' ? rate : null,
       method: kind === 'payment' ? (role === 'ledger' ? method : 'online') : null,
-      note: note.trim() || null, photo: shot,
+      note: note.trim() || null, photo: shot, photo2: shot2,
     };
     try {
       const r = await api('ledger', { method: 'POST', body: entry });
@@ -150,8 +155,10 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
           {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span></button>)}
         </div>
         {msg && <p className="err">{msg}</p>}
+        {role === 'sales' && mine && mine.length > 0 && <div className="myent"><button type="button" className="ghost myentbtn" aria-expanded={showMine} onClick={() => setShowMine(!showMine)}>{tr('cred.mine', { n: mine.length })} {showMine ? '▴' : '▾'}</button>
+          {showMine && mine.map((e) => <div key={e.id} className="kv"><span>{e.name}<small className="muted"> · {e.kind === 'payment' ? tr('cred.payment') : e.fuel || ''} · {new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span><b>{inr(e.amount)}</b></div>)}</div>}
       </>) : (<>
-        <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b></span>
+        <div className="picked">{role === 'sales' ? <Avatar c={cust} size={46} /> : <PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} />}<span style={{ flex: 1 }}><b>{cust.name}</b></span>
           <button className="credback" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>
 
         {kind === 'debt' && (<div className="two">
@@ -169,11 +176,11 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
 
         <div className="noterow"><input className="veh" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
-          <label className={'camBtn' + (shot ? ' has' : '')} aria-label={shot ? 'Retake photo' : 'Take a photo'} title="Take a photo">
-            {shot ? <img src={shot} alt="Photo taken" /> : '📷'}
-            <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) { try { setShot(await shrink(f)); } catch { setMsg('Could not read the photo'); } } }} />
-          </label>
-          {shot && <button type="button" className="mini" aria-label="Remove photo" onClick={() => setShot(null)}>✕</button>}</div>
+          {[[shot, setShot, tr('cred.photoWho')], [shot2, setShot2, tr('cred.photoFill')]].map(([v, set, label], i) => (
+            <span key={i} className="photoslot"><label className={'camBtn' + (v ? ' has' : '')} aria-label={label} title={label}>
+              {v ? <img src={v} alt={label} /> : '📷'}
+              <input type="file" accept="image/*" capture="environment" hidden onChange={async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) { try { set(await shrink(f)); } catch { setMsg('Could not read the photo'); } } }} /></label>
+              <small>{label}{v && <button type="button" className="mini" aria-label={tr('cred.photoRemove')} onClick={() => set(null)}>✕</button>}</small></span>))}</div>
         {msg && <p className="err">{msg}</p>}
         <div className="savebar">
           <button className="primary big" disabled={!(amount > 0) || busy} onClick={save}>

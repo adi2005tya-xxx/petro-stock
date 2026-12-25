@@ -71,6 +71,7 @@ export default async function handler(req, res) {
       return r.rows[0] ? res.json({ ok: true }) : res.status(404).json({ error: 'Customer not found' });
     }
     if (req.method === 'PATCH') {                              // set or replace a customer's photo
+      if (user.role === 'sales') return res.status(403).json({ error: 'Only the manager or owner can change a photo' });
       const { id, photo } = req.body || {};
       if (!validPhoto(photo)) return res.status(400).json({ error: 'Invalid photo' });
       const r = await query('UPDATE customers SET photo=$2 WHERE id=$1 RETURNING id', [Number(id), photo]);

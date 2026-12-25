@@ -99,7 +99,12 @@ function Detail({ c, role, onBack }) {
   const [msg, setMsg] = useState('');
   const [photo, setPhoto] = useState(null);
   const [shot, setShot] = useState(null);
-  async function openShot(en) { setShot({ en, src: null }); try { const x = await api('ledger?photo=' + en.id); setShot({ en, src: x.photo }); } catch { setShot({ en, src: '' }); } }
+  async function openShot(en) {
+    setShot({ en, src: null, src2: null });
+    const get = async (n) => { try { return (await api('ledger?photo=' + en.id + (n === 2 ? '&n=2' : ''))).photo; } catch { return ''; } };
+    const [a, b2] = await Promise.all([en.has_photo ? get(1) : '', en.has_photo2 ? get(2) : '']);
+    setShot({ en, src: a, src2: b2 });
+  }
   const [pinned, setPinned] = useState(!!c.pinned);
   const canPin = role === 'owner' || role === 'ledger';
   async function togglePin() { const next = !pinned; setPinned(next); try { await api('customers', { method: 'PATCH', body: { id: c.id, pinned: next } }); } catch (x) { setPinned(!next); setMsg(x.message); } }
@@ -152,7 +157,7 @@ function Detail({ c, role, onBack }) {
         </form>)}
       {msg && <p className="err">{msg}</p>}
       {delFor && <Sheet title={tr('cust.delTitle')} onClose={() => setDelFor(null)} footer={<button type="button" className="primary big bad" disabled={why === 'other' && !whyText.trim()} onClick={doVoid}>{tr('cust.delete')}</button>}><p style={{ margin: 0 }}><b>{inr(delFor.amount)}</b> · {delFor.kind === 'debt' ? 'Credit sale' : 'Payment'}</p><b>{tr('cust.reason')}</b><Chips label={tr('cust.reason')} value={why} onChange={setWhy} options={['mistake', 'wrongCust', 'wrongAmt', 'dup', 'other'].map((k) => ({ value: k, label: tr('cust.r.' + k) }))} />{why === 'other' && <input autoFocus maxLength={120} value={whyText} onChange={(e) => setWhyText(e.target.value)} aria-label={tr('cust.reason')} />}</Sheet>}
-      {shot && <div className="photomodal" onClick={() => setShot(null)}><div className="card" onClick={(e) => e.stopPropagation()}><b>{shot.en.kind === 'debt' ? 'Credit sale' : 'Payment'} · {inr(shot.en.amount)}</b>{shot.src === null ? <p className="muted">Loading…</p> : shot.src ? <img src={shot.src} alt="Photo taken with this entry" style={{ width: '100%', borderRadius: 10 }} /> : <p className="err">Photo not available</p>}<button type="button" onClick={() => setShot(null)}>Close</button></div></div>}
+      {shot && <div className="photomodal" onClick={() => setShot(null)}><div className="card" onClick={(e) => e.stopPropagation()}><b>{shot.en.kind === 'debt' ? 'Credit sale' : 'Payment'} · {inr(shot.en.amount)}</b>{shot.src === null ? <p className="muted">Loading…</p> : <>{shot.src && <><small className="muted">{tr('cred.photoWho')}</small><img src={shot.src} alt={tr('cred.photoWho')} style={{ width: '100%', borderRadius: 10 }} /></>}{shot.src2 && <><small className="muted">{tr('cred.photoFill')}</small><img src={shot.src2} alt={tr('cred.photoFill')} style={{ width: '100%', borderRadius: 10 }} /></>}{!shot.src && !shot.src2 && <p className="err">Photo not available</p>}</>}<button type="button" onClick={() => setShot(null)}>Close</button></div></div>}
       {data && (() => {
         // newest first; the running balance after each entry is worked back from the customer's current balance
         let run = data.balance; const rows = [];
@@ -178,7 +183,7 @@ function Detail({ c, role, onBack }) {
                   {rows.map(({ en, bal }) => (
                     <LongPressRow key={en.id} onLong={() => { if (role === 'owner' && !en.voided) voidIt(en); }} className={(en.voided ? 'void ' : '') + (en.kind === 'payment' ? 'lg-pay' : en.fuel === 'Diesel' ? 'lg-diesel' : en.fuel === 'Petrol' ? 'lg-petrol' : 'lg-debt')}>
                       <td className="nw"><b>{d8(en.created_at)}</b><small>{t8(en.created_at)}</small></td>
-                      {on('desc') && <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">DELETED: {en.void_reason}</small>}{en.has_photo && <button type="button" className="mini" aria-label="See photo" onClick={() => openShot(en)}>📷</button>}</td>}
+                      {on('desc') && <td className="desc">{en.kind === 'debt' ? (en.note || en.vehicle || 'Credit sale') : `Payment received (${en.method})${en.note ? ' · ' + en.note : ''}`}{en.kind === 'debt' && en.note && en.vehicle ? <small>{en.vehicle}</small> : null}{en.voided && <small className="neg">DELETED: {en.void_reason}</small>}{(en.has_photo || en.has_photo2) && <button type="button" className="mini" aria-label="See photo" onClick={() => openShot(en)}>📷</button>}</td>}
                       {on('fuel') && <td>{en.fuel ? <span className={'fuel ' + en.fuel}>{en.fuel}</span> : <span className="muted">—</span>}</td>}
                       {on('man') && <td>{en.by_name || ROLE_LABEL[en.by_role] || en.by_role}</td>}
                       {on('qty') && <td className="r">{en.litres ? en.litres : '—'}</td>}

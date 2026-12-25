@@ -73,3 +73,13 @@ test('a new tank with no earlier stock takes its first reading as the opening st
   const r2 = await run(shifts, as(pump), 'POST', { action: 'dip', id: open, tank: t, opening_litres: 1000 });
   assert.equal(r2.d.dips.find((d) => d.tank === t).opening_litres, 1000);
 });
+
+test('the tag printed on each meter\'s display is saved on the machine screen and sent with the layout', async () => {
+  const det = (await adm({ action: 'seed_products', pump_id: pump })).d;
+  const nz = det.machines.flatMap((m) => m.nozzles)[0];
+  const r = await adm({ action: 'set_nozzle_tag', id: nz.id, tag: ' 2n ' });
+  assert.equal(r.s, 200); assert.equal(r.d.machines.flatMap((m) => m.nozzles).find((n) => n.id === nz.id).meter_tag, '2N');
+  forgetLayout();
+  const l = await run(rates, as(pump), 'GET', null, { settings: 1 });
+  assert.equal(l.d.layout.nozzles.find((n) => n.id === 1000 + nz.id).tag, '2N');
+});

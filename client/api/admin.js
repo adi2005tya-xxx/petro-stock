@@ -22,7 +22,7 @@ async function detail(pumpId) {
   const machines = (await query('SELECT id, name, position, brand, layout_id FROM pump_machines WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
   const meters = (await query('SELECT id, machine_id, name, fuel, tank_id, position FROM pump_meters WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
   const products = (await query('SELECT id, name, base_type, unit, rate::float8 AS rate, tank_required, is_custom, active FROM pump_products WHERE pump_id=$1 ORDER BY id', [pumpId])).rows;
-  const nozzles = (await query('SELECT id, machine_id, side, slot, code, name, product_id, tank_id, has_own_meter, master_slot, opening_reading::float8 AS opening_reading FROM pump_nozzles WHERE pump_id=$1 AND active ORDER BY side, slot', [pumpId])).rows;
+  const nozzles = (await query('SELECT id, machine_id, side, slot, code, name, product_id, tank_id, has_own_meter, master_slot, meter_tag, opening_reading::float8 AS opening_reading FROM pump_nozzles WHERE pump_id=$1 AND active ORDER BY side, slot', [pumpId])).rows;
   const users = (await query('SELECT id, role, name, username, active, last_login FROM pump_users WHERE pump_id=$1 ORDER BY (role=\'owner\') DESC, (role=\'manager\') DESC, lower(name)', [pumpId])).rows;
   return { pump: { ...pump, settings: mergeSettings(pump.settings) }, tanks, machines: machines.map((m) => ({ ...m, meters: meters.filter((x) => x.machine_id === m.id), nozzles: nozzles.filter((x) => x.machine_id === m.id) })), products, users };
 }
@@ -122,6 +122,17 @@ export default async function handler(req, res) {
         });
         return out ? res.json({ ok: true, deleted: out }) : fail(res, 'That shift does not exist', 404);
       }
+      case 'clear_all_shifts': {                               // clears every past shift (a fresh start); customers, their ledger and the setup stay
+        if (String(b.confirm || '').trim() !== 'CLEAR ALL SHIFTS') return fail(res, 'Type CLEAR ALL SHIFTS to confirm');
+        const n = await tx(async (q) => {
+          const c = (await q('SELECT count(*)::int AS n FROM shifts')).rows[0].n;
+          await q('UPDATE ledger SET shift_id=NULL, confirmed_at=NULL, confirmed_by=NULL WHERE shift_id IS NOT NULL');
+          await q('DELETE FROM collections');
+          await q('DELETE FROM shifts');
+          return c;
+        });
+        return res.json({ ok: true, cleared: n });
+      }
       case 'create_pump': {
         const name = txt(b.name, 80); if (name.length < 2) return fail(res, 'Enter the pump name');
         const machines = Array.isArray(b.machines) ? b.machines : [];
@@ -168,6 +179,21 @@ export default async function handler(req, res) {
           await query('INSERT INTO pump_meters (pump_id, machine_id, name, fuel, tank_id, position) VALUES ($1,$2,$3,$4,$5,$6)', [Number(b.pump_id), mid, txt(t.name, 40), t.fuel, tank ? tank.id : null, i]);
         }
         return res.json(await detail(Number(b.pump_id)));
+      }
+      case 'update_nozzle': {                                  // edit a meter of a machine: its name and its opening reading
+        const cur = (await query('SELECT id, pump_id, machine_id, name FROM pump_nozzles WHERE id=$1', [Number(b.id)])).rows[0]; if (!cur) return fail(res, 'Meter not found', 404);
+        const has = (k) => Object.prototype.hasOwnProperty.call(b, k), sets = [], vals = [cur.id];
+        if (has('name')) { const n = txt(b.name, 40); if (!n) return fail(res, 'Enter the meter name'); vals.push(n); sets.push(`name=$${vals.length}`); }
+        if (has('opening_reading')) { const v = b.opening_reading === '' || b.opening_reading == null ? null : Number(b.opening_reading); if (v !== null && (!Number.isFinite(v) || v < 0)) return fail(res, 'Enter the reading as a number'); vals.push(v); sets.push(`opening_reading=$${vals.length}`); }
+        if (!sets.length) return fail(res, 'Nothing to change');
+        await query(`UPDATE pump_nozzles SET ${sets.join(', ')} WHERE id=$1`, vals);
+        if (has('name')) await query('UPDATE pump_meters SET name=$3 WHERE machine_id=$1 AND name=$2', [cur.machine_id, cur.name, txt(b.name, 40)]);       // the plain meter list keeps the same name
+        return res.json(await detail(cur.pump_id));
+      }
+      case 'set_nozzle_tag': {
+        const tag = String(b.tag || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || null;
+        const r = await query('UPDATE pump_nozzles SET meter_tag=$2 WHERE id=$1 RETURNING pump_id', [Number(b.id), tag]);
+        return r.rows[0] ? res.json(await detail(r.rows[0].pump_id)) : fail(res, 'Meter not found', 404);
       }
       case 'rename_machine': {
         const name = txt(b.name, 40); if (!name) return fail(res, 'Enter the machine name');

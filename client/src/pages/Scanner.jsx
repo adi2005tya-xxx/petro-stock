@@ -22,7 +22,7 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
       catch (e) { if (e.name === 'NotAllowedError') throw e; stream.current = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
       video.current.srcObject = stream.current; await video.current.play();
       setStatus(multi ? 'Point at the first meter. Each reading is saved automatically.' : 'Point at the pump display. Reading automatically…');
-      timer.current = setTimeout(() => readFrame(false), 700);
+      timer.current = setTimeout(() => readFrame(false), 350);
     } catch (e) { setStatus(e.name === 'NotAllowedError' ? 'Camera permission denied. Allow the camera for this site and try again.' : 'Camera error: ' + (e.message || e.name)); }
   }
 
@@ -32,10 +32,10 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
     if (sharp && window.ImageCapture) {
       try { const bmp = await createImageBitmap(await new window.ImageCapture(stream.current.getVideoTracks()[0]).takePhoto()); src = bmp; sw = bmp.width; sh = bmp.height; } catch { /* use the video frame */ }
     }
-    const k = Math.min(1, 960 / Math.max(sw, sh));
+    const k = Math.min(1, 800 / Math.max(sw, sh));
     c.width = Math.round(sw * k); c.height = Math.round(sh * k);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    const url = c.toDataURL('image/jpeg', 0.75); frame.current = url;                    // kept so the reading can be saved with its picture
+    const url = c.toDataURL('image/jpeg', 0.7); frame.current = url;                    // kept so the reading can be saved with its picture
     return url.split(',')[1];
   }
 
@@ -57,7 +57,7 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
       if (list.length && !problem) {
         if (!multi) { done.current = true; navigator.vibrate?.(150); stop(); cb.current.onResult({ reading: list[0].reading, label: list[0].label || null, image: frame.current }); return; }
         const fresh = list.filter((r) => !seen.current.has(r.reading));
-        if (!fresh.length) { setStatus('That meter is already saved. Move to the next meter.'); busy.current = false; return later(1500); }
+        if (!fresh.length) { setStatus('That meter is already saved. Move to the next meter.'); busy.current = false; return later(700); }
         let out = {};
         for (const r of fresh) {
           seen.current.add(r.reading); navigator.vibrate?.(150);
@@ -65,12 +65,12 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
           if (out.message) setLog((l) => [...l, out.message]);
           if (out.done) { done.current = true; stop(); cb.current.onClose(); return; }
         }
-        tries.current = 0; setStatus(out.message || 'Saved. Move to the next meter.'); busy.current = false; return later(2200);
+        tries.current = 0; setStatus(out.message || 'Saved. Move to the next meter.'); busy.current = false; return later(1000);
       }
       setStatus(problem ? `Read ${list[0].reading}: ${problem}` : 'Cannot see the number clearly. Move closer, hold steady, reduce glare…');
     } catch (e) { setStatus('Reader error: ' + (e.message || e) + '. You can type the reading instead.'); busy.current = false; return; }
     busy.current = false;
-    if (tries.current < 12) later(1200); else setStatus('Tap “Read now” when the display is clear, or type the reading.');
+    if (tries.current < 20) later(500); else setStatus('Tap “Read now” when the display is clear, or type the reading.');
   }
 
   const controls = (
