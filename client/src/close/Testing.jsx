@@ -64,17 +64,20 @@ export default function TestingStep({ data, act }) {
       {machines.map((g) => (
         <div key={g.no} className="card testmach">
           <h4 className="machname">{g.name}</h4>
-          <div className="testgrid">{g.list.map((n) => {
-            if (mt(n.id).not_in_use) return <div key={n.id} className="tcell off"><Chip n={n} grey /><span className="badge">{tr('unused.tag')}</span></div>;
-            const v = num(val(n.id)), changed = Number.isFinite(v) && Math.abs(v - def(n.id)) > 1e-9, err = errorOf(n);
-            return (
-              <div key={n.id} className={'tcell' + (changed ? ' chg' : '') + (err ? ' bad' : '')}>
-                <Chip n={n} />
-                <span className="trbox"><input inputMode="decimal" aria-label={n.label} data-testid={'test-' + n.id} value={val(n.id)} onChange={(e) => change(n.id, e.target.value)} /><small>L</small></span>
-                {changed && <button type="button" className="tdef" aria-label={tr('tst.reset')} title={tr('tst.changedRow', { d: r3(def(n.id)) })} onClick={() => change(n.id, String(def(n.id)))}>↺</button>}
-                {err && <small className="trnote err">{err}</small>}
-              </div>);
-          })}</div>
+          {[...new Set(g.list.map((n) => n.fuel))].map((f) => (
+            <div key={f} className="testfuel"><b className={'testfuelname ' + f}>{f}</b>
+              <div className="testgrid">{g.list.filter((n) => n.fuel === f).map((n) => {
+                if (mt(n.id).not_in_use) return <div key={n.id} className="tcell off"><Chip n={n} grey /><span className="badge">{tr('unused.tag')}</span></div>;
+                const v = num(val(n.id)), changed = Number.isFinite(v) && Math.abs(v - def(n.id)) > 1e-9, err = errorOf(n);
+                return (
+                  <div key={n.id} className={'tcell' + (changed ? ' chg' : '') + (err ? ' bad' : '')}>
+                    <Chip n={n} />
+                    <span className="trbox"><input inputMode="decimal" aria-label={n.label} data-testid={'test-' + n.id} value={val(n.id)} onChange={(e) => change(n.id, e.target.value)} /><small>L</small>
+                      {changed && <button type="button" className="tdef" aria-label={tr('tst.reset')} title={tr('tst.changedRow', { d: r3(def(n.id)) })} onClick={() => change(n.id, String(def(n.id)))}>↺</button>}</span>
+                    {err && <small className="trnote err">{err}</small>}
+                  </div>);
+              })}</div>
+            </div>))}
         </div>))}
     </>
   );
