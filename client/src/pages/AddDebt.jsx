@@ -152,7 +152,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         {msg && <p className="err">{msg}</p>}
       </>) : (<>
         <div className="picked"><PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} /><span style={{ flex: 1 }}><b>{cust.name}</b></span>
-          <button className="ghost" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>
+          <button className="credback" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>
 
         {kind === 'debt' && (<div className="two">
           <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} data-f={f} className={'fuelbtn' + (fuel === f ? ' on' : '')} onClick={() => setFuel(f)}>{f}</button>)}</div>

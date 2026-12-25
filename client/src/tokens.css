@@ -632,3 +632,4 @@ body.kp-open{padding-bottom:300px}
   .rpt960 .histtbl tbody tr:not(.hsum) td,.rpt960 .histtbl tbody tr:not(.hsum) td[data-l]{height:auto!important;min-height:0!important;padding:2px 0!important;line-height:1.3}
   .rpt960 .histtbl tbody tr:not(.hsum){gap:0!important;padding:6px 0}
 }
+.credback{min-height:48px;padding:0 18px;border-radius:12px;font-weight:700;font-size:15px;background:var(--accent-soft);color:var(--accent-text);border:1.5px solid var(--accent);white-space:nowrap}
