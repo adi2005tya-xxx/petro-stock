@@ -16,13 +16,14 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
   useEffect(() => { start(); return () => { done.current = true; stop(); }; }, []);
 
   async function start() {
+    fetch('/api/read-meter').catch(() => {});                  // wakes the reader up while the camera starts, so the first picture is not slow
     if (!navigator.mediaDevices?.getUserMedia) return setStatus('Camera not available here. Open the site with https:// in Chrome or Safari.');
     try {
       try { stream.current = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false }); }
       catch (e) { if (e.name === 'NotAllowedError') throw e; stream.current = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); }
       video.current.srcObject = stream.current; await video.current.play();
       setStatus(multi ? 'Point at the first meter. Each reading is saved automatically.' : 'Point at the pump display. Reading automatically…');
-      timer.current = setTimeout(() => readFrame(false), 350);
+      timer.current = setTimeout(() => readFrame(false), 200);
     } catch (e) { setStatus(e.name === 'NotAllowedError' ? 'Camera permission denied. Allow the camera for this site and try again.' : 'Camera error: ' + (e.message || e.name)); }
   }
 
@@ -32,10 +33,10 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
     if (sharp && window.ImageCapture) {
       try { const bmp = await createImageBitmap(await new window.ImageCapture(stream.current.getVideoTracks()[0]).takePhoto()); src = bmp; sw = bmp.width; sh = bmp.height; } catch { /* use the video frame */ }
     }
-    const k = Math.min(1, 800 / Math.max(sw, sh));
+    const k = Math.min(1, 720 / Math.max(sw, sh));
     c.width = Math.round(sw * k); c.height = Math.round(sh * k);
     c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-    const url = c.toDataURL('image/jpeg', 0.7); frame.current = url;                    // kept so the reading can be saved with its picture
+    const url = c.toDataURL('image/jpeg', 0.62); frame.current = url;                    // kept so the reading can be saved with its picture
     return url.split(',')[1];
   }
 
@@ -44,9 +45,9 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
   async function readFrame(manual) {
     if (done.current) return;
     if (!video.current?.videoWidth) return later(500);
-    if (!manual && busy.current >= 2) return later(250);
+    if (!manual && busy.current >= 3) return later(200);
     busy.current += 1; tries.current++;
-    if (!manual) later(650);                              // the next picture follows without waiting for this answer
+    if (!manual) later(450);                              // the next picture follows without waiting for this answer
     try {
       if (!chips) setStatus('Reading…');
       const res = await fetch('/api/read-meter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: await grab(manual) }) });
@@ -73,7 +74,7 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
       if (!chips || problem) setStatus(problem ? `Read ${list[0].reading}: ${problem}` : 'Cannot see the number clearly. Move closer, hold steady, reduce glare…');
     } catch (e) { setStatus('Reader error: ' + (e.message || e) + '. You can type the reading instead.'); busy.current -= 1; return; }
     busy.current -= 1;
-    if (manual) later(650);
+    if (manual) later(450);
   }
 
   const controls = (

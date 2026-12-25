@@ -153,8 +153,9 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
     onReady({ ready, saved });
   });
 
+  const [scanned, setScanned] = useState(() => new Set()); const scannedRef = useRef(scanned);       // meters read in this scan: ticked at once, saved in the background
   // one short tag per meter, grouped by machine; it lights up with a tick when that meter's reading is in
-  const chips = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => { const list = NOZZLES.filter((n) => n.machine === no && !m(n.id).not_in_use); return { key: no, name: NOZZLES.length > 2 && (list[0] || {}).machine_name, items: list.map((n) => ({ id: n.id, code: codeOf(n), done: m(n.id).closing != null })) }; }).filter((g) => g.items.length);
+  const chips = [...new Set(NOZZLES.map((n) => n.machine))].map((no) => { const list = NOZZLES.filter((n) => n.machine === no && !m(n.id).not_in_use); return { key: no, name: NOZZLES.length > 2 && (list[0] || {}).machine_name, items: list.map((n) => ({ id: n.id, code: codeOf(n), done: m(n.id).closing != null || scanned.has(n.id) })) }; }).filter((g) => g.items.length);
   const saveClosing = async (id, reading, label, image) => {
     setAcks((a) => ({ ...a, [id]: false })); if (label) setLabel(label, id);
     let photo; try { photo = image ? await shrinkJpeg(image) : undefined; } catch { photo = undefined; }                  // the picture is kept with the reading (a small copy)
@@ -166,8 +167,9 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
     const id = resolveMeter({ meters: data.meters, reading, label, labels: getLabels(), maxJump: BIG_JUMP_LITRES, tags: Object.fromEntries(NOZZLES.map((n) => [n.id, n.tag])) });
     if (!id) { setScanning(false); setPick({ reading, label, image }); return { done: true }; }
     const n = NOZZLES.find((x) => x.id === id);
-    const d = await saveClosing(id, reading, label, image);
-    const left = NOZZLES.filter((x) => !(d ? d.meters : data.meters).find((y) => y.nozzle_id === x.id && y.closing != null));
+    scannedRef.current = new Set(scannedRef.current).add(id); setScanned(scannedRef.current);
+    saveClosing(id, reading, label, image);                  // not waited for: the next meter can be read straight away
+    const left = NOZZLES.filter((x) => !m(x.id).not_in_use && !scannedRef.current.has(x.id) && m(x.id).closing == null);
     return left.length ? { message: `✓ ${n.label} ${fmtL(Number(reading))}. Next: ${left[0].label}` } : { message: `✓ ${n.label} ${fmtL(Number(reading))}`, done: true };
   }
 
