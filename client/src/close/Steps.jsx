@@ -232,13 +232,13 @@ export function CrewStep({ data, act, workers, goWorkers }) {
   const live = NOZZLES.filter((n) => !m(n.id).not_in_use);
   const done = live.filter((n) => m(n.id).worker_id).length;
   const idle = (x) => x.closing != null && x.closing === x.opening;                 // nothing went through the meter: nobody needed on it
-  const choose = (id, wid) => { if (!wid && !idle(m(id)) && m(id).closing != null) { toast(tr('crew.soldNeedsOne'), 'warn'); return null; } return act({ action: 'meter', nozzle_id: id, worker_id: wid || null }); };
+  const choose = (id, wid) => { return act({ action: 'meter', nozzle_id: id, worker_id: wid || null }); };
   const same = async () => { for (const n of live) { const w = data.prev_crew && data.prev_crew[n.id]; await act({ action: 'meter', nozzle_id: n.id, worker_id: w && sp.some((x) => String(x.id) === String(w)) ? w : null }); } };
   if (!sp.length) return <div className="card"><h3>{tr('crew.title')}</h3><button className="big" onClick={goWorkers}>{tr('crew.first')}</button></div>;
   return (
     <>
       <div className="na-top"><span className="muted na-prog">{tr('na.progress', { a: done, t: live.length })}</span><button type="button" className="na-pill" onClick={same}>{tr('na.same')}</button></div>
-      <CrewGrid sp={sp} value={(id) => m(id).worker_id || ''} onPick={choose} unused={(id) => !!m(id).not_in_use} none={(id) => !m(id).worker_id && idle(m(id))} />
+      <CrewGrid sp={sp} value={(id) => m(id).worker_id || ''} onPick={choose} unused={(id) => !!m(id).not_in_use} none={(id) => !m(id).worker_id} />
     </>
   );
 }

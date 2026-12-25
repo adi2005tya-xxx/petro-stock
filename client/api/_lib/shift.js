@@ -214,7 +214,6 @@ export function lockProblems(data) {
     if (m.opening == null) p.push(`${n.label}: opening reading is missing`);
     if (m.closing == null) p.push(`${n.label}: closing reading is missing`);
     else if (m.opening != null && m.closing < m.opening && !m.reset_reason) p.push(`${n.label}: closing is lower than opening`);
-    if (!m.worker_id && !(m.closing != null && m.closing === m.opening)) p.push(`${n.label}: choose the salesperson`);
   }
   for (const t of TANKS) {
     const d = dips.find((x) => x.tank === t.id) || {};
