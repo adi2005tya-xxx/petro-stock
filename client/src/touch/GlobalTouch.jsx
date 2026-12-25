@@ -52,10 +52,13 @@ export default function GlobalTouch() {
   const kpRef = useRef(null); kpRef.current = kp;
 
   useEffect(() => {
+    let refocusing = null;
     const open = (el) => {
       if (padOff() || el.dataset.kb === '1') return;
       if (!el.dataset.im) el.dataset.im = el.getAttribute('inputmode') || 'decimal';
+      const was = el.getAttribute('inputmode');
       el.setAttribute('inputmode', 'none');           // the phone's own keyboard stays down while the pad is up
+      if (was !== 'none' && document.activeElement === el) { refocusing = el; el.blur(); setTimeout(() => { try { el.focus({ preventScroll: true }); } catch { /* ignore */ } refocusing = null; }, 0); }       // focused by the program (not a tap): the phone already raised its keyboard, so take the focus back to put it away
       if (kpRef.current !== el) setKp(el);
       setTimeout(() => { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch { /* ignore */ } }, 60);
     };
@@ -70,7 +73,7 @@ export default function GlobalTouch() {
       if (isNum(el)) open(el);
     };
     const fin = (e) => { const el = e.target; if (isNum(el)) open(el); };
-    const fout = (e) => { const t = e.target; if (t.dataset && t.dataset.im) { t.setAttribute('inputmode', t.dataset.im); if (t.dataset.kb === '1') t.dataset.kb = ''; } };     // leaving the box gives it its own keyboard type back
+    const fout = (e) => { const t = e.target; if (refocusing === t) return; if (t.dataset && t.dataset.im) { t.setAttribute('inputmode', t.dataset.im); if (t.dataset.kb === '1') t.dataset.kb = ''; } };     // leaving the box gives it its own keyboard type back
     const key = (e) => {
       const el = e.target;
       if ((e.key === 'Enter' || e.key === ' ') && el.matches && el.matches('input[type=date],input[type=time]') && !el.dataset.native) { e.preventDefault(); setDt({ el, type: el.type }); return; }

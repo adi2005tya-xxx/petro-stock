@@ -40,8 +40,9 @@ export async function loadShift(id) {
   const s = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE id=$1`, [id])).rows[0];
   if (!s) return null;
   if (s.status !== 'locked') {         // a shift that began before the pump's setup changed: give the new nozzles and tanks their rows, so the steps can be completed
-    for (const n of NOZZLES) await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [id, n.id, n.opening ?? null]);
-    for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, t.id]);
+    const have = (await query('SELECT (SELECT count(*)::int FROM shift_meters WHERE shift_id=$1) AS m, (SELECT count(*)::int FROM shift_dips WHERE shift_id=$1) AS d', [id])).rows[0];
+    if (have.m < NOZZLES.length) for (const n of NOZZLES) await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [id, n.id, n.opening ?? null]);
+    if (have.d < TANKS.length) for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, t.id]);
   }
   const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.test_litres::float8 AS test_litres, m.test_is_default, (st.status = 'not_in_use') AS not_in_use, st.reason AS unused_reason, m.source, m.opening_source, m.reset_reason, m.reset_by, (m.photo IS NOT NULL) AS has_photo, w.name AS worker
     FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id LEFT JOIN nozzle_shift_status st ON st.shift_id = m.shift_id AND st.nozzle_id = m.nozzle_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id])).rows;
@@ -213,7 +214,7 @@ export function lockProblems(data) {
     if (m.opening == null) p.push(`${n.label}: opening reading is missing`);
     if (m.closing == null) p.push(`${n.label}: closing reading is missing`);
     else if (m.opening != null && m.closing < m.opening && !m.reset_reason) p.push(`${n.label}: closing is lower than opening`);
-    if (!m.worker_id) p.push(`${n.label}: choose the salesperson`);
+    if (!m.worker_id && !(m.closing != null && m.closing === m.opening)) p.push(`${n.label}: choose the salesperson`);
   }
   for (const t of TANKS) {
     const d = dips.find((x) => x.tank === t.id) || {};

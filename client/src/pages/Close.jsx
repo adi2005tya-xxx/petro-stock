@@ -167,7 +167,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const okRef = useRef(false);
   const nc = data.shift.next_crew || {}, crewSet = data.meters.every((m) => m.not_in_use || nc[m.nozzle_id]);       // the next shift's people are set (they default to the current ones)
   const dipsSaved = data.dips.every((x) => x.litres != null && x.opening_litres != null);
-  const crewDone = data.meters.every((m) => m.not_in_use || m.worker_id), entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
+  const crewDone = data.meters.every((m) => m.not_in_use || m.worker_id || (m.closing != null && m.closing === m.opening)), entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
   // `ready` lights the Next button the moment the last value is typed; `ok` is true once everything is saved, and only then does the step change
   const ready = [true, dipState.ready || dipsSaved, meterState.ready, true, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
   const ok = [true, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, true, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];

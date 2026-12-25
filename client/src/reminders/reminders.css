@@ -31,5 +31,5 @@
 .dashwrap>.rpanel{order:5}
 @media (min-width:1024px){
   .dashwrap{grid-template-columns:minmax(0,1fr) 360px}
-  .dashwrap>.rpanel{order:0;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}
+  .dashwrap>.rpanel{order:0;position:sticky;top:88px;max-height:calc(100vh - 100px);overflow-y:auto}
 }
