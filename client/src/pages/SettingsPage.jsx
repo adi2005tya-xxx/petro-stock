@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, clearAuth } from '../api.js';
-import { ThemeSwitch, ComfortSwitch } from '../themeMode.jsx';
+import { ThemeSwitch, ComfortSwitch, AccentPicker } from '../themeMode.jsx';
 import { toast } from '../ui.jsx';
 import Templates from '../owner/Templates.jsx';
 import StaffMessageSettings from '../owner/StaffMessageSettings.jsx';
@@ -117,7 +117,7 @@ export default function SettingsPage({ role, goAttendance }) {
     <>
       {role === 'sales' && <Fold icon="📅" title="Attendance" hint="The days and shifts you worked"><Attendance role={role} /></Fold>}
       <Fold icon="🌐" title={tr('lang.title')} hint={tr('lang.sub')}><div className="card"><Chips label={tr('lang.title')} value={lang()} onChange={(l) => { setLang(l); location.reload(); }} options={[{ value: 'en', label: 'English' }, { value: 'mr', label: 'मराठी' }, { value: 'hi', label: 'हिंदी' }]} /><small className="muted">{tr('lang.help')}</small></div></Fold>
-      <Fold icon="🎨" title="Appearance" hint="Theme and text size"><div className="card"><ThemeSwitch /><ComfortSwitch /></div></Fold>
+      <Fold icon="🎨" title="Appearance" hint="Theme and text size"><div className="card"><ThemeSwitch /><AccentPicker /><ComfortSwitch /></div></Fold>
       {owner && <Fold icon="💬" title={tr('staffmsg.title')} hint={tr('staffmsg.sub')}><StaffMessageSettings /></Fold>}
       {owner && <Fold icon="📨" title={tr('tpl.title')} hint={tr('tpl.sub')}><Templates /></Fold>}
       {owner && <Fold icon="🚫" title={tr('nc.title')} hint={tr('nc.sub')}><CreditExclusions /></Fold>}

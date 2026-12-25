@@ -44,28 +44,26 @@ export async function loadShift(id) {
     if (have.m < NOZZLES.length) for (const n of NOZZLES) await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [id, n.id, n.opening ?? null]);
     if (have.d < TANKS.length) for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank) VALUES ($1,$2) ON CONFLICT DO NOTHING', [id, t.id]);
   }
-  const meters = (await query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.test_litres::float8 AS test_litres, m.test_is_default, (st.status = 'not_in_use') AS not_in_use, st.reason AS unused_reason, m.source, m.opening_source, m.reset_reason, m.reset_by, (m.photo IS NOT NULL) AS has_photo, w.name AS worker
-    FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id LEFT JOIN nozzle_shift_status st ON st.shift_id = m.shift_id AND st.nozzle_id = m.nozzle_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id])).rows;
-  const dips = (await query(`SELECT tank, dip::float8 AS dip, litres::float8 AS litres, opening_litres::float8 AS opening_litres, source, opening_source FROM shift_dips WHERE shift_id=$1 ORDER BY tank`, [id])).rows;
-  const receipts = (await query(`SELECT id, tank, litres::float8 AS litres, note FROM shift_receipts WHERE shift_id=$1 ORDER BY id`, [id])).rows;
-  const extras = (await query(`SELECT e.id, e.item, e.amount::float8 AS amount, e.worker_id, w.name AS worker
-    FROM shift_extras e LEFT JOIN workers w ON w.id = e.worker_id WHERE e.shift_id=$1 ORDER BY e.id`, [id])).rows;
+  const q_meters = query(`SELECT m.nozzle_id, m.opening::float8 AS opening, m.closing::float8 AS closing, m.worker_id, m.test_litres::float8 AS test_litres, m.test_is_default, (st.status = 'not_in_use') AS not_in_use, st.reason AS unused_reason, m.source, m.opening_source, m.reset_reason, m.reset_by, (m.photo IS NOT NULL) AS has_photo, w.name AS worker
+    FROM shift_meters m LEFT JOIN workers w ON w.id = m.worker_id LEFT JOIN nozzle_shift_status st ON st.shift_id = m.shift_id AND st.nozzle_id = m.nozzle_id WHERE m.shift_id=$1 ORDER BY m.nozzle_id`, [id]).then((r) => r.rows);
+  const q_dips = query(`SELECT tank, dip::float8 AS dip, litres::float8 AS litres, opening_litres::float8 AS opening_litres, source, opening_source FROM shift_dips WHERE shift_id=$1 ORDER BY tank`, [id]).then((r) => r.rows);
+  const q_receipts = query(`SELECT id, tank, litres::float8 AS litres, note FROM shift_receipts WHERE shift_id=$1 ORDER BY id`, [id]).then((r) => r.rows);
+  const q_extras = query(`SELECT e.id, e.item, e.amount::float8 AS amount, e.worker_id, w.name AS worker
+    FROM shift_extras e LEFT JOIN workers w ON w.id = e.worker_id WHERE e.shift_id=$1 ORDER BY e.id`, [id]).then((r) => r.rows);
   const where = s.status === 'draft' ? '(l.shift_id = $1 OR l.confirmed_at IS NULL)' : 'l.shift_id = $1';
-  const entries = (await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.method, l.note,
+  const q_entries = query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.method, l.note,
       l.by_role, l.by_name, l.created_at, (l.shift_id = $1 AND l.confirmed_at IS NOT NULL) AS confirmed, (l.notified_at IS NOT NULL) AS notified, (l.edited_at IS NOT NULL) AS edited
     FROM ledger l JOIN customers c ON c.id = l.customer_id
-    WHERE NOT l.voided AND NOT c.hidden AND ${where} ORDER BY l.created_at, l.id`, [id])).rows;
-  const prev = await nextInfoBefore(s);
-  const tank_avg = await tankAverages(s);
+    WHERE NOT l.voided AND NOT c.hidden AND ${where} ORDER BY l.created_at, l.id`, [id]).then((r) => r.rows);
+  const q_prev = nextInfoBefore(s), q_avg = tankAverages(s), q_tdef = testingDefaults();
+  const q_crew = s.status !== 'locked' ? query(`SELECT m.nozzle_id, m.worker_id FROM shift_meters m WHERE m.worker_id IS NOT NULL AND m.shift_id = (SELECT id FROM shifts WHERE status='locked' AND (shift_date, shift_no) < ($1::date, $2::int) ORDER BY shift_date DESC, shift_no DESC LIMIT 1)`, [s.shift_date, s.shift_no]).then((r) => r.rows, () => []) : Promise.resolve([]);
+  const [meters, dips, receipts, extras, entries, prev, tank_avg, tdef, crewRows] = await Promise.all([q_meters, q_dips, q_receipts, q_extras, q_entries, q_prev, q_avg, q_tdef, q_crew]);       // one round trip's wait instead of nine in a row
   const data = { shift: s, meters, dips, receipts, extras, entries };
   const summary = s.status === 'locked' && s.summary ? s.summary : buildSummary(data);
   // who was on each nozzle in the latest closed shift before this one (for "Same as last shift")
   const prev_crew = {};
-  if (s.status !== 'locked') {
-    const rows = (await query(`SELECT m.nozzle_id, m.worker_id FROM shift_meters m WHERE m.worker_id IS NOT NULL AND m.shift_id = (SELECT id FROM shifts WHERE status='locked' AND (shift_date, shift_no) < ($1::date, $2::int) ORDER BY shift_date DESC, shift_no DESC LIMIT 1)`, [s.shift_date, s.shift_no]).catch(() => ({ rows: [] }))).rows;
-    for (const r of rows) prev_crew[r.nozzle_id] = r.worker_id;
-  }
-  const testing = { due: s.shift_no === 1, ...(await testingDefaults()) };
+  for (const r of crewRows) prev_crew[r.nozzle_id] = r.worker_id;
+  const testing = { due: s.shift_no === 1, ...tdef };
   return { ...data, testing, prev_crew, prev_litres: prev, tank_avg, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
 }
 

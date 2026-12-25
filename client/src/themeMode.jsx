@@ -8,10 +8,24 @@ const read = () => { try { return localStorage.getItem(who()); } catch { return 
 const systemDark = () => { try { return window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return false; } };
 export const currentTheme = () => read() || (systemDark() ? 'dark' : 'light');
 export function applyTheme(t) { try { document.documentElement.dataset.theme = t; } catch { /* ignore */ } }
+// The colour of buttons and bars: the usual teal-green, or blue, yellow, orange, pink, purple. Chosen per person, like light / dark.
+const akey = () => 'accent-' + (getAuth()?.pump?.code || 'x') + '-' + (getAuth()?.name || getAuth()?.role || 'guest');
+const ACCENTS = { default: '#14B8A6', green: '#12403F', blue: '#2563EB', yellow: '#EAB308', orange: '#F97316', pink: '#EC4899', purple: '#8B5CF6' };
+export const currentAccent = () => { try { const v = localStorage.getItem(akey()); return v && ACCENTS[v] ? v : 'default'; } catch { return 'default'; } };
+export function applyAccent(a) { try { if (!a || a === 'default') delete document.documentElement.dataset.accent; else document.documentElement.dataset.accent = a; } catch { /* ignore */ } }
+export function AccentPicker() {
+  const [a, setA] = useState(currentAccent);
+  const pick = (k) => { setA(k); try { localStorage.setItem(akey(), k); } catch { /* ignore */ } applyAccent(k); };
+  return (
+    <div className="accentbox"><b>{tr('touch.colour')}</b>
+      <div className="accentrow" role="group" aria-label={tr('touch.colour')}>{Object.entries(ACCENTS).map(([k, c]) => <button key={k} type="button" className="accentdot" data-testid={'accent-' + k} style={{ background: c }} aria-pressed={a === k} aria-label={tr('touch.c.' + k)} title={tr('touch.c.' + k)} onClick={() => pick(k)} />)}</div></div>
+  );
+}
 export function useTheme(userKey) {
   const [t, setT] = useState(currentTheme);
   useEffect(() => { setT(currentTheme()); }, [userKey]);          // another person signs in: their own choice
   useEffect(() => { applyTheme(t); }, [t]);
+  useEffect(() => { applyAccent(currentAccent()); }, [userKey]);
   const toggle = () => { const n = t === 'dark' ? 'light' : 'dark'; try { localStorage.setItem(who(), n); } catch { /* ignore */ } setT(n); };
   return [t, toggle];
 }
