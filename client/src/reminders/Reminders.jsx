@@ -5,14 +5,14 @@ import Sheet from '../touch/Sheet.jsx';
 import Chips from '../touch/Chips.jsx';
 import { Calendar, PickerSheet, TimeSheet } from '../touch/Pickers.jsx';
 import { SwipeRow } from '../touch/gestures.jsx';
-import { CATEGORIES, SNOOZE, TEMPLATES, addDaysStr, groupOf, repeatText, todayStr, whenText } from './data.js';
+import { CATEGORIES, SNOOZE, TEMPLATES, addDaysStr, groupOf, repeatText, todayStr, useReminders, whenText } from './data.js';
 import './reminders.css';
 
 const initials = (s) => String(s || '?').trim().slice(0, 1).toUpperCase();
-const GROUPS = ['overdue', 'today', 'week', 'later'];
+const GROUPS = ['overdue', 'today', 'tomorrow', 'week', 'later'];
 
 /* ---------- one row: round checkbox, title, when. Swipe right = done, swipe left = Snooze / Delete, long-press or right-click = menu, tap = edit, double tap = done ---------- */
-function Row({ r, rem, onEdit, onMenu, readOnly }) {
+function Row({ r, rem, onEdit, onMenu, readOnly, detail }) {
   const tap = useRef(null);
   const fading = rem.leaving.includes(r.id), isDone = r.status === 'done' || fading, auto = !!r.auto;
   const complete = () => { if (fading) return; if (auto) return r.onOpen && r.onOpen(); if (r.status === 'done') rem.reopen(r); else rem.done(r); };
@@ -37,7 +37,7 @@ function Row({ r, rem, onEdit, onMenu, readOnly }) {
           <button type="button" className={'rcheck' + (isDone ? ' on' : '') + (auto ? ' autoicon' : '')} aria-label={auto ? tr('rem.auto') : tr('rem.done')} aria-pressed={isDone}
             onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); complete(); }}><i aria-hidden="true">{auto ? '⚑' : '✓'}</i></button>
           <span className="rtext"><b>{r.title}</b>
-            <small>{auto ? <em className="rauto">{tr('rem.auto')}</em> : whenText(r)}{!auto && r.repeat !== 'none' && <span className="rrep" title={repeatText(r)} aria-label={repeatText(r)}> ↻</span>}{!auto && r.category && ` · ${tr('rem.c.' + r.category)}`}</small></span>
+            <small>{auto ? <em className="rauto">{tr('rem.auto')}</em> : whenText(r)}{!auto && r.repeat !== 'none' && <span className="rrep" title={repeatText(r)} aria-label={repeatText(r)}> ↻</span>}{!auto && r.category && ` · ${tr('rem.c.' + r.category)}`}{detail && !auto && r.repeat !== 'none' && ` · ${repeatText(r)}`}</small>{detail && r.note && <small className="rnote">{r.note}</small>}{detail && !auto && <small className="rwho">{tr(r.assigned_to === 'manager' ? 'rem.a.manager' : 'rem.a.owner')}</small>}</span>
           {!auto && r.assigned_to === 'manager' && <span className="ravatar" title={tr('rem.a.manager')}>{initials(tr('rem.a.manager'))}</span>}
         </div>
       </SwipeRow>
@@ -119,10 +119,11 @@ function listKeys(e) {                                      // arrow keys move b
 }
 
 /* ---------- the To-do panel: groups, quick add, template chips ---------- */
-export function RemindersPanel({ rem, autos = [], role = 'owner', limit = 0, onSeeAll, className = '', title }) {
+export function RemindersPanel({ rem, autos = [], role = 'owner', limit = 0, onSeeAll, className = '', title, soon = false }) {
   const ui = useUi(rem, role); const [text, setText] = useState(''); const [later, setLater] = useState(false);
   const open = useMemo(() => [...autos, ...(rem.list || []).filter((r) => r.status === 'open' || rem.leaving.includes(r.id))], [rem.list, rem.leaving, autos]);
   const by = (g) => open.filter((r) => (r.auto ? 'today' : groupOf(r)) === g);
+  const GS = soon ? GROUPS.filter((g) => g !== 'week' && g !== 'later') : GROUPS, hidden = soon ? by('week').length + by('later').length : 0;
   const urgent = [...by('overdue'), ...by('today')].filter((r) => !rem.leaving.includes(r.id)).length;
   const quick = async () => { const t = text.trim(); if (t.length < 2) return; if (await rem.save({ title: t, due_date: todayStr(), assigned_to: role === 'owner' ? 'owner' : 'manager' })) setText(''); };
   let shown = 0; const room = limit || 1e9;
@@ -134,8 +135,8 @@ export function RemindersPanel({ rem, autos = [], role = 'owner', limit = 0, onS
         <button type="submit" className="rok" aria-label={tr('rem.save')} disabled={text.trim().length < 2}>✓</button></form>
       <div className="tchips scroll rtpl">{TEMPLATES.filter((t) => t.id !== 'custom').map((t) => <button key={t.id} type="button" className="tchip" onClick={() => ui.openNew({ tpl: t.id, title: tr('rem.t.' + t.id), category: t.category, repeat: t.repeat || 'none', repeat_days: t.days || 30, remind_before: t.before || [] })}>{tr('rem.t.' + t.id)}</button>)}</div>
       <div className="rlist" role="list" onKeyDown={listKeys}>
-        {open.length === 0 && <p className="rempty">{tr('rem.none')}</p>}
-        {GROUPS.map((g) => {
+        {open.length - hidden === 0 && <p className="rempty">{tr('rem.none')}</p>}
+        {GS.map((g) => {
           const rows = by(g); if (!rows.length) return null;
           if (g === 'later' && !later && !limit) return <button key={g} type="button" className="rgrouptoggle" onClick={() => setLater(true)}>{tr('rem.later')} · {rows.length} ›</button>;
           const take = rows.slice(0, Math.max(0, room - shown)); shown += take.length; if (!take.length) return null;
@@ -144,7 +145,7 @@ export function RemindersPanel({ rem, autos = [], role = 'owner', limit = 0, onS
               {take.map((r) => <Row key={r.id} r={r} rem={rem} onEdit={ui.openEdit} onMenu={ui.openMenu} />)}</div>);
         })}
       </div>
-      {onSeeAll && <button type="button" className="rseeall" onClick={onSeeAll}>{tr('rem.seeAll')}{open.length > limit && limit ? ` (${open.length})` : ''}</button>}
+      {onSeeAll && <button type="button" className="rseeall" onClick={onSeeAll}>{tr('rem.seeAll')}{(soon ? hidden > 0 : open.length > limit && limit) ? ` (${open.length})` : ''}</button>}
       {ui.node}
     </section>
   );
@@ -163,14 +164,18 @@ export function RemindersPage({ rem, autos = [], role = 'owner', onBack }) {
   });
   return (
     <section className="rpage" data-testid="todo-page">
-      <header className="rhead"><button type="button" className="rbtn ghost" onClick={onBack}>← {tr('rem.back')}</button><h3>{tr('rem.title')}</h3><button type="button" className="rbtn" onClick={() => ui.openNew()}>{tr('rem.add')}</button></header>
+      <header className="rhead">{onBack && <button type="button" className="rbtn ghost" onClick={onBack}>← {tr('rem.back')}</button>}<h3>{tr('rem.title')}</h3><button type="button" className="rbtn" onClick={() => ui.openNew()}>{tr('rem.add')}</button></header>
       <input type="search" className="rsearch" placeholder={tr('rem.search')} aria-label={tr('rem.search')} value={q} onChange={(e) => setQ(e.target.value)} />
       <Chips scroll label="Filter" value={flt} onChange={setFlt} options={['open', 'done', 'mine', 'manager'].filter((k) => role === 'owner' || k === 'open' || k === 'done').map((k) => ({ value: k, label: tr('rem.fl.' + k) }))} />
       <Chips scroll label={tr('rem.fl.cat')} value={cat} onChange={(v) => setCat(cat === v ? '' : v)} options={CATEGORIES.map((c) => ({ value: c, label: tr('rem.c.' + c) }))} />
       <div className="rlist" role="list" onKeyDown={listKeys}>
         {!rows.length && <p className="rempty">{tr('rem.none')}</p>}
-        {rows.map((r) => <Row key={r.id} r={r} rem={rem} onEdit={ui.openEdit} onMenu={ui.openMenu} />)}</div>
+        {flt === 'open' ? GROUPS.map((g) => { const gr = rows.filter((r) => (r.auto ? 'today' : groupOf(r)) === g); if (!gr.length) return null; return <div key={g} className={'rgroup ' + g}><h4><i className={'rdot ' + g} aria-hidden="true" />{tr('rem.' + g)}<span className="rgcount">{gr.length}</span></h4>{gr.map((r) => <Row key={r.id} r={r} rem={rem} detail onEdit={ui.openEdit} onMenu={ui.openMenu} />)}</div>; })
+          : rows.map((r) => <Row key={r.id} r={r} rem={rem} detail onEdit={ui.openEdit} onMenu={ui.openMenu} />)}</div>
       {ui.node}
     </section>
   );
 }
+
+// the Reminders screen on the side menu
+export function RemindersTab() { const rem = useReminders(); return <RemindersPage rem={rem} role="owner" />; }

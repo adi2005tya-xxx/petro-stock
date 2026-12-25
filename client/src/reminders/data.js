@@ -34,6 +34,7 @@ export function groupOf(r) {
   const t = todayStr();
   if (r.due_date < t) return 'overdue';
   if (r.due_date === t) return r.due_time && r.due_time < hm(new Date()) ? 'overdue' : 'today';
+  if (r.due_date === addDaysStr(t, 1)) return 'tomorrow';
   return r.due_date <= addDaysStr(t, 7) ? 'week' : 'later';
 }
 export function whenText(r) {

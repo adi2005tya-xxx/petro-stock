@@ -33,3 +33,5 @@
   .dashwrap{grid-template-columns:minmax(0,1fr) 360px}
   .dashwrap>.rpanel{order:0;position:sticky;top:88px;max-height:calc(100vh - 100px);overflow-y:auto}
 }
+.rnote{display:block;color:var(--text);font-size:13px;margin-top:2px;white-space:pre-wrap}.rwho{display:block;color:var(--text-muted);font-size:12px;margin-top:1px}
+.rgcount{margin-left:8px;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--surface-raised);border:1px solid var(--border);color:var(--text-muted)}

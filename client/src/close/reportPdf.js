@@ -65,7 +65,7 @@ export async function makeCleanPdf(s0, meta = {}) {
   y += boxH + GAP;
 
   // ---- tables: a header row, 0.5 pt grey lines between rows, a black line above a total
-  function table({ head, body, right = [], widths, totals = [], subs = [], greyRows = [], left = ML, rightMargin = ML, width }) {
+  function table({ head, body, right = [], widths, totals = [], subs = [], greyRows = [], nozzleSize, left = ML, rightMargin = ML, width }) {
     autoTable(doc, {
       startY: y, head: [head], body, theme: 'plain', margin: { left, right: rightMargin, top: MT, bottom: H - LIMIT }, tableWidth: width || CW,
       styles: { font: F, fontSize: 9.5, textColor: INK, cellPadding: { top: 3.6, bottom: 3.6, left: 3, right: 3 }, lineWidth: 0, overflow: 'linebreak', valign: 'middle' },
@@ -76,6 +76,7 @@ export async function makeCleanPdf(s0, meta = {}) {
         if (h.section === 'body' && (totals.includes(h.row.index) || subs.includes(h.row.index))) h.cell.styles.fontStyle = 'bold';
         if (h.section === 'head') h.cell.styles.halign = right.includes(h.column.index) ? 'right' : 'left';
         if (h.section === 'body' && greyRows.includes(h.row.index)) h.cell.styles.textColor = LABEL;
+        if (nozzleSize && h.section === 'body' && h.column.index === 0) h.cell.styles.fontSize = nozzleSize;
         if (fonts && hasDeva && DEVA.test(h.cell.text.join(''))) h.cell.styles.font = 'NotoDeva';
       },
       didDrawCell: (h) => {
@@ -100,13 +101,23 @@ export async function makeCleanPdf(s0, meta = {}) {
     body: s.stock.map((t) => [t.label || t.fuel, t.dip != null ? Number(t.dip).toFixed(1) + ' cm' : '', t.litres != null ? lit1(t.litres) + ' L' : '']) }) + GAP;
 
   // ---- 4. meters (a "Total <fuel>" row when a fuel has two or more nozzles)
+  // each salesperson gets a short code (two letters, longer only if two codes would be the same); the codes are explained under the table
+  const people = [...new Set(s.meters.flatMap((m) => (m.segments && m.segments.length > 1 ? m.segments.map((g) => g.name) : [m.worker])).filter(Boolean))];
+  const short = {}, used = new Set();
+  for (const nm of people) {
+    const words = String(nm).trim().split(/s+/), flat = words.join('');
+    let n = 2, c = words.length > 1 ? words.map((w) => w[0]).join('').slice(0, 3) : flat.slice(0, 2);
+    if (c.length < 2) c = flat.slice(0, 2);
+    while (used.has(c.toLowerCase()) && n < flat.length) { n += 1; c = words.length > 1 ? words[0].slice(0, n - 1) + words.slice(1).map((w) => w[0]).join('') : flat.slice(0, n); }
+    used.add(c.toLowerCase()); short[nm] = c.charAt(0).toUpperCase() + c.slice(1);
+  }
   const mrows = [], subs = [], unusedRows = []; let sum = 0;
   for (const f of [...new Set(s.meters.map((m) => m.fuel))]) {
     const rows = s.meters.filter((m) => m.fuel === f);
     for (const m of rows) {
       if (m.unused) { unusedRows.push(mrows.length); mrows.push([(m.machine_name ? m.machine_name + ' · ' : '') + m.label, 'Not in use', '—', '—', '—', '—', '—', '—']); continue; }
       const bad = m.opening != null && m.closing != null && m.closing < m.opening && !m.reset;
-      const who = m.segments && m.segments.length > 1 ? m.segments.map((g) => g.name).join(' → ') : (m.worker || '–');
+      const who = m.segments && m.segments.length > 1 ? m.segments.map((g) => short[g.name] || g.name).join('→') : (short[m.worker] || m.worker || '–');
       mrows.push([(m.machine_name ? m.machine_name + ' · ' : '') + m.label + (m.reset ? ' (meter reset)' : '') + (bad ? ' (closing lower than opening)' : ''), who, lit(m.opening), lit(m.closing), m.test ? lit(m.test) : '—', lit(m.litres), money(m.rate), money(m.amount)]);
     }
     const ft = s.fuelTotals[f] || zero(); sum += Number(ft.amount) || 0;
@@ -114,7 +125,8 @@ export async function makeCleanPdf(s0, meta = {}) {
   }
   mrows.push(['Total', '', '', '', '', '', '', R + money(sum)]);
   heading('Meters');
-  y = table({ head: ['Nozzle', 'Salesperson', 'Opening', 'Closing', 'Testing (L)', 'Sold (L)', 'Rate', 'Amount'], right: [1, 2, 3, 4, 5, 6, 7], widths: [98, 74, 62, 62, 58, 46, 40, CW - 440], totals: [mrows.length - 1], subs, greyRows: unusedRows, body: mrows }) + 6;
+  y = table({ head: ['Nozzle', 'By', 'Opening', 'Closing', 'Testing (L)', 'Sold (L)', 'Rate', 'Amount'], right: [2, 3, 4, 5, 6, 7], widths: [88, 34, 76, 76, 54, 50, 40, CW - 418], totals: [mrows.length - 1], subs, greyRows: unusedRows, nozzleSize: 8.5, body: mrows }) + 6;
+  if (people.length) { doc.setFontSize(8.5); const note = doc.splitTextToSize(people.map((nm) => `${short[nm]} = ${nm}`).join('   ·   '), CW); note.forEach((ln, i) => text(ln, ML, y + 8 + i * 10.5, { size: 8.5, color: LABEL })); y += 4 + note.length * 10.5; }
   const testTot = ['Petrol', 'Diesel'].map((f) => [f, s.meters.filter((m) => m.fuel === f).reduce((a, m) => a + (m.test || 0), 0)]).filter((x) => x[1] > 0);
   if (testTot.length) { text('Testing: ' + testTot.map(([f, l]) => `${f} ${lit(l)} L`).join('  ·  '), ML, y + 8, { size: 8.5, color: LABEL }); y += 12; }
   y += GAP - 6;

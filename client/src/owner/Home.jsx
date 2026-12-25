@@ -132,7 +132,7 @@ export default function OwnerHome({ role, goTally, goTab }) {
         {d.shortages.map((w) => <div key={w.name} className="kv tap" {...tapProps(() => goTally(null), w.name)}><span>{w.name}<small className="muted"> · {w.shifts} shift{w.shifts === 1 ? '' : 's'}</small></span><b className={signClass(w.diff)}>{fmtSigned(w.diff)}</b></div>)}
       </div>
     </div>
-    <RemindersPanel rem={rem} autos={autos} role="owner" limit={wide ? 0 : 5} onSeeAll={() => setPage(true)} />
+    <RemindersPanel rem={rem} autos={autos} role="owner" soon limit={wide ? 0 : 5} onSeeAll={() => goTab('rem')} />
     </div>
   );
 }
