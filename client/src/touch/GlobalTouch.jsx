@@ -12,7 +12,7 @@ const NUM = 'input[inputmode="decimal"],input[inputmode="numeric"],input[type="n
 const PAD = 'tel,url,email,password,search';
 const setNative = (el, v) => { const d = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value'); d.set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
 const isNum = (el) => el && el.matches && (el.matches(NUM) || (el.tagName === 'INPUT' && el.dataset.im)) && !el.readOnly && !el.disabled && !el.closest('[data-nokeypad]') && !PAD.split(',').includes(el.type);
-const padOff = () => { try { return localStorage.getItem('keypad-off') === '1'; } catch { return false; } };
+const padOff = () => true;                  // the app's own number pad is switched off: the phone's keyboard is used (one keyboard only)
 const labelOf = (el) => el.getAttribute('aria-label') || el.placeholder || (el.closest('label') && el.closest('label').childNodes[0] && el.closest('label').childNodes[0].textContent) || '';
 
 function Keypad({ el, onClose, onKeyboard }) {

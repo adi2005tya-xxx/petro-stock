@@ -253,7 +253,7 @@ export default async function handler(req, res) {
       }
       case 'next_crew': {                                                  // who works the next shift (asked just before closing this one)
         const crew = {};
-        for (const n of NOZZLES) { const wid = Number((b.crew || {})[n.id]); if (wid && (await query('SELECT 1 FROM workers WHERE id=$1 AND active', [wid])).rows.length) crew[n.id] = wid; }
+        for (const n of NOZZLES) { const raw = (b.crew || {})[n.id]; if (raw === undefined) continue; const wid = Number(raw); if (wid) { if ((await query('SELECT 1 FROM workers WHERE id=$1 AND active', [wid])).rows.length) crew[n.id] = wid; } else crew[n.id] = 0; }       // 0 = nobody on that nozzle
         await query('UPDATE shifts SET next_crew=$2::jsonb WHERE id=$1', [id, JSON.stringify(crew)]);
         await audit(id, 'next_crew', null, crew);
         break;

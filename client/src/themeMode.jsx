@@ -56,7 +56,6 @@ export function ComfortSwitch() {
   return (
     <div className="comfortbox">
       <label className="switchrow"><span><b>{tr('touch.comfort')}</b><small>{tr('touch.comfortHint')}</small></span><input type="checkbox" role="switch" checked={on} onChange={flip} /></label>
-      <label className="switchrow"><span><b>{tr('touch.padSetting')}</b><small>{tr('touch.padHint')}</small></span><input type="checkbox" role="switch" checked={pad} onChange={flipPad} /></label>
     </div>
   );
 }

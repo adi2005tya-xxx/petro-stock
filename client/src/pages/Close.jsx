@@ -108,16 +108,15 @@ const nextLabel = (date, no) => {
 // Just before closing: who works the next shift? They appear for the owner to collect cash from, and start on the meters next time.
 function NextCrew({ data, act, workers }) {
   const cur = data.shift.next_crew || {};
-  const eff = (m) => cur[m.nozzle_id] ?? m.worker_id ?? '';
-  const defaults = Object.fromEntries(data.meters.filter((m) => eff(m)).map((m) => [m.nozzle_id, eff(m)]));
-  useEffect(() => { if (!data.shift.next_crew && Object.keys(defaults).length) act({ action: 'next_crew', crew: defaults }); }, []);       // eslint-disable-line react-hooks/exhaustive-deps
+  const base = Object.fromEntries(data.meters.map((m) => [m.nozzle_id, cur[m.nozzle_id] !== undefined ? Number(cur[m.nozzle_id]) || 0 : (m.worker_id || 0)]));       // 0 = nobody
+  useEffect(() => { if (!data.shift.next_crew && Object.values(base).some(Boolean)) act({ action: 'next_crew', crew: base }); }, []);       // eslint-disable-line react-hooks/exhaustive-deps
   const people = workers.filter((w) => w.active && w.role !== 'other');
   return (
     <div className="card nextcrew attention">
       <div className="step"><h3>Who is on duty next shift?</h3><span className="badge warn">Before closing</span></div>
       <p className="nextwhen">{nextLabel(data.shift.shift_date, data.shift.shift_no)}</p>
       <small className="muted">Agle shift mein kaun duty par hai? Choose for each machine. Their names then appear for the owner to collect cash, and they start on the meters. Leave it as it is if the same people continue.</small>
-      <CrewGrid sp={people} value={(id) => cur[id] ?? (data.meters.find((x) => x.nozzle_id === id) || {}).worker_id ?? ''} onPick={(id, wid) => act({ action: 'next_crew', crew: { ...defaults, [id]: wid } })} />
+      <CrewGrid sp={people} value={(id) => base[id] || ''} none={(id) => !base[id]} onPick={(id, wid) => act({ action: 'next_crew', crew: { ...base, [id]: Number(wid) || 0 } })} />
     </div>
   );
 }
@@ -164,8 +163,8 @@ function Wizard({ data, setData, role, onExit, goTab }) {
 
   const stepRef = useRef(step); stepRef.current = step;
   const priceFn = useRef(null);                        // set by the price step: confirms (or saves the changed) prices
-  const okRef = useRef(false);
-  const nc = data.shift.next_crew || {}, crewSet = data.meters.every((m) => m.not_in_use || nc[m.nozzle_id]);       // the next shift's people are set (they default to the current ones)
+  const okRef = useRef(false), readyRef = useRef(false), savingRef = useRef(0);
+  const nc = data.shift.next_crew || {}, crewSet = true;       // the next shift's people are set (they default to the current ones)
   const dipsSaved = data.dips.every((x) => x.litres != null && x.opening_litres != null);
   const crewDone = true, entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
   // `ready` lights the Next button the moment the last value is typed; `ok` is true once everything is saved, and only then does the step change
@@ -173,23 +172,24 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const ok = [true, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, true, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
   const hint = ['Confirm prices', 'Enter the tank readings', 'Enter readings', '', 'Confirm the fuel load', 'Choose salesperson', 'Confirm entries', '', 'Choose the next workers', ''][step];
 
-  okRef.current = ok;
+  okRef.current = ok; readyRef.current = ready; savingRef.current = saving;
   // The keyboard's → / Enter key: go to the next step as soon as this step is complete (it waits a moment for the last value to be saved).
   function advance() {
     const from = stepRef.current; let n = 0;
-    const t = setInterval(() => { n++; if (stepRef.current !== from) return clearInterval(t); if (okRef.current) { clearInterval(t); setStep(nxt(from)); } else if (n > 15) clearInterval(t); }, 200);
+    const t = setInterval(() => { n++; if (stepRef.current !== from) return clearInterval(t); if (readyRef.current) { clearInterval(t); setStep(nxt(from)); } else if (n > 15) clearInterval(t); }, 200);
   }
   // Next: goes at once when everything is saved; if the last value is still being saved it waits a moment for it
   async function go() {
     const from = stepRef.current;
     if (from === 0) { setWaiting(true); const done = await (priceFn.current ? priceFn.current() : true); setWaiting(false); if (done) setStep(nxt(0)); return; }
-    if (okRef.current) return setStep(nxt(from));
+    if (readyRef.current) return setStep(nxt(from));
     setWaiting(true);
-    for (let i = 0; i < 24; i++) { await new Promise((r) => setTimeout(r, 150)); if (stepRef.current !== from) break; if (okRef.current) { setStep(nxt(from)); break; } }
+    for (let i = 0; i < 24; i++) { await new Promise((r) => setTimeout(r, 150)); if (stepRef.current !== from) break; if (readyRef.current) { setStep(nxt(from)); break; } }
     setWaiting(false);
   }
   async function lock() {
     setLocking(true); setErr(''); setProblems([]);
+    for (let i = 0; i < 50 && savingRef.current > 0; i++) await new Promise((r) => setTimeout(r, 100));        // let anything still being saved arrive first
     try { setData(await api('shifts', { method: 'POST', body: { action: 'lock', id } })); window.dispatchEvent(new Event('shift-changed')); }
     catch (e) { setErr(e.message); setProblems(e.problems || []); }
     setLocking(false);

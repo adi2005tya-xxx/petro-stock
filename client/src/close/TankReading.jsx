@@ -109,12 +109,17 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
       await new Promise((ok) => setTimeout(ok, Math.min(8000, 800 * 2 ** n)));
     }
   }
-  useEffect(() => () => Object.values(timers.current).forEach(clearTimeout), []);
+  const latest = useRef({}); latest.current = { info, data, act };
+  useEffect(() => () => {                                       // leaving the step: send any reading that has not reached the server yet
+    Object.values(timers.current).forEach(clearTimeout);
+    const { info: inf, data: dt, act: send } = latest.current;
+    for (const x of inf) { const d = dt.dips.find((z) => z.tank === x.t.id) || {}; if (x.litres != null && !x.error && (Number(x.text) !== d.dip || x.litres !== d.litres)) send({ action: 'dip', tank: x.t.id, dip: Number(x.text), litres: x.litres, source: 'chart', lean: true }, { quiet: true }); }
+  }, []);
   // a reading kept on the phone that the server does not have yet (the page was reopened): send it
   useEffect(() => { for (const x of info) { const d = data.dips.find((z) => z.tank === x.t.id) || {}; if (x.text !== '' && !x.error && (Number(x.text) !== d.dip) && !sync[x.t.id]) push(x.t.id, x.text); } }, [charts]);     // eslint-disable-line react-hooks/exhaustive-deps
 
   const saved = (x) => { const d = data.dips.find((z) => z.tank === x.t.id) || {}; return x.litres != null && Number(x.text) === d.dip && x.litres === d.litres; };
-  const opened = data.dips.every((z) => z.opening_litres != null);
+  const opened = data.dips.every((z) => z.opening_litres != null || (info.find((x) => x.t.id === z.tank) || {}).litres != null);       // a tank with no earlier stock takes its first reading as its opening stock
   useEffect(() => { onReady?.({ ready: opened && info.every((x) => x.litres != null), saved: opened && info.every(saved) }); });      // eslint-disable-line react-hooks/exhaustive-deps
 
   // just the dip and the stock it means: MS on the left, HSD on the right

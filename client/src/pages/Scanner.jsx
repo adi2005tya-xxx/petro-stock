@@ -43,14 +43,14 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
     return url.split(',')[1];
   }
 
-  const GAP = 4000;                                  // the free reader allows about 15 pictures a minute
+  const GAP = 2800;                                  // the free reader allows about 15 pictures a minute
   function steady() {                                  // is the camera held still? (a blurred picture is never sent)
     const v = video.current; if (!v || !v.videoWidth) return false;
     const c = thumb.current || (thumb.current = document.createElement('canvas')); c.width = 32; c.height = 24;
     const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0, 32, 24);
     const d = g.getImageData(0, 0, 32, 24).data, now = new Uint8Array(768); for (let i = 0; i < 768; i++) now[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
     const p = prev.current; prev.current = now; if (!p) return false;
-    let sum = 0; for (let i = 0; i < 768; i++) sum += Math.abs(now[i] - p[i]); return sum / 768 < 8;
+    let sum = 0; for (let i = 0; i < 768; i++) sum += Math.abs(now[i] - p[i]); return sum / 768 < 14;
   }
   const later = (ms) => { if (!done.current) timer.current = setTimeout(() => readFrame(false), ms); };
 
@@ -62,7 +62,7 @@ export default function Scanner({ title, validate, onResult, onClose, multi = fa
       if (t < pauseUntil.current) return later(pauseUntil.current - t);
       if (busy.current >= 1) return later(300);
       if (t - lastSend.current < GAP) return later(Math.min(500, GAP - (t - lastSend.current)));
-      if (!steady()) return later(250);
+      if (!steady() && Date.now() - lastSend.current < GAP + 1500) return later(250);       // held still, or it has been a while: send
       lastSend.current = t; later(600);
     }
     busy.current += 1; tries.current++;

@@ -107,6 +107,8 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   const unusual = litres !== null && litres >= 0 && !reset && (litres > BIG_JUMP_LITRES || (prevLitres != null && prevLitres > 0 && litres > prevLitres * 3 + 200));
   const canSave = closing === null || !lower || !!m.reset_reason;
   const save = () => { if (canSave && closing !== m.closing && (closing !== null || m.closing != null)) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
+  const flushRef = useRef(null); flushRef.current = () => { if (canSave && closing !== null && closing !== m.closing) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
+  useEffect(() => () => flushRef.current && flushRef.current(), []);                  // leaving the step saves a reading that is still waiting
   useEffect(() => { onLocal?.(n.id, closing); }, [cl]);                                                      // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (closing === null || closing === m.closing || !canSave) return undefined; const t = setTimeout(save, 450); return () => clearTimeout(t); }, [cl]);      // saves by itself shortly after typing: no need to click outside   // eslint-disable-line react-hooks/exhaustive-deps
   async function markReset() {
