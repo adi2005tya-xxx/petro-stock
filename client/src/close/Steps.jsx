@@ -23,7 +23,7 @@ const Fuel = ({ f }) => <span className={'fuel ' + f}>{f}</span>;
 /* ---------- 1. Prices: the bar at the bottom confirms them; the pencil changes them ---------- */
 export function PriceStep({ data, act, bind }) {
   const { shift } = data;
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(false); const [focusF, setFocusF] = useState(null);
   const [r, setR] = useState({ Petrol: String(shift.rates.Petrol), Diesel: String(shift.rates.Diesel) });
   useEffect(() => setR({ Petrol: String(shift.rates.Petrol), Diesel: String(shift.rates.Diesel) }), [shift.rates.Petrol, shift.rates.Diesel]);
   const valid = num(r.Petrol) > 0 && num(r.Diesel) > 0;
@@ -38,11 +38,10 @@ export function PriceStep({ data, act, bind }) {
   return (
     <div className="card pricecard">
       <div className="step"><h3>{tr('price.title')}</h3>
-        <span className="row" style={{ gap: 8 }}>{shift.prices_confirmed && !edit && <span className="badge ok">✓</span>}
-          <button type="button" className="pencil" data-testid="change-prices" aria-label={tr('price.edit')} title={tr('price.edit')} onClick={() => setEdit(!edit)}>{edit ? '✕' : '✎'}</button></span></div>
+        <span className="row" style={{ gap: 8 }}>{shift.prices_confirmed && !edit && <span className="badge ok">✓</span>}{edit && <button type="button" className="pencil" aria-label={tr('rem.cancel')} onClick={() => setEdit(false)}>✕</button>}</span></div>
       <div className="pricegrid">{FUELS.map((f) => (
-        <div key={f} className="ratecard"><Fuel f={f} />
-          {edit ? <input type="number" inputMode="decimal" step="0.01" aria-label={f} value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}</div>
+        <div key={f} className="ratecard tapme" onClick={() => { if (!edit) { setFocusF(f); setEdit(true); } }}><Fuel f={f} />
+          {edit ? <input type="number" inputMode="decimal" step="0.01" autoFocus={focusF === f} aria-label={f} value={r[f]} onChange={(e) => setR({ ...r, [f]: e.target.value })} /> : <b>{fmtR(shift.rates[f])}<small> /litre</small></b>}</div>))}</div>
       {shift.price_changed && !edit && <FieldMsg kind="idle">{tr('price.changed')}</FieldMsg>}
       {!shift.price_changed && !edit && <FieldMsg kind="ok">{tr('price.same')}</FieldMsg>}
     </div>
@@ -119,7 +118,7 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
     <div className={'mrow ' + n.fuel}>
       <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.machine_name ? n.machine_name + ' · ' : ''}{n.label}</b>
         <input ref={(el) => { mbox.current = el; inputRef?.(el); }} className="mval" type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
-          onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} />
+          onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Go' || e.key === 'Next' || e.key === 'Done' || e.keyCode === 13) { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} />
         <PhotoThumb shiftId={shiftId} nozzleId={n.id} has={!!m.has_photo} label={n.label} /></div>
       <div className="mrow-sub"><span>Opening {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}{m.closing != null && <span className="srctag" style={{ marginLeft: 6 }} title={m.source === 'scan' ? 'Read from the camera' : 'Typed by hand'}>{m.source === 'scan' ? 'scanned' : 'typed'}</span>}</span>
         {litres !== null && <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>}</div>
@@ -136,7 +135,7 @@ export function MeterStep({ data, act, onReady, onAdvance }) {
   const BIG_JUMP_LITRES = useSettings().calc.big_jump;
   const [scanning, setScanning] = useState(() => NOZZLES.every((n) => ((data.meters.find((x) => x.nozzle_id === n.id) || {}).closing ?? null) === null));     // opens by itself while no reading is in
   const refs = useRef([]);
-  const nextRow = (i) => { if (i < NOZZLES.length - 1) refs.current[i + 1]?.focus(); else onAdvance?.(); };     // → on the keyboard: next meter, then next step
+  const nextRow = (i) => { const nx = NOZZLES.findIndex((n, k) => k > i && refs.current[k] && !(data.meters.find((x) => x.nozzle_id === n.id) || {}).not_in_use); if (nx >= 0) refs.current[nx].focus(); else onAdvance?.(); };     // → on the keyboard: next meter, then next step
   const [unusedFor, setUnusedFor] = useState(null);       // the nozzle being marked "Not in use this shift"
   const [pick, setPick] = useState(null);          // {reading, label}: scanned but the meter is unclear
   const [acks, setAcks] = useState({});

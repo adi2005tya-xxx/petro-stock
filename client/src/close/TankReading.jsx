@@ -129,7 +129,7 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
       <div key={tank.id} className="card tankone">
         <label htmlFor={'tank-in-' + tank.id} title={tank.label}><b>{FUEL_CODE[tank.fuel] || tank.label}</b></label>
         <input id={'tank-in-' + tank.id} ref={(el) => { boxes.current[i] = el; }} className={'bigin' + (cur.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder="cm" value={cur.text} data-testid={'tank-input-' + tank.id} enterKeyHint={next ? 'next' : 'done'}
-          onChange={(e) => change(tank.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (next) boxes.current[i + 1] && boxes.current[i + 1].focus(); else { boxes.current[i] && boxes.current[i].blur(); onAdvance?.(); } } }} />
+          onChange={(e) => change(tank.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Go' || e.key === 'Next' || e.key === 'Done' || e.keyCode === 13) { e.preventDefault(); if (next) boxes.current[i + 1] && boxes.current[i + 1].focus(); else { boxes.current[i] && boxes.current[i].blur(); onAdvance?.(); } } }} />
         {cur.error && <FieldMsg kind="bad">{cur.error}</FieldMsg>}
         <div className="tankhero" data-testid={'tank-litres-' + tank.id}><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b></div>
       </div>
