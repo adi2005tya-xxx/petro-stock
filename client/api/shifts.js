@@ -377,6 +377,7 @@ export default async function handler(req, res) {
       }
       default: return fail(res, 'Unknown action');
     }
+    if (b.lean === true && ['meter', 'testing', 'next_crew'].includes(b.action)) return res.json({ lean: true, action: b.action });       // the screen already shows the change: no need to rebuild the whole shift
     return res.json(await loadShift(id));
   } catch (e) { console.error(e); res.status(500).json({ error: errMsg(e) }); }
 }

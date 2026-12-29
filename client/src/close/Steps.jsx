@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { cached } from '../prefetch.js';
 import { api } from '../api.js';
 import { NOZZLES, TANKS, FUELS, ROLE_LABEL, BIG_JUMP_LITRES as BIG_DEFAULT } from '../config.js';
 import { useSettings } from '../settings.js';
@@ -82,7 +83,7 @@ export function DipStep({ data, act, onAdvance, onReady }) {
   const opened = data.dips.every((x) => x.opening_litres != null);
   useEffect(() => { onReady?.({ ready: opened && TANKS.every((t) => loc[t.id]?.valid), saved: opened && TANKS.every((t) => loc[t.id]?.saved) }); });
   const refs = useRef([]);
-  useEffect(() => { api('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
+  useEffect(() => { cached('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
   useEffect(() => { const t = setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) refs.current[0]?.focus(); }, 250); return () => clearTimeout(t); }, []);       // the keyboard opens on the first dip
   const next = (i) => { if (i < TANKS.length - 1) refs.current[i + 1]?.focus(); else { refs.current[i]?.blur(); onAdvance?.(); } };     // → on the keyboard: next dip, then next step
   return <div className="dipgrid">{TANKS.map((t, i) => <DipCard key={t.id} tank={t} data={data} act={act} onLocal={onLocal} index={i} total={TANKS.length} inputRef={(el) => (refs.current[i] = el)} onAdvance={next}

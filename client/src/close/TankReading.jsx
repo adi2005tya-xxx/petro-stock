@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { cached } from '../prefetch.js';
 import { api, getAuth } from '../api.js';
 import { TANKS, FUEL_CODE } from '../config.js';
 import { FieldMsg } from '../ui.jsx';
@@ -71,7 +72,7 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
   const [sync, setSync] = useState({});
   const [openVals, setOpenVals] = useState({}); const otimers = useRef({});             // a tank that has no opening stock yet (a new tank): the stock it held when the shift began                                          // tank -> 'saving' | 'saved' | 'offline'
   const boxes = useRef([]), timers = useRef({}), tries = useRef({});
-  useEffect(() => { api('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
+  useEffect(() => { cached('dipchart').then((d) => setCharts(d.charts)).catch(() => {}); }, []);
   useEffect(() => { const t = setTimeout(() => boxes.current[0] && boxes.current[0].focus(), 250); return () => clearTimeout(t); }, []);
 
   const info = useMemo(() => TANKS.map((t) => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { cached } from '../prefetch.js';
 import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
@@ -50,7 +51,7 @@ export default function Close({ role, goTab, autoContinue, backTab }) {
   const [busy, setBusy] = useState(false);
   const leave = () => { if (backTab) goTab(backTab); else { setData(null); load(); } };
   const load = () => api('shifts').then((d) => { setInfo(d); setErr(''); window.dispatchEvent(new Event('shift-changed')); if (autoContinue) { if (d.draft) setData(d.draft); else if (backTab) goTab(backTab); } }).catch((e) => setErr(e.message));
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); cached('dipchart').catch(() => {}); cached('workers').catch(() => {}); }, []);       // everything the steps need is asked for together with the shift
   useBackStep(!!data, leave);          // phone Back = back to the shift list
 
   async function start() {
@@ -146,11 +147,21 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const nxt = (s) => { let n = s + 1; while (n < STEPS.length - 1 && skipped(n)) n++; return n; };
   const prv = (s) => { let n = s - 1; while (n > 0 && skipped(n)) n--; return n; };
 
-  useEffect(() => { api('workers').then((d) => setWorkers(d.workers)).catch(() => {}); }, []);
+  useEffect(() => { cached('workers').then((d) => setWorkers(d.workers)).catch(() => {}); }, []);
+  useEffect(() => { if (step === 9) reload(); }, [step]);          // the report is built fresh on the server when it is opened
+  const LEAN = new Set(['meter', 'testing', 'next_crew']);
+  const patch = (b) => (p) => {                          // what the server has just accepted, shown at once
+    if (b.action === 'meter') return { ...p, meters: p.meters.map((m) => (m.nozzle_id !== b.nozzle_id ? m : { ...m, ...('closing' in b ? { closing: b.closing, source: b.source || m.source, ...(b.photo ? { has_photo: true } : b.source !== 'scan' ? { has_photo: false } : {}) } : {}), ...('worker_id' in b ? { worker_id: b.worker_id || null, worker: (workers.find((w) => String(w.id) === String(b.worker_id)) || {}).name || null } : {}) })) };
+    if (b.action === 'testing') return { ...p, meters: p.meters.map((m) => (b.values[m.nozzle_id] === undefined ? m : { ...m, test_litres: Number(b.values[m.nozzle_id]), test_is_default: Math.abs(Number(b.values[m.nozzle_id]) - ((p.testing && p.testing.nozzles[m.nozzle_id]) ?? 0)) < 1e-9 })) };
+    if (b.action === 'next_crew') return { ...p, shift: { ...p.shift, next_crew: b.crew } };
+    return p;
+  };
   const act = async (body, { quiet = false } = {}) => {
     if (!quiet) setErr(''); setSaving((n) => n + 1);
+    const lean = LEAN.has(body.action) && !body.rollover && !('opening' in body);
     try {
-      const d = await api('shifts', { method: 'POST', body: { id, ...body } });
+      const d = await api('shifts', { method: 'POST', body: { id, ...body, ...(lean ? { lean: true } : {}) } });
+      if (d && d.lean && d.action) { setData(patch(body)); setSavedAt(Date.now()); return d; }
       if (d && d.lean) setData((p) => ({ ...p, dips: p.dips.map((x) => (x.tank === d.tank ? { ...x, dip: d.dip, litres: d.litres, ...(d.opening_litres !== undefined ? { opening_litres: d.opening_litres, opening_source: d.opening_source } : {}) } : x)) }));      // a one-tank save: only that tank changes
       else setData(d);
       setSavedAt(Date.now()); return d;
