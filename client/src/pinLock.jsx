@@ -16,7 +16,7 @@ const localOk = async (pin) => { try { const h = await sha(deviceId() + ':' + pi
 
 // Is the signed-in person locked right now? Watches the clock and whether the app is being used.
 export function useLock(auth) {
-  const needs = !!auth && !!auth.kind;                         // people who signed in with a name and password
+  const needs = !!auth && !!auth.kind && !auth.viaAdmin;                         // people who signed in with a name and password
   const [locked, setLocked] = useState(() => needs && isIdle());
   useEffect(() => {
     if (!needs) { setLocked(false); return undefined; }
@@ -40,9 +40,10 @@ export function PinLock({ auth, onUnlock, onSignOut }) {
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   async function check(pin) {
     setBusy(true); setErr('');
-    if (await localOk(pin)) { onUnlock(); return; }
-    try { const d = await api('login', { method: 'POST', body: { pin_login: true, device_id: deviceId(), username: saved.username, pin } }); setAuth(d); await rememberPin(pin); onUnlock(d); }
-    catch (x) { if (x.data && x.data.usePassword) { onSignOut(); return; } setErr(x.status ? x.message : tr('pin.offline')); }
+    try { const d = await api('login', { method: 'POST', body: { pin_login: true, device_id: deviceId(), username: saved.username, pin } }); setAuth(d); await rememberPin(pin); onUnlock(d); return; }
+    catch (x) { if (x.data && x.data.usePassword) { onSignOut(); return; } if (x.status) { setErr(x.message); setBusy(false); return; } }
+    if (await localOk(pin)) { onUnlock(); return; }                                   // no internet: the copy kept on this phone
+    setErr(tr('pin.offline'));
     setBusy(false);
   }
   if (!ok) return null;

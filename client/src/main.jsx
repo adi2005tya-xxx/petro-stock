@@ -11,6 +11,10 @@ import GlobalTouch from './touch/GlobalTouch.jsx';
 import { startAutoTranslate } from './autoTranslate.js';
 
 // /admin = platform admin portal; /rojmel = the rojmel page; /<pump-code> = that petrol pump's own link; / = the app
+try {                                                        // a sign-in handed over by the admin portal (kept out of the address bar at once)
+  const m = /[#&]as=([^&]+)/.exec(location.hash);
+  if (m) { const a = JSON.parse(decodeURIComponent(escape(atob(m[1])))); localStorage.setItem('auth-v1', JSON.stringify(a)); if (a.pump && a.pump.code) localStorage.setItem('pump-code', a.pump.code); history.replaceState(null, '', location.pathname); }
+} catch { /* ignore */ }
 const seg = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
 const isAdmin = seg === 'admin';
 const isRojmel = seg === 'rojmel';

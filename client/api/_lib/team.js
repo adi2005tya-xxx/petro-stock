@@ -11,7 +11,7 @@ export async function teamRoutes(req, res, user) {
   const pump = Number(user.pump);
 
   if (req.method === 'GET') {
-    const r = await query(`SELECT id, role, name, username, active, last_login FROM pump_users WHERE pump_id=$1 ORDER BY (role='owner') DESC, (role='manager') DESC, lower(name)`, [pump]);
+    const r = await query(`SELECT id, role, name, username, active, last_login, (SELECT count(*)::int FROM device_pins d WHERE d.user_id = pump_users.id) AS pins, (SELECT max(created_at) FROM device_pins d WHERE d.user_id = pump_users.id) AS pin_set_at FROM pump_users WHERE pump_id=$1 ORDER BY (role='owner') DESC, (role='manager') DESC, lower(name)`, [pump]);
     res.json({ people: r.rows }); return true;
   }
   const b = req.body || {};
@@ -37,6 +37,10 @@ export async function teamRoutes(req, res, user) {
   }
   const cur = (await query('SELECT id, role, username FROM pump_users WHERE id=$1 AND pump_id=$2', [Number(b.id), pump])).rows[0];
   if (!cur) { res.status(404).json({ error: 'Person not found' }); return true; }
+  if (b.reset_pin) {                                           // forget this person's PIN on every phone: they set a new one when they next sign in with the password
+    await query('DELETE FROM device_pins WHERE user_id=$1', [cur.id]);
+    res.json({ ok: true }); return true;
+  }
   if (cur.role === 'owner') { res.status(403).json({ error: 'The owner login is changed in the admin portal' }); return true; }
   const sets = [], vals = [cur.id]; let credentials = null;
   if (typeof b.active === 'boolean') { vals.push(b.active); sets.push(`active=$${vals.length}`); }

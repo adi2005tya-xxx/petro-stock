@@ -93,7 +93,8 @@ function Team() {
       {people === null && !err && <div className="skel"><i /><i /><i /></div>}
       {people && people.map((p) => (
         <div key={p.id} className={'teamrow' + (p.active ? '' : ' off')}>
-          <span className="who2"><b>{p.name}</b><small className="muted">{KIND[p.role] || p.role} · {p.username}{p.active ? '' : ' · switched off'}</small></span>
+          <span className="who2"><b>{p.name}</b><small className="muted">{KIND[p.role] || p.role} · {p.username}{p.active ? '' : ' · switched off'} · {p.pins ? tr('pin.isSet', { n: p.pins }) : tr('pin.notSet')}</small></span>
+          <span className="teamact">{p.pins > 0 && <button type="button" className="mini" data-testid={'resetpin-' + p.id} onClick={() => window.confirm(tr('pin.resetAsk', { name: p.name })) && change(p, { reset_pin: true }, tr('pin.resetDone'))}>{tr('pin.reset')}</button>}</span>
           {p.role !== 'owner' && (
             <span className="teamact">
               <button type="button" className="mini" onClick={() => window.confirm(`Make a new password for ${p.name}?`) && change(p, { reset: true }, 'New password made')}>New password</button>

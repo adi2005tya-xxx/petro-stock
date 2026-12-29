@@ -4,7 +4,7 @@ import { authed, sign } from './_lib/auth.js';
 import { mergeSettings } from '../shared/brand.js';
 import { machineAction, MACHINE_ACTIONS } from './_lib/machines.js';
 import { forgetLayout } from './_lib/layout.js';
-import { hashPw, genPassword, cleanUsername, slug, KINDS, FUEL_CHOICES } from './_lib/users.js';
+import { hashPw, genPassword, cleanUsername, slug, KINDS, FUEL_CHOICES, APP_ROLE } from './_lib/users.js';
 
 // Admin portal API (platform admin only): pumps, their machines / meters / tanks (the naming), and the logins of owner, managers, workers.
 // Sign-in is the ADMIN_PASSWORD variable set in Vercel.
@@ -23,7 +23,7 @@ async function detail(pumpId) {
   const meters = (await query('SELECT id, machine_id, name, fuel, tank_id, position FROM pump_meters WHERE pump_id=$1 ORDER BY position, id', [pumpId])).rows;
   const products = (await query('SELECT id, name, base_type, unit, rate::float8 AS rate, tank_required, is_custom, active FROM pump_products WHERE pump_id=$1 ORDER BY id', [pumpId])).rows;
   const nozzles = (await query('SELECT id, machine_id, side, slot, code, name, product_id, tank_id, has_own_meter, master_slot, meter_tag, opening_reading::float8 AS opening_reading FROM pump_nozzles WHERE pump_id=$1 AND active ORDER BY side, slot', [pumpId])).rows;
-  const users = (await query('SELECT id, role, name, username, active, last_login FROM pump_users WHERE pump_id=$1 ORDER BY (role=\'owner\') DESC, (role=\'manager\') DESC, lower(name)', [pumpId])).rows;
+  const users = (await query('SELECT id, role, name, username, active, last_login, (SELECT count(*)::int FROM device_pins d WHERE d.user_id = pump_users.id) AS pins FROM pump_users WHERE pump_id=$1 ORDER BY (role=\'owner\') DESC, (role=\'manager\') DESC, lower(name)', [pumpId])).rows;
   return { pump: { ...pump, settings: mergeSettings(pump.settings) }, tanks, machines: machines.map((m) => ({ ...m, meters: meters.filter((x) => x.machine_id === m.id), nozzles: nozzles.filter((x) => x.machine_id === m.id) })), products, users };
 }
 
@@ -254,6 +254,17 @@ export default async function handler(req, res) {
         const pump = (await query('SELECT id, code FROM pumps WHERE id=$1', [Number(b.pump_id)])).rows[0]; if (!pump) return fail(res, 'Pump not found', 404);
         const made = await createUser(pump.id, b.role, name, b.username || `${pump.code}.${slug(name.split(' ')[0])}`, b.password);
         return res.status(201).json({ ...(await detail(pump.id)), credentials: { username: made.user.username, password: made.password, name: made.user.name, role: b.role } });
+      }
+      case 'reset_pin': {
+        const cur = (await query('SELECT id, pump_id FROM pump_users WHERE id=$1', [Number(b.id)])).rows[0]; if (!cur) return fail(res, 'Person not found', 404);
+        await query('DELETE FROM device_pins WHERE user_id=$1', [cur.id]);
+        return res.json(await detail(cur.pump_id));
+      }
+      case 'open_portal': {                                    // the admin steps into a pump's owner / manager / worker screen without a password or PIN
+        const u = (await query('SELECT u.id, u.role, u.name, u.pump_id, p.code AS pump_code, p.name AS pump_name FROM pump_users u JOIN pumps p ON p.id = u.pump_id WHERE u.id=$1 AND u.active', [Number(b.id)])).rows[0];
+        if (!u) return fail(res, 'That person is switched off or not found', 404);
+        const role = APP_ROLE[u.role];
+        return res.json({ session: { token: sign(role, { uid: u.id, pump: u.pump_id, kind: u.role, name: u.name }), role, kind: u.role, name: u.name, viaAdmin: true, pump: { id: u.pump_id, code: u.pump_code, name: u.pump_name } }, path: '/' + u.pump_code });
       }
       case 'update_user': {
         const cur = (await query('SELECT id, pump_id, role, username FROM pump_users WHERE id=$1', [Number(b.id)])).rows[0]; if (!cur) return fail(res, 'Person not found', 404);

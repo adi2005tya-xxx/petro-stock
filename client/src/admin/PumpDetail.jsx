@@ -100,6 +100,8 @@ function People({ d, act }) {
               <div className="who"><Editable className="pname" value={u.name} onSave={(v) => v && act({ action: 'update_user', id: u.id, name: v })} />
                 <small className="muted"><span className="mono">{u.username}</span>{u.last_login ? ' · last login ' + new Date(u.last_login).toLocaleDateString('en-IN') : ' · never signed in'}</small></div>
               <div className="row2">
+                {u.active && <button className="mini" data-testid={'open-' + u.id} onClick={async () => { try { const r = await adminPost({ action: 'open_portal', id: u.id }); window.open(r.path + '#as=' + btoa(unescape(encodeURIComponent(JSON.stringify(r.session)))), '_blank'); } catch (e) { window.alert(e.message); } }}>Open portal</button>}
+                <button className="mini" disabled={!u.pins} title={u.pins ? '' : 'No PIN set'} onClick={() => act({ action: 'reset_pin', id: u.id })}>{u.pins ? `Reset PIN (${u.pins})` : 'No PIN'}</button>
                 <button className="mini" onClick={() => window.confirm(`Make a new password for ${u.name}? The old one stops working.`) && act({ action: 'update_user', id: u.id, reset: true })}>Reset password</button>
                 <button className="mini" onClick={() => act({ action: 'update_user', id: u.id, active: !u.active })}>{u.active ? 'Disable' : 'Enable'}</button>
               </div>
