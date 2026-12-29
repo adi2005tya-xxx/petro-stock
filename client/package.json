@@ -10,6 +10,7 @@
     "test:sync": "node --test --test-concurrency=1 \"tests/sync/*.test.mjs\""
   },
   "dependencies": {
+    "exceljs": "^4.4.0",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.468.0",

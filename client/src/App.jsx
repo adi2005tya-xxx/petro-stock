@@ -7,6 +7,7 @@ const Close = lazy(() => import('./pages/Close.jsx'));
 const Workers = lazy(() => import('./pages/Workers.jsx'));
 import OwnerHome from './owner/Home.jsx';
 import { RemindersTab } from './reminders/Reminders.jsx';
+const DailySales = lazy(() => import('./owner/DailySales.jsx'));
 const Tally = lazy(() => import('./owner/Tally.jsx'));
 const History = lazy(() => import('./owner/History.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
@@ -53,7 +54,7 @@ export default function App() {
   const [auth, setAuth] = useState(getAuth);
   const [locked, setLockedTo] = useLock(auth);
   // a refresh keeps you on the page you were on (remembered for this tab only)
-  const TABKEY = 'last-tab-v1', OK_TABS = { owner: ['home', 'rem', 'tally', 'cust', 'cash', 'att', 'link'], other: ['add', 'close', 'cust', 'cash', 'work', 'link'] };
+  const TABKEY = 'last-tab-v1', OK_TABS = { owner: ['home', 'rem', 'dsr', 'tally', 'cust', 'cash', 'att', 'link'], other: ['add', 'close', 'cust', 'cash', 'work', 'link'] };
   const [tab, setTabRaw] = useState(() => {
     const a = getAuth(), first = a?.role === 'owner' ? 'home' : 'add';
     try { const v = JSON.parse(sessionStorage.getItem(TABKEY)); if (v && v.who === (a && (a.name || a.role)) && (a?.role === 'owner' ? OK_TABS.owner : a?.role === 'sales' ? ['add', 'att'] : OK_TABS.other).includes(v.tab)) return v.tab; } catch { /* ignore */ }
@@ -86,7 +87,7 @@ export default function App() {
   const owner = role === 'owner';
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
   const tabs = role === 'sales' ? [] : owner
-    ? [['home', 'Today', 'pump'], ['rem', 'Reminders', 'bell'], ['tally', 'Shifts', 'clipboard'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['att', 'Attendance', 'calendar'], ['link', 'Settings', 'link']]
+    ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['dsr', 'Daily Sales Report', 'clipboard'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['att', 'Attendance', 'calendar'], ['rem', 'Reminders', 'bell'], ['link', 'Settings', 'link']]
     : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cash', 'Cash count', 'wallet'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['link', 'Settings', 'link']];
   const barOn = (k) => tab === k;
   return (
@@ -104,6 +105,7 @@ export default function App() {
         <Suspense fallback={<div className="skel"><i className="card" /></div>}>
         {owner && tab === 'home' && <OwnerHome role={role} goTab={setTab} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
         {owner && tab === 'rem' && <RemindersTab />}
+        {owner && tab === 'dsr' && <DailySales goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
         {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} goClose={() => setTab('close')} />}
         {owner && tab === 'close' && <Close role="ledger" goTab={setTab} />}
         {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}

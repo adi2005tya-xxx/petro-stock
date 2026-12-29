@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { tr } from '../i18n.js';
 import { api } from '../api.js';
 import { fmtDate, fmtR, fmtL, fmtSigned, signClass } from '../close/fmt.js';
 
@@ -68,6 +69,11 @@ export default function OwnerHome({ role, goTally, goTab }) {
   const load = () => api('shifts?dashboard=1').then(setD).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   useRefresh(() => { load(); rem.reload(); });
+  useEffect(() => {                                        // on the 1st: last month's Daily Sales Report is ready (once a month)
+    if (!rem.list) return; const t = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); if (t.slice(8) !== '01') return;
+    const key = 'dsr-reminder-' + t.slice(0, 7); try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
+    rem.save({ title: tr('dsr.ready'), due_date: t, assigned_to: 'owner' });
+  }, [rem.list]);                                          // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
   const L = d.latest && d.latest.totals && d.latest.fuelTotals ? d.latest : null;            // (an incomplete record must not blank the screen)
   const autos = [];                                        // the To-do list shows only what the owner or manager added

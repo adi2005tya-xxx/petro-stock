@@ -164,9 +164,9 @@ export async function makeCleanPdf(s0, meta = {}) {
   const owner = meta.confirmedBy || (tally && tally.tallied_by) || '';
   if (sigImg) { try { doc.addImage(sigImg, 'PNG', ML + CW - half, sy - 34, 110, 30); } catch { /* no signature */ } }
   line(ML, sy, ML + half, 0.75, INK); line(ML + CW - half, sy, ML + CW, 0.75, INK);
-  text('Manager · name and signature', ML, sy + 12, { size: 9.5 });
+  text(`${(meta.lockedBy && person(meta.lockedBy)) || 'Manager'} · signature`, ML, sy + 12, { size: 9.5 });
   text(`Closed ${when(meta.lockedAt)}${meta.lockedBy ? ' by ' + person(meta.lockedBy) : ''}`.trim(), ML, sy + 24, { size: 8, color: LABEL });
-  text('Owner · name and signature', ML + CW - half, sy + 12, { size: 9.5 });
+  text(`${owner || 'Owner'} · signature`, ML + CW - half, sy + 12, { size: 9.5 });
   text(approved ? `Approved ${when(approved)}${owner ? ' by ' + owner : ''}` : 'Not yet approved', ML + CW - half, sy + 24, { size: 8, color: LABEL });
 
   // ---- 7. footer on every page

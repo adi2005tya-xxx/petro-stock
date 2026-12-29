@@ -664,3 +664,21 @@ body.kp-open{padding-bottom:300px}
 :root[data-theme="dark"] .tcrow.day{color:#FDBA74!important}:root[data-theme="dark"] .tcrow.night{color:#93C5FD!important}:root[data-theme="dark"] .shiftname.sn-day{--sc:#FB923C}:root[data-theme="dark"] .shiftname.sn-night{--sc:#60A5FA}
 .ratecard.tapme{cursor:pointer}
 .pinlock{position:fixed;inset:0;z-index:100000;background:var(--bg);display:grid;place-items:center;overflow:auto;padding:16px}.pinlock .login{width:min(380px,100%)}
+/* ---- Daily Sales Report ---- */
+.dsr{display:flex;flex-direction:column;gap:12px}.dsrhead{display:flex;flex-direction:column;gap:10px}.dsrmonth{display:flex;align-items:center;justify-content:space-between}.dsrmonth h3{margin:0;font-size:19px}.dsrmonth .rbtn{min-width:48px;min-height:48px;font-size:24px}
+.dsrtabs{display:flex;gap:8px}.dsrtab{min-height:44px;padding:0 18px;border-radius:999px;font-weight:700}.dsrtab.on{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.dsrtools{display:flex;gap:8px;flex-wrap:wrap}.dsrtools button{min-height:44px}
+.dsrsel{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px;border-radius:12px;background:var(--surface-raised)}.dsrsel b{margin-right:6px}.dsrsel button{min-width:44px;min-height:40px}.dsrsel .bad{color:var(--danger-text)}
+.dsrwrap{padding:0;overflow:auto;max-height:calc(100vh - 230px)}
+.dsrtbl{border-collapse:separate;border-spacing:0;table-layout:fixed;font-size:13px;font-variant-numeric:tabular-nums}
+.dsrtbl th,.dsrtbl td{border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:6px 6px;background:var(--surface);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dsrtbl thead th{position:sticky;background:var(--surface-raised);z-index:3;font-weight:700;text-align:center}.dsrtbl thead tr:first-child th{top:0;height:28px}.dsrtbl thead tr:last-child th{top:28px;cursor:pointer;white-space:normal;line-height:1.2;position:sticky}
+.dsrtbl th.sel{outline:2px solid var(--primary);outline-offset:-2px}
+.dsrtbl .stick{position:sticky;left:0;z-index:4;background:var(--surface-raised)}.dsrtbl tbody .stick{background:var(--surface-raised);z-index:2;font-weight:700}
+.dsrnum{text-align:right}.dsrtbl tr.blank td{color:var(--text-faint)}
+.dsrgrip{position:absolute;right:0;top:0;bottom:0;width:10px;cursor:col-resize;touch-action:none}.dsrth{position:sticky}.dsrth span{pointer-events:none}
+.dsrdatebtn{all:unset;cursor:pointer;min-width:40px;min-height:24px;text-decoration:underline;text-decoration-style:dotted}
+.dsrtbl td.gap{background:color-mix(in srgb,var(--danger-bg) 55%,var(--surface))}.gapmark{color:var(--danger-text);font-weight:700}
+.dsrtbl tfoot td{position:sticky;bottom:0;background:var(--surface-raised);font-weight:700;z-index:2}.dsrtbl tfoot tr.dsrly td{bottom:0}.dsrtbl tfoot tr.dsrtot td{bottom:30px}
+.dsropts{display:flex;flex-direction:column;gap:12px}.dsropts .seg button{min-height:48px;flex:1}.dsrcols{display:flex;flex-direction:column}.dsrcols .switchrow{padding:8px 0}
+.dsrtbl th.dsrgrp{white-space:normal;line-height:1.15}

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import { tr } from '../i18n.js';
+import { toast } from '../ui.jsx';
 
 const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number), d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 const monthName = (m) => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -91,6 +93,14 @@ function Team({ d, month, setMonth }) {
   );
 }
 
+// Add a person to the staff list (they can then be put on a nozzle and appear here once they work a shift)
+function AddWorker({ onAdded }) {
+  const [open, setOpen] = useState(false); const [name, setName] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  async function add(e) { e.preventDefault(); if (busy || name.trim().length < 2) return; setBusy(true); setMsg(''); try { const r = await api('workers', { method: 'POST', body: { name: name.trim() } }); toast(tr('att.added', { name: r.worker.name }), 'ok'); setName(''); setOpen(false); onAdded && onAdded(); } catch (x) { setMsg(x.message); } finally { setBusy(false); } }
+  if (!open) return <button type="button" className="primary addworker" data-testid="add-worker" onClick={() => setOpen(true)}>＋ {tr('att.add')}</button>;
+  return <form className="card addworkerform" onSubmit={add}><input autoFocus placeholder={tr('att.name')} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /><button type="submit" className="primary" disabled={busy || name.trim().length < 2}>{tr('att.addBtn')}</button><button type="button" onClick={() => setOpen(false)}>✕</button>{msg && <p className="err">{msg}</p>}</form>;
+}
+
 export default function Attendance({ role }) {
   const [month, setMonth] = useState(null);
   const [d, setD] = useState(null); const [err, setErr] = useState('');
@@ -100,6 +110,7 @@ export default function Attendance({ role }) {
   return (
     <>
       {err && <p className="err">{err}</p>}
+      {!d.mine && role !== 'sales' && <AddWorker onAdded={() => setMonth((x) => x)} />}
       {d.mine ? <MyCalendar d={d} month={mo} setMonth={setMonth} /> : <Team d={d} month={mo} setMonth={setMonth} />}
     </>
   );

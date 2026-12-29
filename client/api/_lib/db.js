@@ -272,6 +272,15 @@ CREATE TABLE IF NOT EXISTS shift_tally (
 );
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS opening_source TEXT;
 ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS opening_source TEXT;
+ALTER TABLE shift_dips ADD COLUMN IF NOT EXISTS water_dip NUMERIC(8,2);      -- optional water dip (cm), shown in the Daily Sales Report
+CREATE TABLE IF NOT EXISTS dsr_layouts (
+  pump_id INT NOT NULL,
+  owner_key TEXT NOT NULL,
+  product TEXT NOT NULL,
+  layout JSONB NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (pump_id, owner_key, product)
+);
 ALTER TABLE pump_nozzles ADD COLUMN IF NOT EXISTS meter_tag TEXT;      -- the tag printed on the dispenser display for this meter (e.g. 2N), used to know which meter a scan belongs to
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS photo TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS photo TEXT;

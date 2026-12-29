@@ -35,6 +35,8 @@ export default async function handler(req, res) {
     await init(); await useLayout(user);
     if ((req.query && req.query.reminders !== undefined) || String((req.body || {}).action || '').startsWith('rem_')) return (await import('./_lib/reminders.js')).default(req, res, user);       // owner reminders (to-do)
 
+    if (req.query && (req.query.dsr || req.query.dsr_layout || (req.body && req.body.action === 'dsr_layout'))) return (await import('./_lib/dsrRoutes.js')).default(req, res, user);       // owner only (checked there)
+
     if (req.method === 'GET') {
       if (req.query.dashboard) return res.json(await dashboard());
       if (req.query.cashcount) {                // the cash count section (manager and owner; salespeople never reach this function)
@@ -325,7 +327,7 @@ export default async function handler(req, res) {
       case 'dip': {
         if (!TANKS.some((t) => t.id === b.tank)) return fail(res, 'Unknown tank');
         const sets = [], vals = [id, b.tank];
-        for (const k of ['dip', 'litres', 'opening_litres']) if (has(b, k)) { const v = numOrNull(b[k]); if (Number.isNaN(v) || (v !== null && v < 0)) return fail(res, `Invalid ${k}`); vals.push(v); sets.push(`${k}=$${vals.length}`); }
+        for (const k of ['dip', 'litres', 'opening_litres', 'water_dip']) if (has(b, k)) { const v = numOrNull(b[k]); if (Number.isNaN(v) || (v !== null && v < 0)) return fail(res, `Invalid ${k}`); vals.push(v); sets.push(`${k}=$${vals.length}`); }
         if (has(b, 'source')) { vals.push(b.source === 'chart' ? 'chart' : 'manual'); sets.push(`source=$${vals.length}`); }
         if (has(b, 'opening_litres')) sets.push("opening_source='typed'");
         if (!sets.length) return fail(res, 'Nothing to save');
