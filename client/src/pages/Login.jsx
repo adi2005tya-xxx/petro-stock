@@ -4,6 +4,7 @@ import { Icon, BrandMark } from '../components.jsx';
 import { applySettings } from '../settings.js';
 import { leftLogo, PUMP_TYPES } from '../../shared/brand.js';
 import PinPad from '../touch/PinPad.jsx';
+import { rememberPin, markActive } from '../pinLock.jsx';
 import { tr } from '../i18n.js';
 
 // a 4-digit PIN for this phone: the person signs in once with the password, then only needs the PIN
@@ -44,7 +45,7 @@ export default function Login({ onLogin }) {
   }
   async function pinLogin(pin) {
     setBusy(true); setPinErr('');
-    try { const d = await api('login', { method: 'POST', body: { pin_login: true, device_id: deviceId(), username: saved.username, pin } }); setAuth(d); onLogin(d); }
+    try { const d = await api('login', { method: 'POST', body: { pin_login: true, device_id: deviceId(), username: saved.username, pin } }); setAuth(d); await rememberPin(pin); markActive(); onLogin(d); }
     catch (x) { setPinErr(x.message); if (x.data && x.data.usePassword) { try { localStorage.removeItem('pin-user-v1'); } catch { /* ignore */ } setSaved(null); setUsePw(true); } }
     setBusy(false);
   }
@@ -52,7 +53,7 @@ export default function Login({ onLogin }) {
     if (!first) { setFirst(pin); setPinErr(''); return; }
     if (pin !== first) { setFirst(null); setPinErr(tr('pin.mismatch')); return; }
     setBusy(true);
-    try { await api('login', { method: 'POST', body: { action: 'pin_set', device_id: deviceId(), pin } }); try { localStorage.setItem('pin-user-v1', JSON.stringify({ username: offer.username.toLowerCase(), name: offer.d.name })); } catch { /* ignore */ } onLogin(offer.d); }
+    try { await api('login', { method: 'POST', body: { action: 'pin_set', device_id: deviceId(), pin } }); try { localStorage.setItem('pin-user-v1', JSON.stringify({ username: offer.username.toLowerCase(), name: offer.d.name })); } catch { /* ignore */ } await rememberPin(pin); markActive(); onLogin(offer.d); }
     catch (x) { setPinErr(x.message); setBusy(false); }
   }
   const brand = <div className="brand"><Icon name="pump" size={64} /><h2>Petrol Pump</h2></div>;
@@ -61,7 +62,6 @@ export default function Login({ onLogin }) {
   if (offer) return (
     <main><div className="card login">{brand}
       <PinPad title={first ? tr('pin.again') : tr('pin.set')} sub={first ? undefined : tr('pin.setSub')} error={pinErr} busy={busy} onDone={pinSave} />
-      <button type="button" className="ghost" onClick={() => onLogin(offer.d)}>{tr('pin.notNow')}</button>
     </div></main>
   );
   if (creds && saved && !usePw) return (

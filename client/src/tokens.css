@@ -663,3 +663,4 @@ body.kp-open{padding-bottom:300px}
 .tcrow.day{background:color-mix(in srgb,#F97316 16%,var(--surface))!important;color:#C2410C!important}.tcrow.night{background:color-mix(in srgb,#2563EB 16%,var(--surface))!important;color:#1D4ED8!important}
 :root[data-theme="dark"] .tcrow.day{color:#FDBA74!important}:root[data-theme="dark"] .tcrow.night{color:#93C5FD!important}:root[data-theme="dark"] .shiftname.sn-day{--sc:#FB923C}:root[data-theme="dark"] .shiftname.sn-night{--sc:#60A5FA}
 .ratecard.tapme{cursor:pointer}
+.pinlock{position:fixed;inset:0;z-index:100000;background:var(--bg);display:grid;place-items:center;overflow:auto;padding:16px}.pinlock .login{width:min(380px,100%)}

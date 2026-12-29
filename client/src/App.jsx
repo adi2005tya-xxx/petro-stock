@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useLock, PinLock, markActive } from './pinLock.jsx';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
 const Customers = lazy(() => import('./pages/Customers.jsx'));
@@ -50,6 +51,7 @@ function PhoneMenu({ canSettings, goSettings }) {
 
 export default function App() {
   const [auth, setAuth] = useState(getAuth);
+  const [locked, setLockedTo] = useLock(auth);
   // a refresh keeps you on the page you were on (remembered for this tab only)
   const TABKEY = 'last-tab-v1', OK_TABS = { owner: ['home', 'rem', 'tally', 'cust', 'cash', 'att', 'link'], other: ['add', 'close', 'cust', 'cash', 'work', 'link'] };
   const [tab, setTabRaw] = useState(() => {
@@ -79,7 +81,7 @@ export default function App() {
     return () => root.classList.remove('nav-hidden');
   }, [auth, tab, closing]);
 
-  if (!auth) return <Login onLogin={setAuth} />;
+  if (!auth) return <Login onLogin={(d) => { markActive(); setAuth(d); }} />;
   const role = auth.role;
   const owner = role === 'owner';
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
@@ -118,6 +120,7 @@ export default function App() {
         </Suspense>
       </main>
       <Toaster />
+      {locked && <PinLock auth={auth} onUnlock={(d) => { if (d) setAuth(d); setLockedTo(false); }} onSignOut={() => { clearAuth(); setAuth(null); setLockedTo(false); }} />}
       {role === 'sales' && <StaffMessage />}
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
       {tabs.length > 1 && <nav className="tabbar" aria-label="Main"><div className="tabbar-in">

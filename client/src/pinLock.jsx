@@ -1,0 +1,57 @@
+import { useEffect, useState } from 'react';
+import { api, clearAuth, setAuth } from './api.js';
+import PinPad from './touch/PinPad.jsx';
+import { tr } from './i18n.js';
+
+// The PIN is asked every time someone signs in, and again whenever the app has been left alone for 5 minutes (out of the app, or open but untouched).
+export const IDLE_MS = 5 * 60 * 1000;
+const AK = 'pin-active-v1', HK = 'pin-local-v1';
+export const markActive = () => { try { localStorage.setItem(AK, String(Date.now())); } catch { /* ignore */ } };
+export const isIdle = () => { try { return Date.now() - Number(localStorage.getItem(AK) || 0) > IDLE_MS; } catch { return true; } };
+export const deviceId = () => { try { let d = localStorage.getItem('device-id-v1'); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2)) + '-0000000000'; localStorage.setItem('device-id-v1', d); } return d; } catch { return 'x'; } };
+export const savedPinUser = () => { try { return JSON.parse(localStorage.getItem('pin-user-v1')); } catch { return null; } };
+const sha = async (t) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch { return null; } };
+export const rememberPin = async (pin) => { const h = await sha(deviceId() + ':' + pin); try { if (h) localStorage.setItem(HK, h); } catch { /* ignore */ } };
+const localOk = async (pin) => { try { const h = await sha(deviceId() + ':' + pin); return !!h && h === localStorage.getItem(HK); } catch { return false; } };
+
+// Is the signed-in person locked right now? Watches the clock and whether the app is being used.
+export function useLock(auth) {
+  const needs = !!auth && !!auth.kind;                         // people who signed in with a name and password
+  const [locked, setLocked] = useState(() => needs && isIdle());
+  useEffect(() => {
+    if (!needs) { setLocked(false); return undefined; }
+    let last = 0;
+    const check = () => { if (isIdle()) setLocked(true); };
+    const touch = () => { const t = Date.now(); if (t - last < 4000) return; last = t; if (!isIdle()) markActive(); };       // use keeps the PIN valid (only while not locked)
+    const vis = () => { if (document.visibilityState === 'visible') check(); };
+    const evs = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+    evs.forEach((e) => window.addEventListener(e, touch, { passive: true, capture: true }));
+    document.addEventListener('visibilitychange', vis); window.addEventListener('focus', check);
+    const iv = setInterval(check, 15000); check();
+    return () => { evs.forEach((e) => window.removeEventListener(e, touch, { capture: true })); document.removeEventListener('visibilitychange', vis); window.removeEventListener('focus', check); clearInterval(iv); };
+  }, [needs, auth && auth.name]);
+  return [needs && locked, (v) => { if (!v) markActive(); setLocked(v); }];
+}
+
+export function PinLock({ auth, onUnlock, onSignOut }) {
+  const saved = savedPinUser();
+  const ok = saved && saved.username && saved.name === auth.name;
+  useEffect(() => { if (!ok) onSignOut(); }, [ok]);          // no PIN on this phone for this person yet: sign in again with the password, then set one
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  async function check(pin) {
+    setBusy(true); setErr('');
+    if (await localOk(pin)) { onUnlock(); return; }
+    try { const d = await api('login', { method: 'POST', body: { pin_login: true, device_id: deviceId(), username: saved.username, pin } }); setAuth(d); await rememberPin(pin); onUnlock(d); }
+    catch (x) { if (x.data && x.data.usePassword) { onSignOut(); return; } setErr(x.status ? x.message : tr('pin.offline')); }
+    setBusy(false);
+  }
+  if (!ok) return null;
+  return (
+    <div className="pinlock" role="dialog" aria-modal="true" data-testid="pin-lock">
+      <div className="card login"><div className="brand"><h2>{auth.pump && auth.pump.name ? auth.pump.name : 'Petrol Pump'}</h2></div>
+        <PinPad title={tr('pin.hello', { name: auth.name })} sub={tr('pin.enter')} error={err} busy={busy} onDone={check} />
+        <button type="button" className="ghost" onClick={onSignOut}>{tr('pin.usePassword')}</button></div>
+    </div>
+  );
+}
+export const signOutNow = () => { clearAuth(); };
