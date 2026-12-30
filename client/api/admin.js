@@ -109,6 +109,19 @@ export default async function handler(req, res) {
         const k = shiftKey(b); if (!k) return fail(res, 'Pick a date and shift');
         const f = await tx((q) => shiftFacts(q, k.date, k.no)); return f ? res.json({ facts: f }) : fail(res, 'That shift does not exist', 404);
       }
+      case 'move_shift': {                                     // a shift started under the wrong date or number: give it the right one (readings, dips and everything on it stay with it)
+        const ok = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')), okNo = (n) => [1, 2, 3, 4].includes(Number(n));
+        if (!ok(b.date) || !okNo(b.no) || !ok(b.to_date) || !okNo(b.to_no)) return fail(res, 'Pick the shift and where it should go');
+        const out = await tx(async (q) => {
+          const cur = (await q('SELECT id FROM shifts WHERE shift_date=$1::date AND shift_no=$2', [b.date, Number(b.no)])).rows[0]; if (!cur) return { error: 'That shift does not exist', code: 404 };
+          if ((await q('SELECT 1 FROM shifts WHERE shift_date=$1::date AND shift_no=$2', [b.to_date, Number(b.to_no)])).rows.length) return { error: 'There is already a shift on that date and number', code: 409 };
+          await q('UPDATE shifts SET shift_date=$2::date, shift_no=$3 WHERE id=$1', [cur.id, b.to_date, Number(b.to_no)]);
+          await q('UPDATE collections SET shift_date=$3::date, shift_no=$4 WHERE shift_date=$1::date AND shift_no=$2', [b.date, Number(b.no), b.to_date, Number(b.to_no)]);
+          await q(`INSERT INTO shift_audit (shift_id, role, action, reason, snapshot) VALUES ($1,'admin','moved_by_admin',$2,$3::jsonb)`, [cur.id, txt(b.reason, 200) || null, JSON.stringify({ from: { date: b.date, no: Number(b.no) }, to: { date: b.to_date, no: Number(b.to_no) } })]);
+          return { ok: true };
+        });
+        return out.error ? fail(res, out.error, out.code) : res.json({ ok: true });
+      }
       case 'delete_shift': {                                   // removes a whole shift (closed or not) with everything that hangs on it; the ledger entries it confirmed become unconfirmed again
         const k = shiftKey(b); if (!k) return fail(res, 'Pick a date and shift');
         if (String(b.confirm || '').trim() !== `${k.date} #${k.no}`) return fail(res, `Type ${k.date} #${k.no} to confirm`);

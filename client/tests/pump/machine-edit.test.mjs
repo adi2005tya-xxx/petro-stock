@@ -35,3 +35,12 @@ test('clearing all past shifts needs the typed words and keeps customers and the
   const l = (await db.query('SELECT shift_id, confirmed_at FROM ledger')).rows[0]; assert.equal(l.shift_id, null); assert.equal(l.confirmed_at, null);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM customers')).rows[0].n, 1);
 });
+
+test('a shift started under the wrong number can be moved one shift ahead, with its collections', async () => {
+  await db.query(`INSERT INTO shifts (shift_date, shift_no, status, rates) VALUES ('2026-12-10', 1, 'draft', '{"Petrol":100,"Diesel":90}'::jsonb), ('2026-12-10', 2, 'draft', '{"Petrol":100,"Diesel":90}'::jsonb)`);
+  assert.notEqual((await adm({ action: 'move_shift', date: '2026-12-10', no: 1, to_date: '2026-12-10', to_no: 2 })).s, 200);          // taken
+  const r = await adm({ action: 'move_shift', date: '2026-12-10', no: 2, to_date: '2026-12-11', to_no: 1 });
+  assert.equal(r.s, 200);
+  const rows = (await db.query(`SELECT to_char(shift_date,'YYYY-MM-DD') AS d, shift_no AS n FROM shifts ORDER BY shift_date, shift_no`)).rows;
+  assert.deepEqual(rows, [{ d: '2026-12-10', n: 1 }, { d: '2026-12-11', n: 1 }]);
+});

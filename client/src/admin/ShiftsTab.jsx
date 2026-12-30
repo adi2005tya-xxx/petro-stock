@@ -10,8 +10,12 @@ export default function ShiftsTab() {
   const [list, setList] = useState(null); const [pick, setPick] = useState(null); const [facts, setFacts] = useState(null); const [typed, setTyped] = useState(''); const [reason, setReason] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   const load = () => adminGet('?shifts=1').then((r) => setList(r.shifts)).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
-  const choose = async (s) => { setPick(s); setFacts(null); setTyped(''); setReason(''); setErr(''); try { setFacts((await adminPost({ action: 'shift_preview', date: s.date, no: s.no })).facts); } catch (e) { setErr(e.message); } };
+  const choose = async (s) => { setMv(nextOf(s)); setPick(s); setFacts(null); setTyped(''); setReason(''); setErr(''); try { setFacts((await adminPost({ action: 'shift_preview', date: s.date, no: s.no })).facts); } catch (e) { setErr(e.message); } };
   const key = pick ? `${pick.date} #${pick.no}` : '';
+  const perDay = Math.max(2, ...(list || []).map((x) => x.no));
+  const nextOf = (x) => { if (x.no < perDay) return { date: x.date, no: x.no + 1 }; const d = new Date(x.date + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1); return { date: d.toISOString().slice(0, 10), no: 1 }; };
+  const [mv, setMv] = useState(null);
+  async function move() { setBusy(true); setErr(''); try { await adminPost({ action: 'move_shift', date: pick.date, no: pick.no, to_date: mv.date, to_no: mv.no }); say(`Moved to ${nice(mv.date)} shift ${mv.no}`); setPick(null); setFacts(null); setMv(null); await load(); } catch (e) { setErr(e.message); } finally { setBusy(false); } }
   async function del() {
     setBusy(true); setErr('');
     try { await adminPost({ action: 'delete_shift', date: pick.date, no: pick.no, confirm: typed, reason }); say(`Deleted ${nice(pick.date)} shift ${pick.no}`); setPick(null); setFacts(null); await load(); }
@@ -44,6 +48,7 @@ export default function ShiftsTab() {
                 <li>{facts.entries} ledger entr{facts.entries === 1 ? 'y' : 'ies'} become unconfirmed again</li>
                 {facts.later > 0 && <li className="err">{facts.later} later shift{facts.later === 1 ? '' : 's'} exist. They keep their own readings, but the meter chain will have a gap.</li>}
               </ul>
+              {mv && <div className="card inner" data-testid="shift-move"><b>Move this shift</b><small className="muted">For a shift that was started under the wrong date or number. Its readings and entries move with it.</small><div className="row"><input type="date" value={mv.date} onChange={(e) => setMv({ ...mv, date: e.target.value })} /><select value={mv.no} onChange={(e) => setMv({ ...mv, no: Number(e.target.value) })}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>Shift {n}</option>)}</select></div><button type="button" className="primary" data-testid="shift-move-go" disabled={busy || (mv.date === pick.date && mv.no === pick.no)} onClick={move}>{busy ? 'Moving…' : `Move to ${nice(mv.date)} · Shift ${mv.no}`}</button></div>}
               <input placeholder="Reason (optional)" value={reason} onChange={(e) => setReason(e.target.value)} />
               <input data-testid="shift-confirm" placeholder={`Type ${key} to confirm`} value={typed} onChange={(e) => setTyped(e.target.value)} />
               <div className="row"><button className="primary" data-testid="shift-delete" disabled={busy || typed.trim() !== key} onClick={del}>{busy ? 'Deleting…' : 'Delete this shift'}</button><button type="button" onClick={() => { setPick(null); setFacts(null); }}>Cancel</button></div>
