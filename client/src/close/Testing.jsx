@@ -23,7 +23,9 @@ export function NotInUseSheet({ n, act, onClose }) {
   const [reason, setReason] = useState('repair');
   const go = async () => {
     onClose();
-    if (await act({ action: 'nozzle_status', nozzle_id: n.id, status: 'not_in_use', reason })) toast(tr('unused.done', { code: codeOf(n) }), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: () => act({ action: 'nozzle_status', nozzle_id: n.id, status: 'in_use' }) } });
+    toast(tr('unused.done', { code: codeOf(n) }), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: () => act({ action: 'nozzle_status', nozzle_id: n.id, status: 'in_use' }) } });      // shown at once; the saving carries on behind it
+    const ok = await act({ action: 'nozzle_status', nozzle_id: n.id, status: 'not_in_use', reason });
+    if (!ok) toast(tr('save.failed'), 'bad');
   };
   return (
     <Sheet title={`${codeOf(n)} · ${tr('unused.btn')}`} onClose={onClose} footer={<button type="button" className="primary big" onClick={go}>{tr('unused.btn')}</button>}>
@@ -67,7 +69,7 @@ export default function TestingStep({ data, act }) {
       {machines.map((g) => (
         <div key={g.no} className="card testmach">
           <h4 className="machname">{g.name}</h4>
-          {[...new Set(g.list.map((n) => n.fuel))].map((f) => (
+          <div className="testfuels">{[...new Set(g.list.map((n) => n.fuel))].map((f) => (
             <div key={f} className="testfuel"><b className={'testfuelname ' + f}>{f}</b>
               <div className="testgrid">{g.list.filter((n) => n.fuel === f).map((n) => {
                 if (mt(n.id).not_in_use) return <div key={n.id} className="tcell off"><Chip n={n} grey /><span className="badge">{tr('unused.tag')}</span></div>;
@@ -80,7 +82,7 @@ export default function TestingStep({ data, act }) {
                     {err && <small className="trnote err">{err}</small>}
                   </div>);
               })}</div>
-            </div>))}
+            </div>))}</div>
         </div>))}
     </>
   );

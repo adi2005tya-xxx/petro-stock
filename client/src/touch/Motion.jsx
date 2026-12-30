@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tr } from '../i18n.js';
 import { pendingCount, flushPending } from '../api.js';
 import { cqCount, cqFlush } from '../closeQueue.js';
@@ -78,4 +78,15 @@ export function HoldButton({ onConfirm, children, className = '', disabled, ms =
       <span>{holding ? tr('hold.keep') : children}</span>
     </button>
   );
+}
+
+// 9. a soft pill that slides to the tab you open (position is measured, only transform is animated)
+export function TabPill({ on }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const el = ref.current; if (!el || !el.parentElement) return;
+    const t = el.parentElement.querySelector('.tab.on'); if (!t) { el.style.opacity = 0; return; }
+    el.style.opacity = 1; el.style.width = t.offsetWidth + 'px'; el.style.height = t.offsetHeight + 'px'; el.style.transform = 'translate(' + t.offsetLeft + 'px,' + t.offsetTop + 'px)';
+  }, [on]);
+  return <i ref={ref} className="tabpill" aria-hidden="true" />;
 }

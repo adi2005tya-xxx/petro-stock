@@ -52,3 +52,52 @@ input.invalid,.invalid input,.bad input{border-color:var(--danger-text)!importan
 @keyframes ringfill{to{stroke-dashoffset:0}}
 .holdbtn.holding{transform:scale(.98)}
 .lowmsg,.fieldmsg.bad,input.invalid,.mval.invalid{animation:shake var(--m-shake) var(--m-ease) 1}
+
+/* ================= Phase 2 ================= */
+/* 7. skeleton: same shimmer, then the content fades in */
+.skel i{animation-duration:1.3s}
+main>*{animation:fadein var(--m-norm) var(--m-ease)}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){main>*{animation:none}}
+
+/* 8. a button that is working shows a small ring and keeps its size */
+button[aria-busy=true]{position:relative;pointer-events:none}
+button[aria-busy=true]::after{content:"";display:inline-block;width:14px;height:14px;margin-left:8px;vertical-align:-2px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:st-spin .7s linear infinite}
+@media (prefers-reduced-motion:reduce){button[aria-busy=true]::after{animation:none;border-right-color:currentColor}}
+
+/* 9. tab pill slides to the tab that opens */
+.tabbar-in{position:relative}
+.tabpill{position:absolute;left:0;top:0;border-radius:14px;background:color-mix(in srgb,var(--primary) 13%,transparent);pointer-events:none;transition:transform var(--m-norm) var(--m-ease),width var(--m-norm) var(--m-ease),height var(--m-norm) var(--m-ease),opacity var(--m-fast)}
+.tabbar .tab,.tabbar .tab.on,.ownerview .tab.on{background:transparent!important;position:relative;transition:color var(--m-norm)}
+
+/* 10. toggle: the thumb squashes while pressed, then settles */
+.switchrow input[type=checkbox][role=switch]{transition:background var(--m-norm) var(--m-ease)}
+.switchrow input[role=switch]::after{transition:transform var(--m-norm) var(--m-ease),width var(--m-fast) var(--m-ease)}
+.switchrow input[role=switch]:active::after{width:28px}
+.switchrow input[role=switch]:checked:active::after{width:28px;transform:translateX(14px)}
+
+/* 11. search boxes grow gently when you start typing */
+.search,.rsearch,.tsearch{transition:box-shadow var(--m-norm) var(--m-ease),border-color var(--m-norm)}
+.search:focus,.rsearch:focus,.tsearch:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 20%,transparent)}
+.searchrow .search{flex:1 1 auto;transition:flex-grow var(--m-norm) var(--m-ease),box-shadow var(--m-norm)}
+.searchrow:focus-within .addplus{transform:scale(.85);opacity:.6}.searchrow .addplus{transition:transform var(--m-norm) var(--m-ease),opacity var(--m-norm)}
+
+/* 12. menus open from the button that opened them */
+.phonemenu-pop{transform-origin:top right;animation:popin var(--m-fast) var(--m-ease)}
+@keyframes popin{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.phonemenu-pop{animation:none}}
+
+/* 13. bottom sheet: slides up with a fading backdrop, slides down on close */
+.tsheet-scrim{animation:scrimin var(--m-sheet) var(--m-ease)}
+.tsheet{animation:sheetup var(--m-sheet) var(--m-ease)}
+.tsheet-scrim.leaving{opacity:0;transition:opacity 180ms var(--m-ease)}.tsheet-scrim.leaving .tsheet{transform:translateY(100%);transition:transform 180ms var(--m-ease)}
+@keyframes scrimin{from{background-color:rgba(10,12,16,0)}}
+@keyframes sheetup{from{transform:translateY(100%)}to{transform:none}}
+@media (min-width:960px){.tsheet{animation-name:sheetside}.tsheet-scrim.leaving .tsheet{transform:translateX(100%)}@keyframes sheetside{from{transform:translateX(100%)}to{transform:none}}}
+@media (prefers-reduced-motion:reduce){.tsheet,.tsheet-scrim{animation:none}.tsheet-scrim.leaving,.tsheet-scrim.leaving .tsheet{transition:none}}
+
+/* 14. a row that was just saved glows once, then settles */
+.mrow:has(.savetick.saved),.tcell:has(.savetick.saved){animation:rowflash 900ms var(--m-ease) 1}
+@keyframes rowflash{0%{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--primary) 16%,transparent)}100%{box-shadow:inset 0 0 0 999px transparent}}
+.rowflash{animation:rowflash 900ms var(--m-ease) 1}
+@media (prefers-reduced-motion:reduce){.mrow:has(.savetick.saved),.rowflash{animation:none}}

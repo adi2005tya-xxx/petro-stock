@@ -105,7 +105,7 @@ export default function Attendance({ role }) {
   const [month, setMonth] = useState(null);
   const [d, setD] = useState(null); const [err, setErr] = useState('');
   useEffect(() => { setErr(''); api('workers?attendance=1' + (month ? '&month=' + month : '')).then((x) => { setD(x); if (!month) setMonth(x.month); }).catch((e) => setErr(e.message)); }, [month]);
-  if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
+  if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <div className="skel"><i /><i className="card" /><i className="card" /></div>}</div>;
   const mo = month || d.month;
   return (
     <>

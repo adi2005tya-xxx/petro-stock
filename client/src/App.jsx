@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLock, PinLock, markActive } from './pinLock.jsx';
-import { SyncBadge } from './touch/Motion.jsx';
+import { SyncBadge, TabPill } from './touch/Motion.jsx';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
 const Customers = lazy(() => import('./pages/Customers.jsx'));
@@ -127,7 +127,7 @@ export default function App() {
       {locked && <PinLock auth={auth} onUnlock={(d) => { if (d) setAuth(d); setLockedTo(false); }} onSignOut={() => { clearAuth(); setAuth(null); setLockedTo(false); }} />}
       {role === 'sales' && <StaffMessage />}
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
-      {tabs.length > 1 && <nav className="tabbar" aria-label="Main"><div className="tabbar-in">
+      {tabs.length > 1 && <nav className="tabbar" aria-label="Main"><div className="tabbar-in"><TabPill on={tab} />
         {tabs.map(([k, label, icon]) => <button key={k} className={'tab t-' + k + (barOn(k) ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
       </div></nav>}
     </div>

@@ -100,6 +100,7 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   const BIG_JUMP_LITRES = useSettings().calc.big_jump;
   const [cl, setCl] = useState(m.closing ?? '');
   const mbox = useRef(null);
+  const [typing, setTyping] = useState(false);
   useEffect(() => { if (document.activeElement === mbox.current) return; setCl(m.closing ?? ''); }, [m.closing]);       // not while typing: an older saved value must not replace newer digits
   const closing = num(cl);
   const lower = closing != null && m.opening != null && closing < m.opening;                 // below the opening reading: refused, unless the meter was reset
@@ -110,7 +111,7 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   const [st, setSt] = useState('idle');                       // what the server (or the phone's queue) said about this reading
   const save = async () => { if (!(canSave && closing !== m.closing && (closing !== null || m.closing != null))) return; setSt('saving'); const d = await act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); setSt(stateOf(d)); };
   useEffect(() => { const f = () => setSt((x) => (x === 'offline' ? 'saved' : x)); window.addEventListener('cq-flushed', f); return () => window.removeEventListener('cq-flushed', f); }, []);
-  const tick = lower || closing === null ? 'idle' : st === 'failed' || st === 'offline' ? st : closing === m.closing ? 'saved' : 'saving';
+  const tick = lower || closing === null ? 'idle' : st === 'failed' || st === 'offline' ? st : closing === m.closing ? (st === 'saved' ? 'saved' : 'idle') : 'saving';
   const flushRef = useRef(null); flushRef.current = () => { if (canSave && closing !== null && closing !== m.closing) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
   useEffect(() => () => flushRef.current && flushRef.current(), []);                  // leaving the step saves a reading that is still waiting
   useEffect(() => { onLocal?.(n.id, closing); }, [cl]);                                                      // eslint-disable-line react-hooks/exhaustive-deps
@@ -121,9 +122,9 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   }
   return (
     <div className={'mrow ' + n.fuel}>
-      <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.machine_name ? n.machine_name + ' · ' : ''}{n.label}</b>
-        <input ref={(el) => { mbox.current = el; inputRef?.(el); }} className={'mval' + (lower && !m.reset_reason ? ' invalid' : '')} type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
-          onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Go' || e.key === 'Next' || e.key === 'Done' || e.keyCode === 13) { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} />
+      <div className="mrow-top"><span className={'fdot ' + n.fuel + (typing ? ' typing' : '')} /><b className="mname1">{n.label}</b>
+        <input ref={(el) => { mbox.current = el; inputRef?.(el); }} onFocus={() => setTyping(true)} className={'mval' + (lower && !m.reset_reason ? ' invalid' : '')} type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
+          onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={() => { setTyping(false); save(); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Go' || e.key === 'Next' || e.key === 'Done' || e.keyCode === 13) { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} />
         <PhotoThumb shiftId={shiftId} nozzleId={n.id} has={!!m.has_photo} label={n.label} /></div>
       <div className="mrow-sub"><span>Opening {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}{m.closing != null && <span className="srctag" style={{ marginLeft: 6 }} title={m.source === 'scan' ? 'Read from the camera' : 'Typed by hand'}>{m.source === 'scan' ? 'scanned' : 'typed'}</span>}</span>
         {litres !== null && <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>}</div>

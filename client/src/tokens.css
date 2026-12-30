@@ -690,3 +690,15 @@ body.kp-open{padding-bottom:300px}
 .wizbar .primary:disabled{opacity:1;background:var(--surface-raised);color:var(--text);border:1.5px solid var(--border);font-weight:700}.wizbar .primary:not(:disabled){font-weight:800}.wizbar .primary{font-size:18px}
 .rsec.remarks{border:1.5px solid var(--danger-text);background:var(--danger-bg);color:var(--danger-text)}.rsec.remarks h3,.rsec.remarks li{color:var(--danger-text)}
 .caret{display:inline-block;width:2px;height:.9em;margin-left:3px;vertical-align:-0.08em;background:var(--primary);animation:caretblink 1s steps(1) infinite}@keyframes caretblink{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.caret{animation:none}}
+
+/* ---- phase 2 fixes: one-line meter names, light fuel shades, testing petrol|diesel side by side ---- */
+.mrow-top b.mname1{white-space:nowrap;font-size:14.5px;flex:none}
+.mrow.Petrol{background:color-mix(in srgb,var(--fuel-petrol) 7%,transparent)}.mrow.Diesel{background:color-mix(in srgb,var(--fuel-diesel) 7%,transparent)}
+.readings .mrow{padding-left:8px;padding-right:8px;border-radius:12px;border-bottom:0;margin:3px 0}
+.fdot.typing{animation:dotblink .9s ease-in-out infinite}
+@keyframes dotblink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.75)}}
+@media (prefers-reduced-motion:reduce){.fdot.typing{animation:none;outline:2px solid currentColor}}
+.testfuels{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0 12px}
+.testfuels .testgrid{grid-template-columns:1fr;gap:8px}
+.testfuels .tcell .trbox{min-width:0;max-width:112px;padding:0 8px}
+.testfuels .tcell .trbox input{font-size:16px}

@@ -68,7 +68,7 @@ export default function Close({ role, goTab, autoContinue, backTab }) {
     ? <Wizard key={data.shift.id} data={data} setData={setData} role={role} goTab={goTab} onExit={leave} />
     : <Closed data={data} setData={setData} role={role} onExit={leave} />;
 
-  if (!info) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
+  if (!info) return <div className="card">{err ? <p className="err">{err}</p> : <div className="skel"><i /><i className="card" /><i className="card" /></div>}</div>;
   const { draft, next, past } = info;
   const so = { date: startOpts.date ?? next.date, no: startOpts.no ?? next.no };
   return (
@@ -241,7 +241,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <small className="wizhint">Press Enter or → to continue</small>
-          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={waiting} aria-disabled={!ready} onClick={() => (ready ? go() : showFirstProblem())}>{waiting ? 'Saving…' : ready ? (step === 0 && !data.shift.prices_confirmed ? tr('price.confirm') : `Next: ${STEP_NEXT[nxt(step)]} →`) : hint}</button>
+          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" aria-busy={waiting || undefined} disabled={waiting} aria-disabled={!ready} onClick={() => (ready ? go() : showFirstProblem())}>{waiting ? 'Saving…' : ready ? (step === 0 && !data.shift.prices_confirmed ? tr('price.confirm') : `Next: ${STEP_NEXT[nxt(step)]} →`) : hint}</button>
         </div>)}
       {step === 9 && <div className="wizbar"><button onClick={() => setStep(prv(9))}>← Back</button><HoldButton className="primary ready" data-testid="close-shift-final" disabled={locking} onConfirm={lock} confirmText={tr('hold.closeAsk')}>{locking ? 'Closing…' : tr('hold.close')}</HoldButton></div>}
       </div>

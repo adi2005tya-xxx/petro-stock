@@ -74,7 +74,7 @@ export default function OwnerHome({ role, goTally, goTab }) {
     const key = 'dsr-reminder-' + t.slice(0, 7); try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
     rem.save({ title: tr('dsr.ready'), due_date: t, assigned_to: 'owner' });
   }, [rem.list]);                                          // eslint-disable-line react-hooks/exhaustive-deps
-  if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <p className="muted">Loading…</p>}</div>;
+  if (!d) return <div className="card">{err ? <p className="err">{err}</p> : <div className="skel"><i /><i className="card" /><i className="card" /></div>}</div>;
   const L = d.latest && d.latest.totals && d.latest.fuelTotals ? d.latest : null;            // (an incomplete record must not blank the screen)
   const autos = [];                                        // the To-do list shows only what the owner or manager added
   if (page) return <RemindersPage rem={rem} autos={autos} role="owner" onBack={() => setPage(false)} />;

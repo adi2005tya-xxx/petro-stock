@@ -27,7 +27,7 @@ export default function Workers({ role }) {
       </form>
       <div className="card">
         <h3>Workers</h3>
-        {list === null && <p className="muted">Loading…</p>}
+        {list === null && <div className="skel"><i className="card" /><i className="card" /></div>}
         {list && !list.length && <div className="empty"><b>👷</b>No workers yet. Add your salespeople so they can be chosen at shift close.</div>}
         {list?.map((w) => (
           <div key={w.id} className={'entryrow' + (w.active ? '' : ' done')}>
