@@ -115,3 +115,6 @@ button[aria-busy=true]::after{content:"";display:inline-block;width:14px;height:
 /* 19. customer card swipe */
 .swcard{border-radius:14px}.swcard .swface{background:transparent}
 @media (prefers-reduced-motion:reduce){.tkliquid,.okmark,.okmark svg{animation:none}:root.theme-blend,:root.theme-blend *{transition:none!important}}
+
+/* a sheet always opens above a modal (the cash-count "Given by" list was hidden behind it) */
+.tsheet-scrim{z-index:120}
