@@ -9,7 +9,7 @@ import { useSettings, pumpName } from '../settings.js';
 import { useTemplates } from '../templates.js';
 import Sheet from '../touch/Sheet.jsx';
 import Chips from '../touch/Chips.jsx';
-import { LongPressRow } from '../touch/gestures.jsx';
+import { LongPressRow, SwipeRow, useRefresh } from '../touch/gestures.jsx';
 
 const when = (t) => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -26,6 +26,7 @@ export default function Customers({ role }) {
   const canPin = role === 'owner' || role === 'ledger';
   const load = () => { api('customers').then((d) => setList(d.customers)).catch((e) => setErr(e.message)); api('summary').then(setSum).catch(() => {}); };
   useEffect(load, []);
+  useRefresh(load);                                              // pull down to refresh
   useBackStep(!!open, () => { setOpen(null); load(); });          // phone Back from a customer = back to the list
   async function pin(c, e) {
     e.stopPropagation();
@@ -73,7 +74,8 @@ export default function Customers({ role }) {
 
         {err && <p className="err">{err}</p>}
         {shown.length > 0 && <div className="ccards">{shown.map((c) => (
-          <div key={c.id} className={'ccard' + (c.pinned ? ' pinned' : '') + (rank.has(c.id) ? ' top' : '')} data-testid={'cust-' + c.id}>
+          <SwipeRow key={c.id} className="swcard" onRight={() => setOpen(c)} rightLabel="→" actions={canPin ? [{ label: c.pinned ? 'Unpin' : 'Pin', onClick: () => pin(c, { stopPropagation() {} }) }] : []}>
+          <div className={'ccard' + (c.pinned ? ' pinned' : '') + (rank.has(c.id) ? ' top' : '')} data-testid={'cust-' + c.id}>
             <button type="button" className="ccard-main" onClick={() => setOpen(c)}>
               {rank.has(c.id) && <i className="crank" title="Highest debt">#{rank.get(c.id)}</i>}
               <Avatar c={c} size={64} />
@@ -83,7 +85,7 @@ export default function Customers({ role }) {
               {c.no_credit && <small className="nocredit">{tr('nc.tag')}</small>}
             </button>
             {canPin && <button type="button" className={'pinbtn' + (c.pinned ? ' on' : '')} aria-pressed={!!c.pinned} aria-label={c.pinned ? `Unpin ${c.name}` : `Pin ${c.name}`} title={c.pinned ? 'Pinned: you are reminded when this section opens' : 'Pin to be reminded'} data-testid={'pin-' + c.id} onClick={(e) => pin(c, e)}>📌</button>}
-          </div>))}</div>}
+          </div></SwipeRow>))}</div>}
         {!list.length && !err && <div className="skel"><i className="card" /><i className="card" /></div>}
         {list.length > 0 && !shown.length && <div className="empty2"><span className="ico" aria-hidden="true">👥</span><b>No customer found</b><p>Try another name.</p></div>}
       </div>

@@ -101,3 +101,17 @@ button[aria-busy=true]::after{content:"";display:inline-block;width:14px;height:
 @keyframes rowflash{0%{box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--primary) 16%,transparent)}100%{box-shadow:inset 0 0 0 999px transparent}}
 .rowflash{animation:rowflash 900ms var(--m-ease) 1}
 @media (prefers-reduced-motion:reduce){.mrow:has(.savetick.saved),.rowflash{animation:none}}
+
+/* ================= Phase 3 ================= */
+/* 16. tank: the liquid rises when the tank is first drawn */
+.tkliquid{animation:tkrise 700ms var(--m-ease) both}
+@keyframes tkrise{from{transform:translateY(var(--rise,168px))}to{transform:none}}
+/* 17. Day/Night: colours blend instead of snapping (only while the switch is pressed) */
+:root.theme-blend,:root.theme-blend *,:root.theme-blend *::before,:root.theme-blend *::after{transition:background-color 300ms var(--m-ease),color 300ms var(--m-ease),border-color 300ms var(--m-ease),fill 300ms,stroke 300ms!important}
+/* 18. shift closed: the tick pops in with a ring */
+.okmark{animation:okpop 520ms var(--m-ease) both}.okmark svg{animation:okdraw 520ms var(--m-ease) both}
+@keyframes okpop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes okdraw{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+/* 19. customer card swipe */
+.swcard{border-radius:14px}.swcard .swface{background:transparent}
+@media (prefers-reduced-motion:reduce){.tkliquid,.okmark,.okmark svg{animation:none}:root.theme-blend,:root.theme-blend *{transition:none!important}}

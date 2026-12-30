@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { haptic } from '../touch/gestures.jsx';
 import { cached } from '../prefetch.js';
 import { cqAdd, QUEUEABLE } from '../closeQueue.js';
 import { HoldButton, showFirstProblem } from '../touch/Motion.jsx';
@@ -252,6 +253,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
 /* ------------------------------------------------------------------ */
 function Closed({ data, setData, role, onExit }) {
   const [msg, setMsg] = useState('');
+  useEffect(() => { haptic([20, 60, 40]); }, []);                  // the shift is closed: one firm double tick
   const [pdfBusy, setPdfBusy] = useState(false);
   const s = data.summary, sh = data.shift;
   const cfg = useSettings(), F = cfg.features;

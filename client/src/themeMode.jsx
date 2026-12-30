@@ -31,7 +31,7 @@ export function useTheme(userKey) {
 }
 
 // A light / dark switch that can sit on any screen (it reads and writes the same stored choice as useTheme)
-export function setTheme(t) { try { localStorage.setItem(who(), t); } catch { /* ignore */ } applyTheme(t); }
+export function setTheme(t) { try { const r = document.documentElement; r.classList.add('theme-blend'); setTimeout(() => r.classList.remove('theme-blend'), 450); } catch { /* ignore */ } try { localStorage.setItem(who(), t); } catch { /* ignore */ } applyTheme(t); }
 export function ThemeSwitch() {
   const [t, setT] = useState(() => document.documentElement.dataset.theme || currentTheme());
   const pick = (n) => { setT(n); setTheme(n); };

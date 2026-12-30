@@ -2,11 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tr } from '../i18n.js';
 import { pendingCount, flushPending } from '../api.js';
 import { cqCount, cqFlush } from '../closeQueue.js';
+import { haptic, reduceMotion } from './gestures.jsx';
 
 // Shared micro-interaction pieces. Timings and easing are in motion.css; nothing here blocks typing or tapping.
 
 // 1. Saved tick: "Saving…", then a drawn tick once the server has it; "Saved on phone" when offline; "Not saved" + Retry when it failed. The typed value is never touched.
 export function SaveTick({ state, onRetry }) {
+  const prev = useRef(state);
+  useEffect(() => { if (prev.current !== state) { if (state === 'saved') haptic(8); else if (state === 'failed') haptic([40, 60, 40]); prev.current = state; } }, [state]);       // a light tick when saved, two short ones when not
   if (!state || state === 'idle') return <span className="savetick" aria-hidden="true" />;
   const label = { saving: tr('save.saving'), saved: tr('save.saved'), offline: tr('save.offline'), failed: tr('save.failed') }[state];
   return (
@@ -89,4 +92,16 @@ export function TabPill({ on }) {
     el.style.opacity = 1; el.style.width = t.offsetWidth + 'px'; el.style.height = t.offsetHeight + 'px'; el.style.transform = 'translate(' + t.offsetLeft + 'px,' + t.offsetTop + 'px)';
   }, [on]);
   return <i ref={ref} className="tabpill" aria-hidden="true" />;
+}
+
+// 15. a number that counts to its new value (about 0.4 s); shows the final value at once when motion is reduced. Same text as format(value).
+export function Roll({ value, format = String }) {
+  const [shown, setShown] = useState(value); const from = useRef(value);
+  useEffect(() => {
+    const to = Number(value); const a = Number(from.current);
+    if (!Number.isFinite(to) || !Number.isFinite(a) || a === to || reduceMotion()) { from.current = value; setShown(value); return undefined; }
+    let raf, t0; const step = (t) => { t0 = t0 || t; const k = Math.min(1, (t - t0) / 400), e = 1 - Math.pow(1 - k, 3); setShown(a + (to - a) * e); if (k < 1) raf = requestAnimationFrame(step); else { from.current = to; setShown(to); } };
+    raf = requestAnimationFrame(step); return () => { cancelAnimationFrame(raf); from.current = to; };
+  }, [value]);
+  return <span data-v={value}>{format(shown)}</span>;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../i18n.js';
 import { api } from '../api.js';
+import { Roll } from '../touch/Motion.jsx';
 import { fmtDate, fmtR, fmtL, fmtSigned, signClass } from '../close/fmt.js';
 
 import { TANKS } from '../config.js';
@@ -37,8 +38,10 @@ function TankGauge({ t }) {
         </defs>
         <rect x="10" y="12" width="100" height="168" rx="16" className="tkbody" />
         <g clipPath={`url(#${id})`}>
+          <g className="tkliquid" style={{ '--rise': (192 - top) + 'px' }}>
           <rect x="10" y={top} width="100" height={192 - top} fill={`url(#${id}g)`} />
           {pct > 0 && pct < 100 && <path d={`M10 ${top} q 12.5 -7 25 0 t 25 0 t 25 0 t 25 0 V ${top + 8} H10 Z`} fill="var(--tk)" opacity=".55" />}
+          </g>
           {[25, 50, 75].map((m) => <g key={m}><line x1="10" x2="24" y1={12 + (1 - m / 100) * 168} y2={12 + (1 - m / 100) * 168} className="tkmark" /><line x1="96" x2="110" y1={12 + (1 - m / 100) * 168} y2={12 + (1 - m / 100) * 168} className="tkmark" /></g>)}
         </g>
         <rect x="10" y="12" width="100" height="168" rx="16" className="tkline" />
@@ -50,7 +53,7 @@ function TankGauge({ t }) {
       </svg>
       <div className="tkinfo">
         <b>{t.label}</b>
-        <span className="tkl">{litres == null ? 'No dip yet' : fmtL(litres) + ' L'}</span>
+        <span className="tkl">{litres == null ? 'No dip yet' : <><Roll value={litres} format={fmtL} /> L</>}</span>
         <small className="muted">of {fmtL(cap)} L{t.dip != null ? ` · dip ${fmtL(t.dip)}` : ''}</small>
         {low && <span className="tklow">Low — order fuel</span>}
         {t.variance != null && Math.abs(t.variance) >= 0.5 && <small className={t.variance < 0 ? 'short' : 'excess'}>{t.variance > 0 ? '+' : ''}{fmtL(t.variance)} L vs books</small>}
@@ -91,7 +94,7 @@ export default function OwnerHome({ role, goTally, goTab }) {
           <div className="step"><h3>Net sale</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
           <div className="tiles">
             {['Petrol', 'Diesel'].map((f) => { const amt = ((L.fuelTotals[f] || {}).amount || 0) - (((L.debt || {})[f] || {}).amount || 0); return (
-              <div key={f} className={'tile tap ' + f.toLowerCase()} {...tapProps(() => goTally(L.id), f)}><small>{f}</small><b>{short(amt)}</b><small>{fmtL((L.fuelTotals[f] || {}).litres)} L sold, after credit</small></div>); })}
+              <div key={f} className={'tile tap ' + f.toLowerCase()} {...tapProps(() => goTally(L.id), f)}><small>{f}</small><b><Roll value={amt} format={short} /></b><small>{fmtL((L.fuelTotals[f] || {}).litres)} L sold, after credit</small></div>); })}
             <div className="tile tap" {...tapProps(() => goTally(L.id), 'Total net sale')}><small>Total net sale</small><b>{short(L.totals.sales - (L.totals.debt || 0))}</b><small>credit given {short(L.totals.debt)}</small></div>
           </div>
         </div>)}
@@ -115,8 +118,8 @@ export default function OwnerHome({ role, goTally, goTab }) {
           <div className="step"><h3>Latest shift</h3><small className="muted">{fmtDate(L.date)} · Shift {L.no}</small></div>
           <div className="tiles">
             <div className="tile tap" {...tapProps(() => goTally(L.id), 'Total sales')}><small>Total sales</small><b>{short(L.totals.sales)}</b></div>
-            <div className="tile tap petrol" {...tapProps(() => goTally(L.id), 'Petrol')}><small>Petrol</small><b>{short((L.fuelTotals.Petrol || {}).amount)}</b><small>{fmtL(L.fuelTotals.Petrol.litres)} L</small></div>
-            <div className="tile tap diesel" {...tapProps(() => goTally(L.id), 'Diesel')}><small>Diesel</small><b>{short((L.fuelTotals.Diesel || {}).amount)}</b><small>{fmtL(L.fuelTotals.Diesel.litres)} L</small></div>
+            <div className="tile tap petrol" {...tapProps(() => goTally(L.id), 'Petrol')}><small>Petrol</small><b><Roll value={(L.fuelTotals.Petrol || {}).amount} format={short} /></b><small>{fmtL(L.fuelTotals.Petrol.litres)} L</small></div>
+            <div className="tile tap diesel" {...tapProps(() => goTally(L.id), 'Diesel')}><small>Diesel</small><b><Roll value={(L.fuelTotals.Diesel || {}).amount} format={short} /></b><small>{fmtL(L.fuelTotals.Diesel.litres)} L</small></div>
             <div className="tile tap" {...tapProps(() => goTally(L.id), 'Credit given')}><small>Credit given</small><b>{short(L.totals.debt)}</b></div>
             <div className="tile tap" {...tapProps(() => goTally(L.id), 'Cash needed')}><small>Cash needed</small><b>{short((L.workers || []).reduce((a, w) => a + w.collection, 0))}</b></div>
             <div className="tile tap" {...tapProps(() => goTally(L.id), 'Payments received')}><small>Payments received</small><b>{short((L.payments?.cash || 0) + (L.payments?.online || 0))}</b></div>

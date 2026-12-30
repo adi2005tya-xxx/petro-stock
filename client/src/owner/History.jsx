@@ -1,3 +1,4 @@
+import { useRefresh } from '../touch/gestures.jsx';
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { fmtR } from '../close/fmt.js';
@@ -14,6 +15,7 @@ export default function History() {
     return api(`shifts?history=1&limit=40&offset=${offset}`).then((d) => { setRows((r) => (offset ? [...(r || []), ...d.shifts] : d.shifts)); setTotal(d.total); setErr(''); }).catch((e) => setErr(e.message)).finally(() => setBusy(false));
   };
   useEffect(() => { load(0); }, []);
+  useRefresh(() => load(0));
   if (!rows) return <div className="card">{err ? <p className="err">{err}</p> : <div className="skel"><i /><i className="card" /><i className="card" /></div>}</div>;
   if (!rows.length) return <div className="card empty"><b>📒</b>Closed shifts appear here with their machines.</div>;
   return (
