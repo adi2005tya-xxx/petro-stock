@@ -5,6 +5,7 @@ import { NOZZLES, TANKS, FUELS, ROLE_LABEL, BIG_JUMP_LITRES as BIG_DEFAULT } fro
 import { useSettings } from '../settings.js';
 import { Icon } from '../components.jsx';
 import { FieldMsg, toast } from '../ui.jsx';
+import { SaveTick, stateOf } from '../touch/Motion.jsx';
 import { PickerSheet } from '../touch/Pickers.jsx';
 import NozzleAssign from './NozzleAssign.jsx';
 import { fmtL, fmtR, num } from './fmt.js';
@@ -106,7 +107,10 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   const litres = closing != null && m.opening != null ? (reset ? Math.round(closing * 1000) / 1000 : lower ? null : Math.round((closing - m.opening) * 1000) / 1000) : null;
   const unusual = litres !== null && litres >= 0 && !reset && (litres > BIG_JUMP_LITRES || (prevLitres != null && prevLitres > 0 && litres > prevLitres * 3 + 200));
   const canSave = closing === null || !lower || !!m.reset_reason;
-  const save = () => { if (canSave && closing !== m.closing && (closing !== null || m.closing != null)) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
+  const [st, setSt] = useState('idle');                       // what the server (or the phone's queue) said about this reading
+  const save = async () => { if (!(canSave && closing !== m.closing && (closing !== null || m.closing != null))) return; setSt('saving'); const d = await act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); setSt(stateOf(d)); };
+  useEffect(() => { const f = () => setSt((x) => (x === 'offline' ? 'saved' : x)); window.addEventListener('cq-flushed', f); return () => window.removeEventListener('cq-flushed', f); }, []);
+  const tick = lower || closing === null ? 'idle' : st === 'failed' || st === 'offline' ? st : closing === m.closing ? 'saved' : 'saving';
   const flushRef = useRef(null); flushRef.current = () => { if (canSave && closing !== null && closing !== m.closing) act({ action: 'meter', nozzle_id: n.id, closing, source: 'manual' }); };
   useEffect(() => () => flushRef.current && flushRef.current(), []);                  // leaving the step saves a reading that is still waiting
   useEffect(() => { onLocal?.(n.id, closing); }, [cl]);                                                      // eslint-disable-line react-hooks/exhaustive-deps
@@ -118,13 +122,12 @@ function MeterRow({ n, m, rate, prevLitres, act, acked, setAck, index, total, in
   return (
     <div className={'mrow ' + n.fuel}>
       <div className="mrow-top"><span className={'fdot ' + n.fuel} /><b>{n.machine_name ? n.machine_name + ' · ' : ''}{n.label}</b>
-        <input ref={(el) => { mbox.current = el; inputRef?.(el); }} className="mval" type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
+        <input ref={(el) => { mbox.current = el; inputRef?.(el); }} className={'mval' + (lower && !m.reset_reason ? ' invalid' : '')} type="number" inputMode="decimal" step="0.001" enterKeyHint={index === total - 1 ? 'done' : 'next'} placeholder="Closing" value={cl}
           onChange={(e) => { setCl(e.target.value); setAck(false); }} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Go' || e.key === 'Next' || e.key === 'Done' || e.keyCode === 13) { e.preventDefault(); e.currentTarget.blur(); onEnter(index); } }} />
         <PhotoThumb shiftId={shiftId} nozzleId={n.id} has={!!m.has_photo} label={n.label} /></div>
       <div className="mrow-sub"><span>Opening {fmtL(m.opening)}{m.opening_source === 'assumed' && <span className="badge warn" style={{ marginLeft: 6 }}>assumed</span>}{m.closing != null && <span className="srctag" style={{ marginLeft: 6 }} title={m.source === 'scan' ? 'Read from the camera' : 'Typed by hand'}>{m.source === 'scan' ? 'scanned' : 'typed'}</span>}</span>
         {litres !== null && <span><b>{fmtL(litres)} L</b> × {fmtR(rate)} = <b>{fmtR(Math.round(litres * rate * 100) / 100)}</b></span>}</div>
-      {closing !== null && !lower && closing !== m.closing && <FieldMsg kind="idle">Saving…</FieldMsg>}
-      {closing !== null && !lower && closing === m.closing && <FieldMsg kind="ok">Saved</FieldMsg>}
+      <SaveTick state={tick} onRetry={save} />
       {lower && !m.reset_reason && <div className="lowmsg" role="alert" data-testid={'low-' + n.id}><span>Closing reading cannot be less than opening ({fmtL(m.opening)}). If the meter was reset, tap “Meter reset / rolled over”.</span><button type="button" data-testid={'reset-' + n.id} onClick={markReset}>Meter reset / rolled over</button></div>}
       {m.reset_reason && lower && <div className="warnbox">Meter reset: {m.reset_reason}{m.reset_by ? ` (${m.reset_by})` : ''}. It counts again from zero.</div>}
       {unusual && !acked && <div className="warnbox">{fmtL(litres)} L is high{prevLitres ? ` (last shift ${fmtL(prevLitres)} L)` : ''}. <button onClick={() => setAck(true)}>It is correct</button></div>}
@@ -260,7 +263,7 @@ export function DebtStep({ data, act, role, reload }) {
   const conf = entries.filter((e) => e.confirmed && e.kind === 'debt');
   const tot = (f) => conf.filter((e) => e.fuel === f).reduce((s, e) => s + e.amount, 0);
   async function voidIt(e) { const reason = window.prompt(`Delete this ${e.kind} of ${fmtR(e.amount)} for ${e.name}? Reason:`); if (!reason) return;
-    try { await api('ledger', { method: 'PATCH', body: { id: e.id, reason } }); reload(); } catch (x) { alert(x.message); } }
+    try { await api('ledger', { method: 'PATCH', body: { id: e.id, reason } }); reload(); toast(tr('cust.deleted'), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: async () => { try { await api('ledger', { method: 'PATCH', body: { id: e.id, restore: true } }); reload(); toast(tr('cust.restored')); } catch (z) { toast(z.message, 'bad'); } } } }); } catch (x) { alert(x.message); } }
   async function saveEdit() {
     setMsg('');
     const rate = data.shift.rates[edit.fuel];

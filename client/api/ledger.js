@@ -99,6 +99,16 @@ export default async function handler(req, res) {
       const r = await query('UPDATE ledger SET notified_at=COALESCE(notified_at, now()) WHERE id=$1 RETURNING id', [Number((req.body || {}).id)]);
       return r.rows[0] ? res.json({ ok: true }) : res.status(404).json({ error: 'Entry not found' });
     }
+    if (req.method === 'PATCH' && (req.body || {}).restore === true) {       // Undo after a delete: the entry and the balance come back
+      const row = (await query(`SELECT id, customer_id, kind, voided, void_reason, (voided_at > now() - interval '10 minutes') AS recent FROM ledger WHERE id=$1`, [Number((req.body || {}).id)])).rows[0];
+      if (!row) return res.status(404).json({ error: 'Entry not found' });
+      if (!(user.role === 'owner' || (user.role === 'ledger' && row.kind === 'debt'))) return res.status(403).json({ error: 'Your role cannot restore this entry' });
+      if (!row.voided) return res.json({ ok: true, balance: await balanceOf(row.customer_id) });
+      if (!row.recent) return res.status(409).json({ error: 'Too late to undo this delete' });
+      await query('UPDATE ledger SET voided=false, void_reason=NULL, voided_at=NULL WHERE id=$1', [row.id]);
+      await query('INSERT INTO ledger_edits (ledger_id, role, before, after) VALUES ($1,$2,$3::jsonb,$4::jsonb)', [row.id, user.role, JSON.stringify({ voided: true, void_reason: row.void_reason }), JSON.stringify({ voided: false, restored: true })]);
+      return res.json({ ok: true, balance: await balanceOf(row.customer_id) });
+    }
     if (req.method === 'PATCH') {                            // undo (creator, 90 s) or void (manager B)
       const { id, reason, undo } = req.body || {};
       const row = (await query(`SELECT id, customer_id, kind, by_role, voided, (created_at > now() - interval '90 seconds') AS fresh FROM ledger WHERE id=$1`, [Number(id)])).rows[0];

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLock, PinLock, markActive } from './pinLock.jsx';
+import { SyncBadge } from './touch/Motion.jsx';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
 const Customers = lazy(() => import('./pages/Customers.jsx'));
@@ -122,6 +123,7 @@ export default function App() {
         </Suspense>
       </main>
       <Toaster />
+      <SyncBadge />
       {locked && <PinLock auth={auth} onUnlock={(d) => { if (d) setAuth(d); setLockedTo(false); }} onSignOut={() => { clearAuth(); setAuth(null); setLockedTo(false); }} />}
       {role === 'sales' && <StaffMessage />}
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}

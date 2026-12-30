@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cached } from '../prefetch.js';
+import { cqAdd, QUEUEABLE } from '../closeQueue.js';
+import { HoldButton, showFirstProblem } from '../touch/Motion.jsx';
 import { api } from '../api.js';
 import { useBackStep } from '../nav.js';
 import { Icon } from '../components.jsx';
@@ -166,7 +168,13 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       else setData(d);
       setSavedAt(Date.now()); return d;
     }
-    catch (e) { if (quiet) return null; setErr(e.message); window.scrollTo({ top: 0, behavior: 'smooth' }); return null; }
+    catch (e) {
+      if (!e.status && QUEUEABLE.has(body.action) && !body.rollover && !('opening' in body)) {          // no signal: kept on the phone, sent when it is back
+        cqAdd(id, body);
+        setData(body.action === 'dip' ? (p) => ({ ...p, dips: p.dips.map((x) => (x.tank !== body.tank ? x : { ...x, ...('dip' in body ? { dip: body.dip } : {}), ...('litres' in body ? { litres: body.litres } : {}), ...('opening_litres' in body ? { opening_litres: body.opening_litres, opening_source: 'typed' } : {}) })) }) : patch(body));
+        return { lean: true, queued: true, action: body.action };
+      }
+      if (quiet) return null; setErr(e.message); window.scrollTo({ top: 0, behavior: 'smooth' }); return null; }
     finally { setSaving((n) => Math.max(0, n - 1)); }
   };
   const reload = async () => { try { setData(await api('shifts?id=' + id)); } catch (e) { setErr(e.message); } };
@@ -206,12 +214,15 @@ function Wizard({ data, setData, role, onExit, goTab }) {
     setLocking(false);
   }
 
+  const vis = STEPS.map((_, k) => k).filter((k) => !skipped(k));
+  const missingOf = (i) => (i === 1 ? data.dips.some((d) => d.litres == null) : i === 2 ? data.meters.some((m) => !m.not_in_use && m.closing == null) : false);
   return (
     <>
       {barSlot && createPortal(
         <div className="barsteps"><button className="barback" aria-label="Back to shifts" onClick={onExit}>←</button>
-          <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '')} onClick={() => setStep(i)} aria-label={`Step ${STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}: ${t}`}><span>{STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
+          <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '') + (i < step && missingOf(i) ? ' miss' : '')} onClick={() => setStep(i)} aria-label={`Step ${STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}: ${t}`}><span>{STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
       <div className="wizwrap">
+      <div className="stepprog" role="progressbar" aria-valuemin={0} aria-valuemax={vis.length} aria-valuenow={Math.max(0, vis.indexOf(step))} aria-label={tr('wiz.stepOf', { a: Math.max(1, vis.indexOf(step) + 1), t: vis.length })}><i style={{ transform: `scaleX(${vis.length > 1 ? Math.max(0, vis.indexOf(step)) / (vis.length - 1) : 1})` }} /></div>
       {err && <div className="warnbox bad">{err}</div>}
       {step === 0 && <PriceStep data={data} act={act} bind={(f) => { priceFn.current = f; }} />}
       {step === 1 && <TankReading data={data} act={act} onAdvance={advance} onReady={setDip} />}
@@ -230,9 +241,9 @@ function Wizard({ data, setData, role, onExit, goTab }) {
         <div className="wizbar">
           <button disabled={step === 0} onClick={() => setStep(prv(step))}>← Back</button>
           <small className="wizhint">Press Enter or → to continue</small>
-          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={!ready || waiting} onClick={go}>{waiting ? 'Saving…' : ready ? (step === 0 && !data.shift.prices_confirmed ? tr('price.confirm') : `Next: ${STEP_NEXT[nxt(step)]} →`) : hint}</button>
+          <button className={'primary' + (ready ? ' ready' : '')} data-testid="wiz-next" disabled={waiting} aria-disabled={!ready} onClick={() => (ready ? go() : showFirstProblem())}>{waiting ? 'Saving…' : ready ? (step === 0 && !data.shift.prices_confirmed ? tr('price.confirm') : `Next: ${STEP_NEXT[nxt(step)]} →`) : hint}</button>
         </div>)}
-      {step === 9 && <div className="wizbar"><button onClick={() => setStep(prv(9))}>← Back</button><button className="primary ready" data-testid="close-shift-final" disabled={locking || !crewSet} onClick={lock}>{locking ? 'Closing…' : 'Close shift ✓'}</button></div>}
+      {step === 9 && <div className="wizbar"><button onClick={() => setStep(prv(9))}>← Back</button><HoldButton className="primary ready" data-testid="close-shift-final" disabled={locking} onConfirm={lock} confirmText={tr('hold.closeAsk')}>{locking ? 'Closing…' : tr('hold.close')}</HoldButton></div>}
       </div>
     </>
   );

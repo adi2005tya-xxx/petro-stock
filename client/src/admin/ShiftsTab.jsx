@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { adminGet, adminPost, say } from './adminApi.js';
+import { HoldButton } from '../touch/Motion.jsx';
 
 // Admin only: delete a whole shift (for example one entered on the wrong day). It removes the readings, dips, receipts, extras, tally and
 // collections of that shift; the ledger entries it confirmed become unconfirmed again. A typed confirmation is required.
@@ -27,7 +28,7 @@ export default function ShiftsTab() {
   return (
     <div className="card" data-testid="admin-shifts">
       <div className="card inner" data-testid="clear-all"><b>Clear all past shifts</b><p className="muted" style={{ margin: '2px 0' }}>Clears every shift (readings, dips, tally, collections) for a fresh start. Customers, their credit and the machine setup stay. It cannot be undone.</p>
-        <input placeholder="Type CLEAR ALL SHIFTS" value={allTyped} onChange={(e) => setAllTyped(e.target.value)} /><button type="button" className="danger" disabled={busy || allTyped.trim() !== 'CLEAR ALL SHIFTS' || !list.length} data-testid="clear-all-btn" onClick={clearAll}>Clear all {list.length} shifts</button></div>
+        <input placeholder="Type CLEAR ALL SHIFTS" value={allTyped} onChange={(e) => setAllTyped(e.target.value)} /><HoldButton className="danger" disabled={busy || allTyped.trim() !== 'CLEAR ALL SHIFTS' || !list.length} data-testid="clear-all-btn" onConfirm={clearAll} confirmText="Clear ALL shifts? This cannot be undone.">Clear all {list.length} shifts</HoldButton></div>
       <h3>Delete a shift</h3>
       <p className="muted" style={{ margin: 0 }}>Removes the whole shift with its readings, dips, receipts, extras, tally and collections. It cannot be undone.</p>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

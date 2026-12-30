@@ -7,6 +7,7 @@ import './style.css';
 import './theme.css';
 import './tokens.css';
 import './touch.css';
+import './touch/motion.css';
 import GlobalTouch from './touch/GlobalTouch.jsx';
 import { startAutoTranslate } from './autoTranslate.js';
 

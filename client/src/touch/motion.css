@@ -1,0 +1,54 @@
+/* ===== Micro-interactions: durations and easing live here, nowhere else ===== */
+:root{
+  --m-tap:120ms;       /* a press */
+  --m-fast:150ms;
+  --m-norm:220ms;      /* most changes */
+  --m-sheet:300ms;     /* bottom sheets */
+  --m-ease:cubic-bezier(.2,.8,.2,1);
+  --m-shake:250ms;
+}
+@media (prefers-reduced-motion:reduce){
+  :root{--m-tap:1ms;--m-fast:1ms;--m-norm:1ms;--m-sheet:1ms;--m-shake:1ms}
+  .savetick .st-draw,.holdring .ring,.stepprog i{animation:none!important;transition:none!important}
+}
+
+/* press feedback on every button (transform only) */
+button:not(:disabled):active{transform:scale(.97);transition:transform var(--m-tap) var(--m-ease)}
+
+/* ---- 1. saved tick ---- */
+.savetick{display:inline-flex;align-items:center;gap:6px;min-height:20px;font-size:12.5px;font-weight:600;color:var(--text-muted)}
+.savetick svg{width:16px;height:16px;flex:none}
+.savetick.saved{color:var(--success-text)}.savetick.offline{color:var(--warning-text)}.savetick.failed{color:var(--danger-text)}
+.savetick .st-spin{animation:st-spin .8s linear infinite;transform-origin:50% 50%}
+.savetick .st-draw{stroke-dasharray:24;stroke-dashoffset:24;animation:st-draw var(--m-norm) var(--m-ease) forwards}
+.savetick button{min-height:28px;min-width:0;padding:0 10px;font-size:12px;border-radius:8px}
+@keyframes st-spin{to{transform:rotate(360deg)}}
+@keyframes st-draw{to{stroke-dashoffset:0}}
+
+/* ---- 2. error shake (once), red border, never colour alone: the reason is written next to it ---- */
+.shake{animation:shake var(--m-shake) var(--m-ease) 1}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+input.invalid,.invalid input,.bad input{border-color:var(--danger-text)!important;box-shadow:0 0 0 1px var(--danger-text)}
+@media (prefers-reduced-motion:reduce){.shake{animation:none;outline:2px solid var(--danger-text)}}
+
+/* ---- 4. sync badge ---- */
+.syncbadge{position:fixed;z-index:9000;bottom:calc(var(--nav-h,0px) + 86px);left:50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:var(--surface);border:1.5px solid var(--border);box-shadow:0 2px 10px rgb(0 0 0/.15);font-size:13px;font-weight:700;animation:sb-in var(--m-norm) var(--m-ease)}
+.syncbadge.waiting{border-color:var(--warning-text);color:var(--warning-text)}.syncbadge.done{border-color:var(--success-text);color:var(--success-text)}.syncbadge.failed{border-color:var(--danger-text);color:var(--danger-text)}
+.syncbadge button{min-height:28px;min-width:0;padding:0 10px;border-radius:999px;font-size:12px}
+@keyframes sb-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* ---- 5. step progress ---- */
+.stepprog{height:4px;border-radius:2px;background:var(--border);overflow:hidden;margin:6px 0 0}
+.stepprog i{display:block;height:100%;width:100%;background:var(--primary);transform-origin:left center;transition:transform var(--m-norm) var(--m-ease)}
+.dot.miss,.dot.miss.done{position:relative}
+.dot.miss::after{content:"!";position:absolute;top:-4px;right:-3px;width:16px;height:16px;border-radius:50%;background:var(--danger-text);color:#fff;font-size:11px;font-weight:800;line-height:16px;text-align:center}
+
+/* ---- 6. hold to confirm ---- */
+.holdbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:10px;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+.holdbtn .holdring{width:22px;height:22px;flex:none}
+.holdring circle{fill:none;stroke-width:3}.holdring .track{stroke:currentColor;opacity:.25}
+.holdring .ring{stroke:currentColor;stroke-dasharray:62.8;stroke-dashoffset:62.8;transform:rotate(-90deg);transform-origin:50% 50%}
+.holdbtn.holding .ring{animation:ringfill var(--hold,1000ms) linear forwards}
+@keyframes ringfill{to{stroke-dashoffset:0}}
+.holdbtn.holding{transform:scale(.98)}
+.lowmsg,.fieldmsg.bad,input.invalid,.mval.invalid{animation:shake var(--m-shake) var(--m-ease) 1}

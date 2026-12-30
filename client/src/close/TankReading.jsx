@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cached } from '../prefetch.js';
+import { SaveTick } from '../touch/Motion.jsx';
 import { api, getAuth } from '../api.js';
 import { TANKS, FUEL_CODE } from '../config.js';
 import { FieldMsg } from '../ui.jsx';
@@ -132,6 +133,7 @@ export default function TankReading({ data, act, onAdvance, onReady }) {
         <input id={'tank-in-' + tank.id} ref={(el) => { boxes.current[i] = el; }} className={'bigin' + (cur.error ? ' invalid' : '')} type="text" inputMode="decimal" placeholder="cm" value={cur.text} data-testid={'tank-input-' + tank.id} enterKeyHint={next ? 'next' : 'done'}
           onChange={(e) => change(tank.id, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Go' || e.key === 'Next' || e.key === 'Done' || e.keyCode === 13) { e.preventDefault(); if (next) boxes.current[i + 1] && boxes.current[i + 1].focus(); else { boxes.current[i] && boxes.current[i].blur(); onAdvance?.(); } } }} />
         {cur.error && <FieldMsg kind="bad">{cur.error}</FieldMsg>}
+        <SaveTick state={cur.text === '' || cur.error ? 'idle' : sync[tank.id] === 'saved' ? 'saved' : sync[tank.id] === 'offline' ? 'failed' : sync[tank.id] === 'saving' ? 'saving' : (data.dips.find((z) => z.tank === tank.id) || {}).dip === Number(cur.text) ? 'saved' : 'idle'} onRetry={() => push(tank.id, cur.text)} />
         <div className="tankhero" data-testid={'tank-litres-' + tank.id}><b>{cur.litres != null ? fmtL(round10(cur.litres)) : '—'}<span> L</span></b></div>
       </div>
     );

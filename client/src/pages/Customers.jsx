@@ -134,7 +134,7 @@ function Detail({ c, role, onBack }) {
   async function doVoid() {
     const en = delFor, reason = why === 'other' ? whyText.trim() : tr('cust.r.' + why); if (!reason) return;
     setDelFor(null);
-    try { await api('ledger', { method: 'PATCH', body: { id: en.id, reason } }); toast(tr('cust.deleted')); load(); } catch (x) { setMsg(x.message); }
+    try { await api('ledger', { method: 'PATCH', body: { id: en.id, reason } }); toast(tr('cust.deleted'), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: async () => { try { await api('ledger', { method: 'PATCH', body: { id: en.id, restore: true } }); load(); toast(tr('cust.restored')); } catch (e) { toast(e.message, 'bad'); } } } }); load(); } catch (x) { setMsg(x.message); }
   }
   return (
     <div className="card">

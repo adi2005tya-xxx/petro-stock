@@ -3,6 +3,7 @@ import { NOZZLES } from '../config.js';
 import { tr } from '../i18n.js';
 import { fmtL } from './fmt.js';
 import { toast } from '../ui.jsx';
+import { SaveTick, stateOf } from '../touch/Motion.jsx';
 import Sheet from '../touch/Sheet.jsx';
 import Chips from '../touch/Chips.jsx';
 
@@ -45,7 +46,8 @@ export default function TestingStep({ data, act }) {
   const val = (id) => (vals[id] !== undefined ? vals[id] : String(litres(id)));
   const errorOf = (n) => { const v = num(val(n.id)), th = through(n.id); if (!Number.isFinite(v) || v < 0) return tr('tst.errNum'); if (th != null && v > th + 1e-9) return tr('tst.errMore', { l: fmtL(th) }); return null; };
   const timer = useRef(null), pending = useRef(null), actRef = useRef(act); actRef.current = act;
-  const flush = () => { clearTimeout(timer.current); const v = pending.current; pending.current = null; if (v && Object.keys(v).length) actRef.current({ action: 'testing', values: v }); };
+  const [ts, setTs] = useState('idle');
+  const flush = async () => { clearTimeout(timer.current); const v = pending.current; pending.current = null; if (v && Object.keys(v).length) { setTs('saving'); const d = await actRef.current({ action: 'testing', values: v }); setTs(stateOf(d)); } };
   useEffect(() => () => flush(), []);               // leaving the step saves what is typed
   const change = (id, text) => {
     const next = { ...vals, [id]: text.replace(',', '.').replace(/[^0-9.]/g, '') };
@@ -60,6 +62,7 @@ export default function TestingStep({ data, act }) {
   return (
     <>
       <div className="card testhead" data-testid="testing-card"><div className="step"><h3>{tr('tst.title')}</h3><button type="button" className="linkbtn" onClick={resetAll}>{tr('tst.reset')}</button></div>
+        <SaveTick state={ts} onRetry={flush} />
         <div className="testbig"><b>{fmtL(total)}<span> L</span></b><small>{tr('tst.sub')}</small></div></div>
       {machines.map((g) => (
         <div key={g.no} className="card testmach">
