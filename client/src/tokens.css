@@ -688,3 +688,5 @@ body.kp-open{padding-bottom:300px}
 .readings{gap:0;padding:4px 12px}.mrow{padding:5px 0}.mrow-top{gap:6px}.mrow-sub{margin-top:1px;font-size:12px}.mrow .fieldmsg{margin:1px 0;font-size:12px;min-height:0}
 .readings .unusedbtn{min-height:30px;margin:0 0 3px;padding:0 4px;font-size:12.5px;opacity:.8}.readings .linkbtn{min-height:30px}
 .wizbar .primary:disabled{opacity:1;background:var(--surface-raised);color:var(--text);border:1.5px solid var(--border);font-weight:700}.wizbar .primary:not(:disabled){font-weight:800}.wizbar .primary{font-size:18px}
+.rsec.remarks{border:1.5px solid var(--danger-text);background:var(--danger-bg);color:var(--danger-text)}.rsec.remarks h3,.rsec.remarks li{color:var(--danger-text)}
+.caret{display:inline-block;width:2px;height:.9em;margin-left:3px;vertical-align:-0.08em;background:var(--primary);animation:caretblink 1s steps(1) infinite}@keyframes caretblink{50%{opacity:0}}@media (prefers-reduced-motion:reduce){.caret{animation:none}}

@@ -156,6 +156,13 @@ export async function makeCleanPdf(s0, meta = {}) {
   text('Cash received', RX + 8, rightEnd + 16.5, { size: 9.5, color: LABEL }); text(R + ' ____________', RX + RW - 8, rightEnd + 16.5, { size: 9.5, align: 'right' });
   y = Math.max(leftEnd, rightEnd + 26) + GAP;
 
+  // ---- remarks: anything unusual found when the shift was closed, in red
+  if (s.remarks && s.remarks.length) {
+    const RED = [185, 28, 28], lines = s.remarks.flatMap((r) => doc.splitTextToSize('• ' + r, CW));
+    ensure(18 + lines.length * 11 + 70); text('Remarks', ML, y + 10, { size: 9.5, bold: true, color: RED });
+    lines.forEach((ln, i) => text(ln, ML, y + 23 + i * 11, { size: 8.5, color: RED })); y += 26 + lines.length * 11;
+  }
+
   // ---- 6. signatures: together, at the foot of the last page
   const SIG = 52, sigY = LIMIT - SIG;
   if (y + 8 > sigY) newPage();

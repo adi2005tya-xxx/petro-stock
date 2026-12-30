@@ -361,12 +361,11 @@ export default async function handler(req, res) {
       case 'unconfirm': await query('UPDATE ledger SET shift_id=NULL, confirmed_at=NULL, confirmed_by=NULL WHERE id=$1 AND shift_id=$2', [Number(b.entry_id), id]); break;
       case 'lock': {
         let data = await loadShift(id);
-        const problems = lockProblems(data);
-        if (problems.length) return fail(res, problems[0] + (problems.length > 1 ? ` (and ${problems.length - 1} more)` : ''), 400, { problems });
+        const problems = lockProblems(data);                                  // never a reason to stop: they are kept as remarks on the report
         // cash the owner took from creditors is not the manager's to confirm: it simply counts in this shift
         await query(`UPDATE ledger SET shift_id=$1, confirmed_at=now(), confirmed_by='owner' WHERE kind='payment' AND by_role='owner' AND confirmed_at IS NULL AND NOT voided`, [id]);
         data = await loadShift(id);
-        const summary = buildSummary(data);
+        const summary = buildSummary(data); summary.remarks = problems;
         await query(`UPDATE shifts SET status='locked', summary=$2::jsonb, locked_by=$3, locked_at=now() WHERE id=$1`, [id, JSON.stringify(summary), user.name || user.role]);       // the manager's own name; the role only when the login has no name
         await audit(id, 'lock', sh.was_locked ? 're-locked after edit' : null, summary);
         break;

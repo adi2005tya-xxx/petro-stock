@@ -70,6 +70,7 @@ export default function ShiftReport({ s, tally, signoff }) {
         {final && <small className="muted">Counted by {tally.tallied_by || 'owner'} on {when(tally.tallied_at)}</small>}
       </section>
 
+      {s.remarks && s.remarks.length > 0 && <section className="rsec remarks" data-testid="remarks"><h3>⚠ {tr('rep.remarks')}</h3><ul>{s.remarks.map((r) => <li key={r}>{r}</li>)}</ul></section>}
       <section className="rsec"><h3>Signed / confirmed by</h3>
         <div className="signrow">
           <div><small>Closed by</small><b>{person(signoff && signoff.closedBy) || '—'}</b><small>{when(signoff && signoff.closedAt)}</small></div>

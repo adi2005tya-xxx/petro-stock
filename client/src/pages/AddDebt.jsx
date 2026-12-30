@@ -170,7 +170,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         {kind === 'payment' && role !== 'ledger' && <small className="muted">Online payment</small>}
 
         <div className="display">
-          <span className="big-num">{kind === 'debt' && mode === 'litres' ? (val || '0') + ' L' : '₹' + (val || '0')}</span>
+          <span className="big-num">{kind === 'debt' && mode === 'litres' ? (val || '0') + ' L' : '₹' + (val || '0')}<i className="caret" aria-hidden="true" /></span>
           {kind === 'debt' && num > 0 && <span className="calc">{mode === 'amount' ? `= ${litres} L` : `= ${inr(amount)}`}</span>}
         </div>
         <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
