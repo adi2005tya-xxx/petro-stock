@@ -5,7 +5,7 @@ import { debtPrefs } from './debtPrefs.js';
 import { useBackStep } from '../nav.js';
 import { tr } from '../i18n.js';
 import { Avatar, PhotoAvatar } from '../components.jsx';
-import { Slip, BalancePreview } from '../touch/Premium.jsx';
+import { Slip } from '../touch/Premium.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -152,8 +152,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         {role === 'sales' && mine && mine.length > 0 && <div className="myent"><button type="button" className="ghost myentbtn" aria-expanded={showMine} onClick={() => setShowMine(!showMine)}>{tr('cred.mine', { n: mine.length })} {showMine ? '▴' : '▾'}</button>
           {showMine && mine.map((e) => <div key={e.id} className="kv"><span>{e.name}<small className="muted"> · {e.kind === 'payment' ? tr('cred.payment') : e.fuel || ''} · {new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span><b>{inr(e.amount)}</b></div>)}</div>}
       </>) : (<>
-        <div className="picked">{role === 'sales' ? <Avatar c={cust} size={46} /> : <PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} />}<span style={{ flex: 1 }}><b>{cust.name}</b></span>
-          <button className="credback" onClick={() => { setCust(null); setVal(''); }}>← Back</button></div>
+        <div className="picked"><button className="credback" onClick={() => { setCust(null); setVal(''); }}>← Back</button>{role === 'sales' ? <Avatar c={cust} size={46} /> : <PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} />}<span style={{ flex: 1, minWidth: 0 }}><b>{cust.name}</b></span></div>
 
         {kind === 'debt' && (<div className="two">
           <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} data-f={f} className={'fuelbtn' + (fuel === f ? ' on' : '')} onClick={() => setFuel(f)}>{f}</button>)}</div>
@@ -167,7 +166,6 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
           <span className="big-num">{kind === 'debt' && mode === 'litres' ? (val ? val + ' L' : '') : (val ? '₹' + val : '')}<i className="caret" aria-hidden="true" /></span>
           {kind === 'debt' && num > 0 && <span className="calc">{mode === 'amount' ? `= ${litres} L` : `= ${inr(amount)}`}</span>}
         </div>
-        {cust && <BalancePreview balance={cust.balance} amount={amount} kind={kind} />}
         <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
 
         <div className="noterow"><input className="veh" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />

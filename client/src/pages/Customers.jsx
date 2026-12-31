@@ -8,7 +8,6 @@ import { waNumber, paymentMessage } from '../dayend.js';
 import { useSettings, pumpName } from '../settings.js';
 import { useTemplates } from '../templates.js';
 import Sheet from '../touch/Sheet.jsx';
-import { BalancePreview } from '../touch/Premium.jsx';
 import Chips from '../touch/Chips.jsx';
 import { LongPressRow, SwipeRow, useRefresh } from '../touch/gestures.jsx';
 
@@ -151,7 +150,6 @@ function Detail({ c, role, onBack }) {
       {role === 'owner' && (
         <form className="card inner" onSubmit={pay}>
           <b>Record payment</b>
-          {data && <BalancePreview balance={data.balance} amount={+amt} kind="payment" />}
           <div className="payline">
             <input required className="pay-amt" type="text" inputMode="decimal" autoComplete="off" placeholder="Amount ₹" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1'))} />
             <div className="seg small">{['cash', 'online'].map((m) => <button type="button" key={m} className={method === m ? 'on' : ''} onClick={() => setMethod(m)}>{m === 'cash' ? 'Cash' : 'Online'}</button>)}</div>

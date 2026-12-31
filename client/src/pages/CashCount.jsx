@@ -73,8 +73,8 @@ export default function CashCount({ role }) {
       <div className="cchead">
         <div><h3 style={{ margin: 0 }}>Cash count</h3><small className="muted">{owner ? 'Every count that was saved' : "Your counts of today"}</small></div>
         {owner && <button type="button" className="ccfilterbtn" data-testid="cc-filter" aria-expanded={showF} onClick={() => setShowF(!showF)}>Filter{(from || to || q || by) ? ' ●' : ''}</button>}
-        <button type="button" className="primary ccaddbtn" data-testid="cc-add" onClick={() => { setAdding(true); setMsg(''); setErr(''); }}>Add cash count</button>
-      </div>
+              </div>
+      <button type="button" className="primary big ccaddbig" data-testid="cc-add" onClick={() => { setAdding(true); setMsg(''); setErr(''); }}>Add cash count</button>
       {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
       {msg && !adding && <p className="ccok" role="status">✓ {msg}</p>}
 
@@ -88,7 +88,7 @@ export default function CashCount({ role }) {
         </div>)}
       {owner && recs && recs.length > 0 && !picked.length && <small className="muted">Double-tap a count to select it. The selected counts are added up below.</small>}
       {recs === null && <div className="skel"><i className="card" /><i className="card" /></div>}
-      {recs && !recs.length && <div className="card empty" data-testid="cc-empty"><b>💵</b>No cash counts yet. Tap “Add cash count” above.</div>}
+      {recs && !recs.length && <div className="card empty" data-testid="cc-empty"><b>💵</b>No cash counts yet.</div>}
       {groups.map((g) => (
         <section key={g.day} className="ccday">
           <div className="ccdayhead"><b>{dayText(g.day)}</b><span>Day total {rs(g.rows.filter((r) => !r.cancelled_at).reduce((a, r) => a + r.total, 0))}</span></div>
