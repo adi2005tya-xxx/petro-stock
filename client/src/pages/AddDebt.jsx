@@ -4,7 +4,8 @@ import { useRates } from '../rates.js';
 import { debtPrefs } from './debtPrefs.js';
 import { useBackStep } from '../nav.js';
 import { tr } from '../i18n.js';
-import { Avatar, PhotoAvatar, Icon } from '../components.jsx';
+import { Avatar, PhotoAvatar } from '../components.jsx';
+import { Slip, BalancePreview } from '../touch/Premium.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
@@ -52,8 +53,8 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const [shot2, setShot2] = useState(null);                  // photo 2: how much he filled
   const [mine, setMine] = useState(null), [showMine, setShowMine] = useState(false);       // a worker's own entries of this and the last shift
   const [method, setMethod] = useState('online');
-  const [saved, setSaved] = useState(null);
-  const [undoLeft, setUndoLeft] = useState(0);
+  const [slips, setSlips] = useState([]);                   // the printed slips of this session, newest first
+  const savingRef = useRef(false);                       // a second tap while one save is running does nothing
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [pend, setPend] = useState(pendingCount());
@@ -61,7 +62,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const top = useRef();                          // the card: brought into view after picking a customer, so you never scroll up
 
   const loadMine = () => api('ledger?mine=1').then((d) => setMine(d.entries)).catch(() => {});
-  useEffect(() => { if (role === 'sales') loadMine(); }, [saved]);        // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (role === 'sales') loadMine(); }, [slips.length]);        // eslint-disable-line react-hooks/exhaustive-deps
   const canPay = true;                                       // sales: online only, ledger: cash or online, stock: no payments
   const kinds = ['debt'];                                    // only the owner records payments (from the customer's page)
 
@@ -72,12 +73,18 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   async function sync() {
     if (!pendingCount()) return;
     const r = await flushPending(); setPend(r.left);
-    if (r.sent) { setMsg(`${r.sent} saved offline ${r.sent === 1 ? 'entry was' : 'entries were'} sent.`); load(); }
+    if (r.sent) { setMsg(`${r.sent} saved offline ${r.sent === 1 ? 'entry was' : 'entries were'} sent.`); let k = r.sent; setSlips((l) => [...l].reverse().map((x) => (k > 0 && x.state === 'waiting' ? (k--, { ...x, state: 'synced' }) : x)).reverse()); load(); }
   }
   useEffect(() => { load(); sync(); window.addEventListener('online', sync); return () => { window.removeEventListener('online', sync); clearInterval(timer.current); }; }, []);
 
+  useEffect(() => {                                       // a slip waiting for the signal turns to 'Synced' as soon as the phone has nothing left to send (whoever sent it)
+    if (!slips.some((x) => x.state === 'waiting')) return undefined;
+    const t = setInterval(() => { if (!pendingCount()) { setPend(0); setSlips((l) => l.map((x) => (x.state === 'waiting' ? { ...x, state: 'synced' } : x))); load(); } }, 1500);
+    return () => clearInterval(t);
+  }, [slips]);                                           // eslint-disable-line react-hooks/exhaustive-deps
+
   const rate = RATES[fuel];
-  useBackStep(!!cust, () => { setCust(null); setSaved(null); setVal(''); });     // phone Back = back to the customer list
+  useBackStep(!!cust, () => { setCust(null); setVal(''); });     // phone Back = back to the customer list
   useEffect(() => {                      // the whole app takes the fuel's colour: Petrol = orange, Diesel = dark blue
     if (kind === 'debt') document.documentElement.dataset.fuel = fuel; else delete document.documentElement.dataset.fuel;
     return () => { delete document.documentElement.dataset.fuel; };
@@ -100,52 +107,39 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   }
 
   async function save() {
-    if (!cust || !(amount > 0)) return;
-    setBusy(true); setMsg('');
+    if (!cust || !(amount > 0) || savingRef.current) return;
+    savingRef.current = true; setBusy(true); setMsg('');
     const entry = {
       customer_id: cust.id, kind, client_id: uuid(), amount, entered_in: kind === 'debt' ? mode : null,
       fuel: kind === 'debt' ? fuel : null, litres: kind === 'debt' ? litres : null, rate: kind === 'debt' ? rate : null,
       method: kind === 'payment' ? (role === 'ledger' ? method : 'online') : null,
       note: note.trim() || null, photo: shot, photo2: shot2,
     };
+    const slip = { key: entry.client_id, name: cust.name, kind, fuel: entry.fuel, litres: entry.litres, amount, at: Date.now() };
+    const next = () => { setCust(null); setVal(''); setNote(''); setShot(null); setShot2(null); setKind('debt'); };           // the form is ready for the next entry at once
     try {
       const r = await api('ledger', { method: 'POST', body: entry });
-      if (onSaved) { onSaved(r.entry); setBusy(false); return; }          // inside the shift close: just refresh the list (no success screen, no undo)
-      navigator.vibrate?.(80);
-      setSaved({ id: r.entry.id, name: cust.name, kind, amount, balance: r.balance });
-      setUndoLeft(60); clearInterval(timer.current);
-      timer.current = setInterval(() => setUndoLeft((n) => { if (n <= 1) clearInterval(timer.current); return n - 1; }), 1000);
-      load();
+      navigator.vibrate?.(30);
+      setSlips((l) => [{ ...slip, id: r.entry.id, state: 'synced', balance: r.balance }, ...l].slice(0, 5));
+      if (onSaved) { onSaved(r.entry); } else { next(); load(); }
     } catch (e) {
       if (e.status) setMsg(e.message);
-      else { queueEntry(entry); setPend(pendingCount()); setSaved({ offline: true, name: cust.name, kind, amount }); }       // no signal: keep and send later
+      else { queueEntry(entry); setPend(pendingCount()); setSlips((l) => [{ ...slip, state: 'waiting' }, ...l].slice(0, 5)); next(); }       // no signal: kept on the phone, sent later
     }
-    setBusy(false);
+    savingRef.current = false; setBusy(false);
   }
-  async function undo() {
-    try { await api('ledger', { method: 'PATCH', body: { id: saved.id, undo: true } }); clearInterval(timer.current); setSaved({ undone: true }); load(); }
+  async function undo(sl) {
+    try { await api('ledger', { method: 'PATCH', body: { id: sl.id, undo: true } }); setSlips((l) => l.map((x) => (x.key === sl.key ? { ...x, state: 'undone' } : x))); load(); }
     catch (e) { setMsg(e.message); }
   }
-  function again() { setSaved(null); setCust(null); setVal(''); setNote(''); setShot(null); setKind('debt'); setMsg(''); }
 
   const list = q ? customers.filter((c) => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q.toLowerCase())) : customers;                         // every credit account, the most recent first
-
-  if (saved) return (
-    <div className="card center">
-      {saved.undone ? <h3>↩ Entry undone</h3> : saved.offline ? (<>
-        <h3>📴 Saved on this phone</h3><p>{inr(saved.amount)} for {saved.name} will be sent when the internet is back.</p></>) : (<>
-        <div className="okmark"><Icon name="check" size={42} /></div><h2>Saved</h2>
-        <p><b>{saved.name}</b> · {saved.kind === 'debt' ? 'credit sale' : 'payment'} {inr(saved.amount)}</p>
-        {undoLeft > 0 && role !== 'ledger' && <button onClick={undo}>↩ Undo ({undoLeft}s)</button>}</>)}
-      {msg && <p className="err">{msg}</p>}
-      <button className="primary big" onClick={again}>+ Add another</button>
-    </div>
-  );
 
   return (
     <div className="card compact" ref={top}>
       {kinds.length > 1 && (
         <div className="seg">{kinds.map((k) => <button key={k} className={kind === k ? 'on' : ''} onClick={() => { setKind(k); setVal(''); }}>{k === 'debt' ? 'Credit sale' : 'Payment received'}</button>)}</div>)}
+      {slips.length > 0 && !cust && <div className="slips" data-testid="slips">{slips.map((sl) => <Slip key={sl.key} slip={sl} onUndo={role !== 'ledger' && !onSaved ? undo : undefined} />)}</div>}
       {pend > 0 && <p className="warn-s">📴 {pend} entr{pend === 1 ? 'y' : 'ies'} waiting for internet <button onClick={sync}>Send now</button></p>}
 
       {!cust ? (<>
@@ -173,6 +167,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
           <span className="big-num">{kind === 'debt' && mode === 'litres' ? (val ? val + ' L' : '') : (val ? '₹' + val : '')}<i className="caret" aria-hidden="true" /></span>
           {kind === 'debt' && num > 0 && <span className="calc">{mode === 'amount' ? `= ${litres} L` : `= ${inr(amount)}`}</span>}
         </div>
+        {cust && <BalancePreview balance={cust.balance} amount={amount} kind={kind} />}
         <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
 
         <div className="noterow"><input className="veh" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />

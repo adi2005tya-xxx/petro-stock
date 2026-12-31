@@ -118,3 +118,44 @@ button[aria-busy=true]::after{content:"";display:inline-block;width:14px;height:
 
 /* a sheet always opens above a modal (the cash-count "Given by" list was hidden behind it) */
 .tsheet-scrim{z-index:120}
+
+/* ================= Premium interactions ================= */
+/* 1. shift seal: the card folds in (400 ms), CLOSED lands (200 ms), then the buttons fade in. A tap skips it. */
+.okcard.seal.s0{animation:sealfold 400ms var(--m-ease) both}
+@keyframes sealfold{from{transform:translateY(-14px) scale(1.06,1.35);opacity:.2}to{transform:none;opacity:1}}
+.okcard.seal{position:relative}
+.okcard .stamp{position:absolute;right:14px;top:14px;padding:4px 12px;border:3px solid var(--success-text,#15803d);color:var(--success-text,#15803d);border-radius:8px;font-weight:900;letter-spacing:.12em;font-size:18px;transform:rotate(-9deg);opacity:0;pointer-events:none}
+.okcard.seal.s1 .stamp,.okcard.seal.s2 .stamp{animation:stamp 200ms var(--m-ease) both}
+@keyframes stamp{from{opacity:0;transform:rotate(-9deg) scale(1.8)}to{opacity:1;transform:rotate(-9deg) scale(1)}}
+.sealbtns{transition:opacity var(--m-norm) var(--m-ease)}.sealbtns.hide{opacity:0}
+.okcard.seal.s0 .okmark{animation:none}
+@media (prefers-reduced-motion:reduce){.okcard.seal.s0{animation:none}.okcard.seal.s1 .stamp,.okcard.seal.s2 .stamp{animation:none;opacity:1}}
+
+/* 2. cash bar */
+.cashcheck{display:flex;flex-direction:column;gap:10px}.cashcheck h3{margin:0}
+.cc-in{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cc-in label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--text-muted);font-weight:700}.cc-in input{min-height:44px;text-align:right;font-size:17px;font-weight:700}
+.cashbar{display:flex;flex-direction:column;gap:6px}
+.cb-track{display:flex;height:16px;border-radius:999px;overflow:hidden;background:var(--surface-raised);border:1.5px solid var(--border)}
+.cb-seg,.cb-rest{display:block;height:100%;transition:flex-grow var(--m-norm) var(--m-ease);min-width:0}
+.cb-seg.credit,.cb-dot.credit{background:#64748b}.cb-seg.cash,.cb-dot.cash{background:var(--success-text,#15803d)}.cb-seg.upi,.cb-dot.upi{background:var(--primary)}.cb-seg.crd,.cb-dot.crd{background:#a855f7}.cb-rest{background:transparent}
+.cb-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--text-muted)}.cb-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.cb-status{font-size:15px;font-weight:700;min-height:24px}.cb-ok{display:inline-flex;align-items:center;gap:6px;color:var(--success-text,#15803d)}.cb-ok svg{width:18px;height:18px}.cb-ok svg path{stroke-dasharray:24;animation:st-draw var(--m-norm) var(--m-ease) both}
+.cb-bad{color:var(--danger-text)}
+.cashbar.match .cb-track{border-color:var(--success-text,#15803d);box-shadow:0 0 0 2px color-mix(in srgb,var(--success-text,#15803d) 25%,transparent)}
+.cashbar.extra .cb-track{border-color:var(--danger-text)}
+
+/* 3. digital slip: prints out from the top and slides into the list */
+.slips{display:flex;flex-direction:column;gap:8px;margin:2px 0 8px}
+.slip{background:var(--surface);border:1.5px dashed var(--border);border-radius:10px;padding:9px 12px;display:flex;flex-direction:column;gap:3px;transform-origin:top center;animation:slipin 420ms var(--m-ease) both}
+.slip-top,.slip-sub,.slip-foot{display:flex;justify-content:space-between;gap:8px;align-items:center}.slip-top b{font-size:15px}.slip-amt{font-size:17px;font-weight:800}
+.slip-sub{font-size:12.5px;color:var(--text-muted)}.slip-foot{font-size:12.5px;min-height:20px;flex-wrap:wrap}
+.slip-ok{display:inline-flex;align-items:center;gap:5px;color:var(--success-text,#15803d);font-weight:700}.slip-ok svg{width:15px;height:15px}.slip-wait{color:var(--warning-text);font-weight:700}
+.slip.waiting{border-color:var(--warning-text)}.slip.undone{opacity:.55;text-decoration:line-through}
+.slip button{min-height:30px;min-width:0;padding:0 10px;font-size:12px;border-radius:8px}
+@keyframes slipin{from{transform:translateY(-24px) scaleY(.2);opacity:0}to{transform:none;opacity:1}}
+.entryrow2.slipnew{animation:slipin 420ms var(--m-ease) both}
+@media (prefers-reduced-motion:reduce){.slip,.entryrow2.slipnew{animation:fadein var(--m-norm) both}}
+
+/* 4. balance preview */
+.balprev{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 10px;border-radius:12px;background:var(--surface-raised);border:1px solid var(--border);margin:6px 0}
+.balprev span{display:flex;flex-direction:column;align-items:center;min-width:0}.balprev small{font-size:11px;color:var(--text-muted)}.balprev b{font-size:16px;font-variant-numeric:tabular-nums}.balprev .new b.up{color:var(--danger-text)}.balprev .new b.down{color:var(--success-text,#15803d)}.balprev .arrow{font-size:18px;color:var(--text-muted)}

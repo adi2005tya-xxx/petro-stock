@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { haptic } from '../touch/gestures.jsx';
+import { BalanceBar } from '../touch/Premium.jsx';
+
+let sealFor = null;                       // set when this phone has just closed a shift: that shift's closed screen plays the seal once
 import { cached } from '../prefetch.js';
 import { cqAdd, QUEUEABLE } from '../closeQueue.js';
 import { HoldButton, showFirstProblem } from '../touch/Motion.jsx';
@@ -210,8 +213,8 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   async function lock() {
     setLocking(true); setErr(''); setProblems([]);
     for (let i = 0; i < 50 && savingRef.current > 0; i++) await new Promise((r) => setTimeout(r, 100));        // let anything still being saved arrive first
-    try { setData(await api('shifts', { method: 'POST', body: { action: 'lock', id } })); window.dispatchEvent(new Event('shift-changed')); }
-    catch (e) { setErr(e.message); setProblems(e.problems || []); }
+    try { const d = await api('shifts', { method: 'POST', body: { action: 'lock', id } }); sealFor = id; setData(d); window.dispatchEvent(new Event('shift-changed')); }
+    catch (e) { setErr(e.status ? e.message : tr('seal.offline')); setProblems(e.problems || []); }
     setLocking(false);
   }
 
@@ -224,7 +227,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
           <div className="stepper">{STEPS.map((t, i) => (skipped(i) ? null : <button key={t} className={'dot' + (i === step ? ' on' : i < step ? ' done' : '') + (i < step && missingOf(i) ? ' miss' : '')} onClick={() => setStep(i)} aria-label={`Step ${STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}: ${t}`}><span>{STEPS.map((_, k) => k).filter((k) => !skipped(k)).indexOf(i) + 1}</span><em className="dl">{t}</em></button>))}</div></div>, barSlot)}
       <div className="wizwrap">
       <div className="stepprog" role="progressbar" aria-valuemin={0} aria-valuemax={vis.length} aria-valuenow={Math.max(0, vis.indexOf(step))} aria-label={tr('wiz.stepOf', { a: Math.max(1, vis.indexOf(step) + 1), t: vis.length })}><i style={{ transform: `scaleX(${vis.length > 1 ? Math.max(0, vis.indexOf(step)) / (vis.length - 1) : 1})` }} /></div>
-      {err && <div className="warnbox bad">{err}</div>}
+      {err && <div className="warnbox bad" role="alert" data-testid="close-failed">{err}{step === 9 && !problems.length && <> <button type="button" className="mini" data-testid="close-retry" disabled={locking} onClick={lock}>{tr('seal.retry')}</button></>}</div>}
       {step === 0 && <PriceStep data={data} act={act} bind={(f) => { priceFn.current = f; }} />}
       {step === 1 && <TankReading data={data} act={act} onAdvance={advance} onReady={setDip} />}
       {step === 2 && <MeterStep data={data} act={act} onReady={setMeter} onAdvance={advance} />}
@@ -235,6 +238,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       {step === 7 && <ExtrasStep data={data} act={act} workers={workers} />}
       {step === 8 && <NextCrew data={data} act={act} workers={workers} />}
       {step === 9 && (<>
+        <CashCheck s={data.summary} id={id} />
         <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
       </>)}
@@ -251,9 +255,33 @@ function Wizard({ data, setData, role, onExit, goTab }) {
 }
 
 /* ------------------------------------------------------------------ */
+// "Check the cash": what the shift has to account for (total sales, the report's own figure) against the credit given and what you received in cash, UPI and card.
+// It is a calculator for the manager: nothing typed here is saved or changes any figure.
+function CashCheck({ s }) {
+  const [v, setV] = useState({ cash: '', upi: '', card: '' });
+  const n = (k) => { const x = Number(String(v[k]).replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : 0; };
+  const set = (k) => (e) => setV({ ...v, [k]: e.target.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1') });
+  const parts = [{ key: 'credit', label: tr('cash.credit'), value: s.totals.debt || 0 }, { key: 'cash', label: tr('cash.cash'), value: n('cash') }, { key: 'upi', label: 'UPI', value: n('upi') }, { key: 'crd', label: tr('cash.card'), value: n('card') }];
+  return (
+    <section className="card cashcheck" data-testid="cash-check">
+      <h3>{tr('cash.title')}</h3>
+      <div className="cc-in">{['cash', 'upi', 'card'].map((k) => <label key={k}><span>{k === 'upi' ? 'UPI' : tr('cash.' + k)}</span><input inputMode="decimal" data-testid={'cashchk-' + k} placeholder="₹" value={v[k]} onChange={set(k)} /></label>)}</div>
+      <BalanceBar expected={s.totals.sales} parts={parts} />
+      <small className="muted">{tr('cash.note')}</small>
+    </section>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 function Closed({ data, setData, role, onExit }) {
   const [msg, setMsg] = useState('');
-  useEffect(() => { haptic([20, 60, 40]); }, []);                  // the shift is closed: one firm double tick
+  const [seal, setSeal] = useState(() => { const f = sealFor === data.shift.id; if (f) sealFor = null; return f ? 0 : 3; });      // 0 folds, 1 stamp, 2 buttons, 3 done; 3 at once for a shift opened later
+  useEffect(() => {
+    if (seal >= 3) return undefined;
+    const t = [setTimeout(() => setSeal((x) => Math.max(x, 1)), 400), setTimeout(() => setSeal((x) => Math.max(x, 2)), 620), setTimeout(() => setSeal(3), 1000)];
+    return () => t.forEach(clearTimeout);
+  }, []);                                                          // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (seal === 1) haptic(15); }, [seal]);        // one light tick as the stamp lands
   const [pdfBusy, setPdfBusy] = useState(false);
   const s = data.summary, sh = data.shift;
   const cfg = useSettings(), F = cfg.features;
@@ -267,14 +295,17 @@ function Closed({ data, setData, role, onExit }) {
   const [showReport, setShowReport] = useState(false);
   return (
     <>
-      <div className="card okcard" data-testid="shift-submitted">
+      <div className={'card okcard seal s' + seal} data-testid="shift-submitted" data-seal={seal} onClick={() => seal < 3 && setSeal(3)}>
         <div className="okmark"><Icon name="check" size={42} /></div>
+        {seal < 3 && <div className="stamp" aria-hidden="true">{tr('seal.closed')}</div>}
         <h2>Shift submitted successfully</h2>
         <p style={{ margin: 0 }}><b>Shift {sh.shift_no}</b> · {fmtDate(sh.shift_date)}</p>
+        <div className={'sealbtns' + (seal < 2 ? ' hide' : '')}>
         {F.pdf && <button className="primary big" disabled={pdfBusy} data-testid="download-pdf" onClick={pdf}>{pdfBusy ? 'Making PDF…' : '⬇ Download PDF report'}</button>}
         {msg && <p className="err">{msg}</p>}
+        </div>
       </div>
-      {F.whatsapp && <Statements data={data} act={act} />}
+      {F.whatsapp && <div className={'sealbtns' + (seal < 2 ? ' hide' : '')}><Statements data={data} act={act} /></div>}
       <div className="row okrow"><button onClick={edit}>Edit</button><button className="primary" onClick={onExit}>Done</button></div>
       <button className="ghost" onClick={() => setShowReport(!showReport)}>{showReport ? 'Hide report' : 'View report'}</button>
       {showReport && <ShiftReport s={s} tally={data.tally} />}

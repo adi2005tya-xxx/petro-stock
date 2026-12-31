@@ -255,6 +255,7 @@ export function DebtStep({ data, act, role, reload }) {
   const [add, setAdd] = useState(false);
   const [edit, setEdit] = useState(null);                 // {id, amount, fuel, note, kind}
   const [msg, setMsg] = useState('');
+  const [fresh, setFresh] = useState(null);           // the entry that was just saved: it slides in like a printed slip
   const addRef = useRef();
   useEffect(() => { if (add) setTimeout(() => addRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }, [add]);
   const entries = data.entries.filter((e) => !(e.kind === 'payment' && e.by_role === 'owner')), open = entries.filter((e) => !e.confirmed);
@@ -287,7 +288,7 @@ export function DebtStep({ data, act, role, reload }) {
             <div className="row"><button onClick={() => { setEdit(null); setMsg(''); }}>Cancel</button><button className="primary" disabled={!(num(edit.amount) > 0)} onClick={saveEdit}>Confirm edit</button></div>
           </div>
         ) : (
-          <div key={e.id} className={'entryrow2' + (e.confirmed ? ' done' : '') + (offDuty(e) ? ' offduty' : '')} data-offduty={offDuty(e) ? '1' : undefined}>
+          <div key={e.id} className={'entryrow2' + (fresh === e.id ? ' slipnew' : '') + (e.confirmed ? ' done' : '') + (offDuty(e) ? ' offduty' : '')} data-offduty={offDuty(e) ? '1' : undefined}>
             <div className="er-top"><b className="er-name">{e.name}</b><b className={'er-amt ' + (e.kind === 'debt' ? 'neg' : 'pos')}>{e.kind === 'debt' ? '' : '− '}{fmtR(e.amount)}</b></div>
             <div className="er-meta"><span className={'tag ' + e.kind}>{e.kind === 'debt' ? 'Credit' : 'Paid ' + e.method}</span>{e.fuel && <Fuel f={e.fuel} />}{e.edited && <span className="tag">edited</span>}{offDuty(e) && <span className="tag warnt">not on duty</span>}
               <small>{e.litres ? fmtL(e.litres) + ' L · ' : ''}{time(e.created_at)} · {e.by_name || ROLE_LABEL[e.by_role] || e.by_role}</small></div>
@@ -301,7 +302,7 @@ export function DebtStep({ data, act, role, reload }) {
         {conf.length > 0 && <div className="kv"><span>Confirmed credit</span><b><span className="fuel Petrol">P</span> {fmtR(tot('Petrol'))} &nbsp; <span className="fuel Diesel">D</span> {fmtR(tot('Diesel'))}</b></div>}
       </div>
       <button className="big" onClick={() => setAdd(!add)}>{add ? 'Close' : '＋ Add entry'}</button>
-      {add && <div ref={addRef} className="scrollhere"><AddDebt role={role} onSaved={() => { reload(); setAdd(false); }} /></div>}
+      {add && <div ref={addRef} className="scrollhere"><AddDebt role={role} onSaved={(en) => { setFresh(en && en.id); reload(); setAdd(false); }} /></div>}
     </>
   );
 }
