@@ -47,7 +47,7 @@ test('the lock screen sends only what it shows, only to a device that has a PIN,
   assert.equal((await get({ lockinfo: '1', username: 'ksk.sunil', device_id: 'device-bbbbbbbbbbbbbbbb-0002' })).s, 401);   // a new device gets the normal login
   assert.equal((await get({ lockinfo: '1', username: 'nobody', device_id: DEV })).s, 401);
   const staff = await get({ lockinfo: '1', username: 'ksk.sunil', device_id: DEV });
-  assert.equal(staff.s, 200); assert.equal(staff.d.week.length, 7); assert.equal(staff.d.tanks, undefined); assert.equal(staff.d.jobs, undefined);
+  assert.equal(staff.s, 200); assert.ok(staff.d.prices); assert.equal(staff.d.week, undefined); assert.equal(staff.d.tanks, undefined); assert.equal(staff.d.jobs, undefined); assert.equal(staff.d.reminders, undefined); assert.equal(staff.d.next, null);        // a manager sees the date card and the next job only
   const ouid = (await db.query(`INSERT INTO pump_users (pump_id, role, name, username, pass_hash) VALUES ($1,'owner','Bhavesh','ksk.owner',$2) RETURNING id`, [pump, hashPw('secret2')])).rows[0].id;
   const OD = 'device-cccccccccccccccc-0003';
   await db.query('INSERT INTO device_pins (user_id, device_id, pin_hash, fails) VALUES ($1,$2,$3,0)', [ouid, OD, hashPw('1234')]);
