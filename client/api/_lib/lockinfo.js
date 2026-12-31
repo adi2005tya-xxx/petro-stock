@@ -1,5 +1,5 @@
 import { query } from './db.js';
-import { mergeSettings, leftLogo } from '../../shared/brand.js';
+import { mergeSettings, leftLogo, placeLine } from '../../shared/brand.js';
 import { DEFAULT_RATES, TANKS } from '../../shared/pump.js';
 import { useLayout } from './layout.js';
 
@@ -20,7 +20,7 @@ export async function lockInfo(username, deviceId) {
   if (!u) return null;                                                                     // an unknown device gets the normal login
   const now = IST(), today = iso(now), hour = now.getUTCHours();
   const set = mergeSettings(u.settings);
-  const out = { name: u.name, kind: u.role, pump: { name: u.pump_name, logo: leftLogo(set) || '' }, today, shift: hour >= 6 && hour < 18 ? 'day' : 'night' };
+  const out = { name: u.name, kind: u.role, pump: { name: set.heading || u.pump_name, place: placeLine(set), logo: leftLogo(set) || '' }, today, shift: hour >= 6 && hour < 18 ? 'day' : 'night' };
   const last = (await query(`SELECT rates FROM shifts ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0];
   const rates = (last && last.rates) || DEFAULT_RATES;
   out.prices = { Petrol: Number(rates.Petrol) || null, Diesel: Number(rates.Diesel) || null };

@@ -1,0 +1,39 @@
+/* ===== The top band ===== */
+.appbar.newbar{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:0 14px;height:64px;min-height:0;position:sticky;top:0;z-index:30;
+  background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);box-shadow:none}
+.hb-brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
+.hb-logo{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#fff;border:1px solid var(--border);overflow:hidden;padding:4px;box-sizing:border-box}
+.hb-logo img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}                       /* the logo keeps its own shape and colours */
+.hb-logo b{font-size:16px;color:#1e293b}
+.hb-text{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.hb-name{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
+.hb-place{font-size:12px;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb-sub{font-size:12px;opacity:.85;white-space:nowrap;display:flex;align-items:center;gap:4px}.hb-s{display:inline-flex;align-items:center;gap:3px}.hb-s svg{width:14px;height:14px}
+.hb-right{display:flex;align-items:center;gap:14px;flex:none}.hb-when,.hb-shift{display:none}
+.hb-initials{width:42px;height:42px;border-radius:50%;border:0;background:var(--primary);color:var(--on-primary);font-weight:800;font-size:15px;display:grid;place-items:center;padding:0}
+.hb-account{position:relative}
+.hb-pop{position:absolute;right:0;top:calc(100% + 8px);z-index:80;min-width:250px;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);padding:8px;display:flex;flex-direction:column;gap:6px;transform-origin:top right;animation:popin var(--m-fast,150ms) var(--m-ease,ease)}
+.hb-pop>button{min-height:44px;justify-content:flex-start;text-align:left;border-radius:10px;border:0;background:transparent;color:inherit;padding:0 12px;font-size:15px}.hb-pop>button:hover{background:var(--surface-raised)}
+.hb-who{display:flex;flex-direction:column;padding:6px 12px 8px;border-bottom:1px solid var(--border)}.hb-who b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}.hb-who small{color:var(--text-muted)}
+.hb-row{display:flex;flex-direction:column;gap:4px;padding:2px 8px}.hb-row small{color:var(--text-muted);font-weight:700}.hb-row .seg button{min-height:40px;flex:1}
+.hb-out{color:var(--danger-text)!important}
+.appbar.newbar .barclose{display:none}
+.appbar.newbar.closing .barclose{display:block;flex:1 1 auto;min-width:0}.appbar.newbar.closing .hb-brand{display:none}
+@media (min-width:960px){
+  .appbar.newbar{height:80px;padding:0 24px;background:linear-gradient(135deg,var(--bar-1),var(--bar-2));color:var(--on-hero);border-bottom:0;box-shadow:0 2px 12px color-mix(in srgb,var(--bar-1) 40%,transparent)}
+  .hb-brand{gap:14px}
+  .hb-logo{width:60px;height:60px;border-radius:14px;border:0;padding:6px}.hb-logo b{font-size:20px}
+  .hb-name{font-size:22px}.hb-place{font-size:13px;opacity:.9}.hb-sub{display:none}
+  .hb-when{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}.hb-when b{font-size:16px}.hb-when small{font-size:13px;opacity:.9}
+  .hb-shift{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.18);font-weight:700;font-size:14px;white-space:nowrap}
+  .hb-initials{width:46px;height:46px;background:#fff;color:var(--bar-1,#0f3d3e)}
+  .appbar.newbar.closing .hb-brand{display:flex}.appbar.newbar.closing .barclose{display:none}
+  .appbar.newbar.ownerbar{padding-left:24px}
+  .ownerview .tabbar{top:80px;padding-top:12px}
+  .ownerview .appbar.ownerbar{padding-left:24px}
+}
+:root[data-theme="dark"] .appbar.newbar{background:var(--bg)}
+@media (min-width:960px){:root[data-theme="dark"] .appbar.newbar{background:linear-gradient(135deg,var(--bar-1),var(--bar-2))}}
+/* chips on the dashboard wrap instead of being cut off; the To-do card starts level with the other cards */
+.rtpl{flex-wrap:wrap!important;overflow:visible!important}
+@media (min-width:1024px){.dashwrap>.rpanel{top:96px;max-height:calc(100vh - 112px)}}

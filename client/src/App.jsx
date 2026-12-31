@@ -17,7 +17,8 @@ const History = lazy(() => import('./owner/History.jsx'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage.jsx'));
 const CashCount = lazy(() => import('./pages/CashCount.jsx'));
 const Attendance = lazy(() => import('./pages/Attendance.jsx'));
-import { Icon, BrandMark } from './components.jsx';
+import { Icon } from './components.jsx';
+import AppHeader from './header/AppHeader.jsx';
 import { getAuth } from './api.js';
 import { useTheme } from './themeMode.jsx';
 import { useShift } from './rates.js';
@@ -34,25 +35,6 @@ const warm = () => { for (const f of [() => import('./pages/Close.jsx'), () => i
 const shortDate = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: '2-digit', month: 'short' });
 
 // Phone only: a menu at the top right with Settings, the light/dark mode and Sign out
-function PhoneMenu({ canSettings, goSettings }) {
-  const [open, setOpen] = useState(false); const box = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const f = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('pointerdown', f); return () => document.removeEventListener('pointerdown', f);
-  }, [open]);
-  return (
-    <div className="phonemenu" ref={box}>
-      <button type="button" className="iconbtn" data-testid="phone-menu" aria-label="Settings" aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="settings" size={22} /></button>
-      {open && (
-        <div className="phonemenu-pop" role="menu">
-          {canSettings && <button type="button" role="menuitem" data-testid="menu-settings" onClick={() => { setOpen(false); goSettings(); }}>Settings</button>}
-          <div className="phonemenu-mode"><small>Mode</small><ThemeSwitch /></div>
-          <button type="button" role="menuitem" data-testid="menu-signout" onClick={() => { clearAuth(); location.reload(); }}>Sign out</button>
-        </div>)}
-    </div>
-  );
-}
 
 export default function App() {
   const [auth, setAuth] = useState(getAuth);
@@ -100,16 +82,7 @@ export default function App() {
   const barOn = (k) => tab === k;
   return (
     <div className={owner ? 'ownerview' : undefined}>
-      <header className={'appbar' + (owner ? ' ownerbar' : '') + (closing ? ' closing' : ' branded')}>
-        <div className="barclose"><div className="bartitle">{shift ? `${shortDate(shift.date)} · Shift ${shift.no}` : ' '}</div><div id="bar-extra" /></div>
-        <div className="barbrand">
-          <BrandMark logo={leftLogo(cfg)} text={type.short} side="l" />
-          <div className="barname" style={{ fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
-          <span className="brandright"><BrandMark logo={cfg.logo_right} text="" side="r" /></span>
-          {auth.kind && !auth.viaAdmin && <button type="button" className="iconbtn locknow" data-testid="lock-now" aria-label={tr('lock.now')} title={tr('lock.now')} onClick={() => setLockedTo(true)}>🔒</button>}
-          <PhoneMenu canSettings goSettings={() => setTab('link')} />
-        </div>
-      </header>
+      <AppHeader auth={auth} cfg={cfg} pumpFallback={pumpName()} closing={closing} closeTitle={shift ? `${shortDate(shift.date)} · Shift ${shift.no}` : ''} canSettings goSettings={() => setTab('link')} onLock={() => setLockedTo(true)} className={owner ? 'ownerbar' : ''} />
       <main>
         <Suspense fallback={<div className="skel"><i className="card" /></div>}>
         {owner && tab === 'home' && <OwnerHome role={role} goTab={setTab} goTally={(id) => { setTallyId(id); setTab('tally'); }} />}

@@ -50,6 +50,9 @@ export default function Look({ d, act }) {
           <div className="ac-pair"><Field label="Phone"><input inputMode="tel" maxLength={40} value={s.phone} placeholder={d.pump.phone || ''} onChange={(e) => set('phone', e.target.value)} /></Field>
             <Field label="Email (if any)"><input type="email" maxLength={80} value={s.email} onChange={(e) => set('email', e.target.value)} /></Field></div>
           <Field label="Address"><input maxLength={160} value={s.address} placeholder={d.pump.address || ''} onChange={(e) => set('address', e.target.value)} /></Field>
+          <div className="ac-pair"><Field label="Village"><input maxLength={40} value={s.village} onChange={(e) => set('village', e.target.value)} /></Field>
+            <Field label="Taluka"><input maxLength={40} value={s.taluka} onChange={(e) => set('taluka', e.target.value)} /></Field>
+            <Field label="District"><input maxLength={40} value={s.district} onChange={(e) => set('district', e.target.value)} /></Field></div>
         </section>
         <section className="ac-card">
           <h3>Top bar</h3>

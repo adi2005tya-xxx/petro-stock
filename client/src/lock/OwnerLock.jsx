@@ -30,7 +30,7 @@ export default function OwnerLock({ auth, info, offline, err, busy, onPin, onUse
   return (
     <div className="olock" role="dialog" aria-modal="true" data-testid="pin-lock" data-layout="owner">
       <div className="ol-left">
-        <header className="ol-brand">{logo ? <img src={logo} alt="" /> : null}<b>{pump}</b></header>
+        <header className="ol-brand"><span className="hb-logo">{logo ? <img src={logo} alt="" /> : <b>{Array.from(pump.split(/\s+/).filter(Boolean)).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase()}</b>}</span><span className="hb-text"><b className="hb-name" title={pump}>{pump}</b>{info && info.pump && info.pump.place ? <small className="hb-place" title={info.pump.place}>{info.pump.place}</small> : null}</span></header>
         <section className="ol-card ol-date" data-testid="lock-date">
           <div className="ol-day">{day}</div>
           <div className="ol-full">{full}</div>

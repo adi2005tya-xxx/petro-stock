@@ -9,6 +9,7 @@ import './tokens.css';
 import './touch.css';
 import './touch/motion.css';
 import './lock/lock.css';
+import './header/header.css';
 import { startFitText } from './fitText.js';
 import GlobalTouch from './touch/GlobalTouch.jsx';
 import { startAutoTranslate } from './autoTranslate.js';
