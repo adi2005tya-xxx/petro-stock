@@ -21,6 +21,10 @@ export async function exportAttendanceXlsx(d) {
   const last = ws.rowCount;
   if (d.totals.length) { const r = ws.addRow(['', null, null, null]); [2, 3, 4].forEach((c) => { const L = 'ABCD'[c - 1]; r.getCell(c).value = { formula: `SUM(${L}${first}:${L}${last})`, result: d.totals.reduce((a, t) => a + (c === 2 ? t.day : c === 3 ? t.night : t.total), 0) }; }); r.getCell(1).value = tr('att.all'); r.font = { bold: true }; }
   ws.addRow([]);
+  ws.addRow([tr('att.monthWise')]).font = { bold: true };
+  ws.addRow([tr('att.date'), tr('att.day'), tr('att.night')]).font = { bold: true };
+  for (const x of (d.days || []).filter((x) => (x[1] || []).length || (x[2] || []).length)) ws.addRow([dateText(x.date), (x[1] || []).join(', ') || '—', (x[2] || []).join(', ') || '—']);
+  ws.addRow([]);
   ws.addRow([tr('att.shortTitle')]).font = { bold: true };
   if (!(d.short || []).length) ws.addRow([tr('att.shortNone')]);
   else { ws.addRow([tr('att.date'), tr('att.shift'), tr('att.presentCol'), tr('att.names')]).font = { bold: true }; for (const s of d.short) ws.addRow([dateText(s.date), shiftName(s.shift), `${s.present} / ${s.default}`, s.names.join(', ') || '—']); }
@@ -39,7 +43,12 @@ export async function exportAttendancePdf(d) {
   doc.setFont(F, 'normal'); doc.setFontSize(11); doc.text(tr('att.report') + ' · ' + monthName(d.month), M, 62);
   const styles = { font: F, fontSize: 10, cellPadding: 5 };
   autoTable(doc, { startY: 76, head: [[tr('att.name'), tr('att.day'), tr('att.night'), tr('att.total')]], body: [...d.totals.map((t) => [t.name, t.day, t.night, t.total]), [{ content: tr('att.all'), styles: { fontStyle: 'bold' } }, d.totals.reduce((a, t) => a + t.day, 0), d.totals.reduce((a, t) => a + t.night, 0), d.totals.reduce((a, t) => a + t.total, 0)]], styles, headStyles: { fillColor: [20, 60, 60] }, columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } }, margin: { left: M, right: M } });
-  const y = doc.lastAutoTable.finalY + 22;
+  const days = (d.days || []).filter((x) => (x[1] || []).length || (x[2] || []).length);
+  let y0 = doc.lastAutoTable.finalY + 22;
+  doc.setFont(F, 'bold'); doc.setFontSize(12); doc.text(tr('att.monthWise'), M, y0);
+  if (!days.length) { doc.setFont(F, 'normal'); doc.setFontSize(10); doc.text(tr('att.shortNone').replace(/.*/, '—'), M, y0 + 16); y0 += 16; }
+  else { autoTable(doc, { startY: y0 + 8, head: [[tr('att.date'), tr('att.day'), tr('att.night')]], body: days.map((x) => [dateText(x.date), (x[1] || []).join(', ') || '—', (x[2] || []).join(', ') || '—']), styles, headStyles: { fillColor: [20, 60, 60] }, margin: { left: M, right: M } }); y0 = doc.lastAutoTable.finalY; }
+  const y = y0 + 22;
   doc.setFont(F, 'bold'); doc.setFontSize(12); doc.text(tr('att.shortTitle'), M, y);
   if (!(d.short || []).length) { doc.setFont(F, 'normal'); doc.setFontSize(10); doc.text(tr('att.shortNone'), M, y + 16); }
   else autoTable(doc, { startY: y + 8, head: [[tr('att.date'), tr('att.shift'), tr('att.presentCol'), tr('att.names')]], body: d.short.map((s) => [dateText(s.date), shiftName(s.shift), `${s.present} / ${s.default}`, s.names.join(', ') || '—']), styles, headStyles: { fillColor: [150, 40, 40] }, margin: { left: M, right: M } });

@@ -57,7 +57,7 @@ function MyCalendar({ d, month, setMonth }) {
 }
 
 // Manager and owner: who was on each day, shift by shift, and the month's total for everybody.
-function Team({ d, month, setMonth }) {
+function Team({ d, month, setMonth, role }) {
   const days = d.days.filter((x) => x.date <= d.today && (x[1].length || x[2].length));       // days with nobody on a closed shift are left out
   const first = new Date(month + '-01T00:00:00'), lead = (first.getDay() + 6) % 7;
   const cells = [...Array(lead).fill(null), ...d.days];
@@ -68,7 +68,7 @@ function Team({ d, month, setMonth }) {
       <div className="card">
         <Nav month={month} setMonth={setMonth} today={d.today} />
         <div className="attsum"><b>{d.shifts}</b> shift{d.shifts === 1 ? '' : 's'} worked<small className="muted"> · {sum} attendances</small></div>
-        <div className="attdl"><button type="button" data-testid="att-pdf" onClick={() => exportAttendancePdf(d).catch((e) => toast(e.message, 'bad'))}>⬇ {tr('att.dlPdf')}</button><button type="button" data-testid="att-xlsx" onClick={() => exportAttendanceXlsx(d).catch((e) => toast(e.message, 'bad'))}>⬇ {tr('att.dlXlsx')}</button></div>
+        <div className="attdl"><button type="button" className="dlicon" data-testid="att-pdf" aria-label={tr('att.dlPdf')} title="PDF" onClick={() => exportAttendancePdf(d).catch((e) => toast(e.message, 'bad'))}>⬇</button>{role === 'owner' && <button type="button" className="dlicon" data-testid="att-xlsx" aria-label={tr('att.dlXlsx')} title="Excel" onClick={() => exportAttendanceXlsx(d).catch((e) => toast(e.message, 'bad'))}>⬇ <small>xls</small></button>}</div>
         <h3>Total attendance</h3>
         {!d.totals.length && <p className="muted" style={{ margin: 0 }}>No closed shifts in this month yet.</p>}
         {d.totals.length > 0 && (
@@ -108,7 +108,7 @@ function AddWorker({ onAdded }) {
   return <form className="card addworkerform" onSubmit={add}><input autoFocus placeholder={tr('att.name')} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} /><button type="submit" className="primary" disabled={busy || name.trim().length < 2}>{tr('att.addBtn')}</button><button type="button" onClick={() => setOpen(false)}>✕</button>{msg && <p className="err">{msg}</p>}</form>;
 }
 
-export default function Attendance({ role }) {
+export default function Attendance({ role, noAdd }) {
   const [month, setMonth] = useState(null);
   const [d, setD] = useState(null); const [err, setErr] = useState('');
   useEffect(() => { setErr(''); api('workers?attendance=1' + (month ? '&month=' + month : '')).then((x) => { setD(x); if (!month) setMonth(x.month); }).catch((e) => setErr(e.message)); }, [month]);
@@ -117,8 +117,8 @@ export default function Attendance({ role }) {
   return (
     <>
       {err && <p className="err">{err}</p>}
-      {!d.mine && role !== 'sales' && <AddWorker onAdded={() => setMonth((x) => x)} />}
-      {d.mine ? <MyCalendar d={d} month={mo} setMonth={setMonth} /> : <Team d={d} month={mo} setMonth={setMonth} />}
+      {!d.mine && role !== 'sales' && !noAdd && <AddWorker onAdded={() => setMonth((x) => x)} />}
+      {d.mine ? <MyCalendar d={d} month={mo} setMonth={setMonth} /> : <Team d={d} month={mo} setMonth={setMonth} role={role} />}
     </>
   );
 }

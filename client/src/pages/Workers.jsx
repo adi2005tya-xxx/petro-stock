@@ -8,7 +8,7 @@ export default function Workers({ role }) {
   const [list, setList] = useState(null);
   const [f, setF] = useState({ name: '', phone: '', role: 'salesperson' });
   const [err, setErr] = useState('');
-  const [view, setView] = useState('people');             // people | attendance
+  const [view, setView] = useState('attendance');             // people | attendance: opens on the attendance
   const load = () => api('workers').then((d) => setList(d.workers)).catch((e) => setErr(e.message));
   useEffect(() => { load(); }, []);
   async function add(e) { e.preventDefault(); setErr(''); try { await api('workers', { method: 'POST', body: f }); setF({ name: '', phone: '', role: 'salesperson' }); load(); } catch (x) { setErr(x.message); } }
@@ -16,7 +16,7 @@ export default function Workers({ role }) {
   return (
     <>
       <div className="seg" role="tablist" aria-label="Workers"><button role="tab" data-testid="workers-people" className={view === 'people' ? 'on' : ''} onClick={() => setView('people')}>Workers</button><button role="tab" data-testid="workers-attendance" className={view === 'attendance' ? 'on' : ''} onClick={() => setView('attendance')}>Attendance</button></div>
-      {view === 'attendance' ? <Attendance role={role} /> : (<>
+      {view === 'attendance' ? <Attendance role={role} noAdd /> : (<>
       <form className="card" onSubmit={add}>
         <h3>Add a worker</h3>
         <input required placeholder="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
