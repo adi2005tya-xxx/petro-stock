@@ -42,3 +42,4 @@
 .hb-logo{position:relative;display:block;padding:0!important;overflow:hidden}
 .hb-logo img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:contain;max-width:none;max-height:none}
 .hb-logo>b{position:absolute;inset:0;display:grid;place-items:center}
+.rtpl .tchip{max-width:100%;white-space:normal;text-align:left;height:auto;min-height:44px;line-height:1.25;padding-top:6px;padding-bottom:6px}
