@@ -20,7 +20,10 @@ export async function exportXlsx(data, { range, products, layouts }) {
     const cols = shownFor(p, layouts), rows = rowsFor(p, range);
     const ws = wb.addWorksheet(p.fuel.slice(0, 31), { views: [{ state: 'frozen', xSplit: 1, ySplit: 4 }] });
     const title = `${pumpName()} · ${p.fuel} · ${monthName(data.month)} ${data.year}`;
-    ws.mergeCells(1, 1, 1, Math.max(2, cols.length)); ws.getCell(1, 1).value = `${tr('dsr.title')}: ${title}`; ws.getCell(1, 1).font = { bold: true, size: 13 };
+    const n = Math.max(3, cols.length), third = Math.max(1, Math.floor(n / 3));
+    ws.getRow(1).height = 26; ws.mergeCells(1, 1, 1, third); ws.getCell(1, 1).value = ''; ws.mergeCells(1, third + 1, 1, n - third); ws.getCell(1, third + 1).value = pumpName(); ws.mergeCells(1, n - third + 1, 1, n); ws.getCell(1, n - third + 1).value = `${monthName(data.month)} ${data.year} · ${p.fuel}`;
+    ws.getCell(1, third + 1).font = { bold: true, size: 14 }; ws.getCell(1, third + 1).alignment = { horizontal: 'center', vertical: 'middle' }; ws.getCell(1, n - third + 1).font = { bold: true, size: 12 }; ws.getCell(1, n - third + 1).alignment = { horizontal: 'right', vertical: 'middle' };
+    ws.getCell(2, 1).value = tr('dsr.title'); ws.getCell(2, 1).font = { size: 9, color: { argb: 'FF666666' } };
     const idx = Object.fromEntries(cols.map((c, i) => [c.id, i + 1]));
     // headers: grouped columns share a merged cell on top, the others are merged over both header rows
     let i = 0;
@@ -57,7 +60,7 @@ export async function exportXlsx(data, { range, products, layouts }) {
 }
 
 /* ---------------- PDF: A4 landscape, grouped headers repeated on every page ---------------- */
-export async function exportPdf(data, { range, products, layouts }) {
+export async function exportPdf(data, { range, products, layouts, logo }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 28;
@@ -80,9 +83,14 @@ export async function exportPdf(data, { range, products, layouts }) {
     const foot1 = cols.map((c, q) => (q === 0 ? { content: tr('dsr.monthTotal'), styles: { fontStyle: 'bold' } } : { content: num(['receipt', 'testing', 'sales', 'net'].includes(c.id) ? p.totals[c.id] : null), styles: { halign: 'right', fontStyle: 'bold' } }));
     const foot2 = cols.map((c, q) => (q === 0 ? { content: tr('dsr.lastYear') } : { content: c.id === 'sales' ? num(p.lastYear) : '', styles: { halign: 'right' } }));
     const title = `${pumpName()}   ·   ${p.fuel}   ·   ${monthName(data.month)} ${data.year}`;
-    const heading = (pg) => { doc.setFont(/[ऀ-ॿ]/.test(title) ? DEVA : F, 'bold'); doc.setFontSize(11); doc.setTextColor(17, 17, 17); doc.text(`${tr('dsr.title')}  ·  ${title}`, M, 24); doc.setFont(F, 'normal'); doc.setFontSize(7.5); doc.setTextColor(90, 90, 90); doc.text(`${pg}`, W - M, H - 14, { align: 'right' }); };
+    const right = `${monthName(data.month)} ${data.year} · ${p.fuel}`;
+    const heading = (pg) => {
+      if (logo) { try { const ip = doc.getImageProperties(logo), kk = Math.min(34 / ip.width, 34 / ip.height); doc.addImage(logo, /png/i.test(logo.slice(0, 20)) ? 'PNG' : 'JPEG', M, 10 + (34 - ip.height * kk) / 2, ip.width * kk, ip.height * kk); } catch { /* no logo */ } }
+      doc.setFont(/[ऀ-ॿ]/.test(pumpName()) ? DEVA : F, 'bold'); doc.setFontSize(15); doc.setTextColor(17, 17, 17); doc.text(pumpName(), W / 2, 25, { align: 'center' });
+      doc.setFont(F, 'normal'); doc.setFontSize(8.5); doc.setTextColor(90, 90, 90); doc.text(tr('dsr.title'), W / 2, 38, { align: 'center' });
+      doc.setFont(/[ऀ-ॿ]/.test(right) ? DEVA : F, 'bold'); doc.setFontSize(12); doc.setTextColor(17, 17, 17); doc.text(right, W - M, 28, { align: 'right' }); doc.setFont(F, 'normal'); doc.setFontSize(7.5); doc.setTextColor(90, 90, 90); doc.text(`${pg}`, W - M, H - 14, { align: 'right' }); };
     autoTable(doc, {
-      head: [head1, head2], body, foot: [foot1, foot2], theme: 'grid', showHead: 'everyPage', showFoot: 'lastPage', startY: 34, margin: { left: M, right: M, top: 34, bottom: 22 }, tableWidth: avail,
+      head: [head1, head2], body, foot: [foot1, foot2], theme: 'grid', showHead: 'everyPage', showFoot: 'lastPage', startY: 52, margin: { left: M, right: M, top: 52, bottom: 22 }, tableWidth: avail,
       styles: { font: F, fontSize: 7.2, cellPadding: { top: 1.6, bottom: 1.6, left: 2.5, right: 2.5 }, lineColor: [170, 175, 180], lineWidth: 0.4, textColor: [17, 17, 17], overflow: 'ellipsize' },
       headStyles: { fillColor: [232, 238, 240], textColor: [17, 17, 17], fontStyle: 'bold', lineColor: [120, 125, 130], overflow: 'linebreak' }, footStyles: { fillColor: [245, 247, 248], textColor: [17, 17, 17], lineColor: [120, 125, 130], overflow: 'linebreak' },
       columnStyles: Object.fromEntries(cols.map((c, q) => [q, { cellWidth: c.width * k }])),

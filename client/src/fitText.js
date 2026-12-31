@@ -1,11 +1,11 @@
 // Universal rule: text never drops to a second line because it is too wide. If a short label or number does not fit on one line,
-// its font is made a little smaller (down to 65%) until it does. Long paragraphs are left alone. Runs after the screen changes, never while typing.
-const SEL = 'td,th,.stat b,.stat small,.cs-cell b,.cs-cell small,.cs-w span,.cs-w b,.cs-net b,.tile b,.tile small,.kv b,.badge,.tab,.pill,.chip .cname,.rtot td,.big-num,button:not(.holdbtn),.ac-num,.attcount';
-const MIN = 0.65;
+// its font is made a little smaller (down to 80%) until it does. Long paragraphs are left alone. Runs after the screen changes, never while typing.
+const SEL = '.rtbl td,.rtbl th,.atttbl td,td.r,.stat b,.cs-cell b,.cs-w b,.cs-net b,.tile b,.ac-num';       // only figures and table cells that would break in two; never buttons, menus, headings or ordinary text
+const MIN = 0.8;                                                           // never smaller than 80% of the normal size
 let queued = false, busy = false;
 
 function wraps(el) {
-  if (el.scrollWidth > el.clientWidth + 1) return true;                    // cut off or overflowing
+  if (getComputedStyle(el).whiteSpace === 'nowrap' && el.scrollWidth > el.clientWidth + 1) return true;       // a figure that cannot break is wider than its cell
   const lh = parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.25;
   return el.clientHeight > lh * 1.6;                                         // dropped to a second line
 }

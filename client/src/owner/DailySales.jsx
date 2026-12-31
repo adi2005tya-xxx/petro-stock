@@ -4,6 +4,8 @@ import { tr } from '../i18n.js';
 import { toast } from '../ui.jsx';
 import Sheet from '../touch/Sheet.jsx';
 import { columnsFor, arrange, cellOf, monthName } from './dsrCols.js';
+import { useSettings } from '../settings.js';
+import { leftLogo } from '../../shared/brand.js';
 
 // Daily Sales Report: the monthly register, one row per date, for each product. Read-only figures; the columns can be changed like in Excel.
 const today = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -128,12 +130,14 @@ export default function DailySales({ goTally }) {
 }
 
 function DownloadSheet({ data, p, layouts, ended, onClose }) {
+  const cfg = useSettings();
   const [kind, setKind] = useState('xlsx'); const [range, setRange] = useState('till'); const [which, setWhich] = useState('this'); const [fmtSel, setFmt] = useState('current'); const [busy, setBusy] = useState(false);
   async function go() {
     setBusy(true);
     try {
       const m = await import('./dsrExport.js');
       const opts = { range, products: which === 'all' ? data.products : [p], layouts: fmtSel === 'default' ? {} : layouts };
+      if (kind === 'pdf') { try { const src = leftLogo(cfg); opts.logo = src ? await (await import('../close/pdf.js')).dataUrl(src) : ''; } catch { opts.logo = ''; } }
       if (kind === 'pdf') await m.exportPdf(data, opts); else await m.exportXlsx(data, opts);
       onClose();
     } catch (e) { toast(e.message || 'Could not make the file', 'bad'); } finally { setBusy(false); }

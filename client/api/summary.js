@@ -2,7 +2,7 @@ import { query, init, errMsg } from './_lib/db.js';
 import { authed } from './_lib/auth.js';
 
 export default async function handler(req, res) {
-  const user = authed(req, res, ['stock', 'ledger']); if (!user) return;
+  const user = authed(req, res, ['stock', 'ledger', 'owner']); if (!user) return;
   try {
     await init();
     const today = `(created_at AT TIME ZONE 'Asia/Kolkata')::date = (now() AT TIME ZONE 'Asia/Kolkata')::date`;
