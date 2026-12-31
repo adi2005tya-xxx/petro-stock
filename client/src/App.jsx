@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLock, PinLock, markActive } from './pinLock.jsx';
 import { SyncBadge, TabPill } from './touch/Motion.jsx';
+import { setLockGate } from './api.js';
 import { useOwnerBadges } from './ownerBadges.js';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
@@ -55,6 +56,8 @@ function PhoneMenu({ canSettings, goSettings }) {
 export default function App() {
   const [auth, setAuth] = useState(getAuth);
   const [locked, setLockedTo] = useLock(auth);
+  setLockGate(locked);                                                  // locked: no request leaves the app, so nothing private is loaded
+  const bootLocked = useRef(null); if (bootLocked.current === null) bootLocked.current = locked; if (!locked) bootLocked.current = false;       // the page opened already locked: show only the lock screen until the PIN
   // a refresh keeps you on the page you were on (remembered for this tab only)
   const TABKEY = 'last-tab-v1', OK_TABS = { owner: ['home', 'rem', 'dsr', 'tally', 'cust', 'cash', 'att', 'link'], other: ['add', 'close', 'cust', 'cash', 'work', 'link'] };
   const [tab, setTabRaw] = useState(() => {
@@ -84,8 +87,9 @@ export default function App() {
     return () => root.classList.remove('nav-hidden');
   }, [auth, tab, closing]);
 
-  const badges = useOwnerBadges(!!auth && auth.role === 'owner', tab);
+  const badges = useOwnerBadges(!!auth && auth.role === 'owner' && !locked, tab);
   if (!auth) return <Login onLogin={(d) => { markActive(); setAuth(d); }} />;
+  if (locked && bootLocked.current) return <PinLock auth={auth} onUnlock={(d, target) => { if (d) setAuth(d); setLockedTo(false); if (target) setTab(target); }} onSignOut={() => { clearAuth(); setAuth(null); setLockedTo(false); }} />;
   const role = auth.role;
   const owner = role === 'owner';
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
@@ -126,7 +130,7 @@ export default function App() {
       </main>
       <Toaster />
       <SyncBadge />
-      {locked && <PinLock auth={auth} onUnlock={(d) => { if (d) setAuth(d); setLockedTo(false); }} onSignOut={() => { clearAuth(); setAuth(null); setLockedTo(false); }} />}
+      {locked && <PinLock auth={auth} onUnlock={(d, target) => { if (d) setAuth(d); setLockedTo(false); if (target) setTab(target); }} onSignOut={() => { clearAuth(); setAuth(null); setLockedTo(false); }} />}
       {role === 'sales' && <StaffMessage />}
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
       {tabs.length > 1 && <nav className="tabbar" aria-label="Main"><div className="tabbar-in"><TabPill on={tab} />

@@ -3,7 +3,7 @@ import { query } from './db.js';
 // Owner reminders (to-do list). Dispatched from /api/shifts (the project is at its function limit): GET ?reminders=1, POST { action: 'rem_*' }.
 // Owner sees every reminder of the pump; a manager sees the ones assigned to the manager role.
 export const REPEATS = ['none', 'daily', 'weekly', 'monthly', 'yearly', 'days'];
-const COLS = `id, title, note, to_char(due_date,'YYYY-MM-DD') AS due_date, due_time, repeat, repeat_days, remind_before, assigned_to, linked_customer_id, category, status, done_at, done_by, created_by, created_at`;
+const COLS = `id, title, note, to_char(due_date,'YYYY-MM-DD') AS due_date, due_time, repeat, repeat_days, remind_before, assigned_to, linked_customer_id, category, status, done_at, done_by, created_by, created_at, lock_show`;
 const txt = (v, n) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, n);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) && !Number.isNaN(Date.parse(v + 'T00:00:00Z'));
 const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400e3).toISOString().slice(0, 10);
@@ -29,11 +29,11 @@ export default async function remindersApi(req, res, user) {
     const to = ['owner', 'manager'].includes(b.assigned_to) ? b.assigned_to : 'owner';
     if (user.role !== 'owner' && to !== 'manager') return res.status(403).json({ error: 'A manager can only keep reminders for the manager' });
     const cust = b.linked_customer_id ? Number(b.linked_customer_id) : null;
-    const v = [title, txt(b.note, 600) || null, due, time, repeat, rdays, before, to, cust, txt(b.category, 40) || null];
+    const v = [title, txt(b.note, 600) || null, due, time, repeat, rdays, before, to, cust, txt(b.category, 40) || null, b.lock_show === true];
     if (id) {
       if (!(await mine())) return res.status(404).json({ error: 'Reminder not found' });
-      await query('UPDATE reminders SET title=$2, note=$3, due_date=$4, due_time=$5, repeat=$6, repeat_days=$7, remind_before=$8, assigned_to=$9, linked_customer_id=$10, category=$11, status=\'open\', done_at=NULL WHERE id=$1', [id, ...v]);
-    } else await query('INSERT INTO reminders (pump_id, title, note, due_date, due_time, repeat, repeat_days, remind_before, assigned_to, linked_customer_id, category, created_by) VALUES ($12,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)', [...v, who, user.pump || null]);
+      await query('UPDATE reminders SET title=$2, note=$3, due_date=$4, due_time=$5, repeat=$6, repeat_days=$7, remind_before=$8, assigned_to=$9, linked_customer_id=$10, category=$11, lock_show=$12, status=\'open\', done_at=NULL WHERE id=$1', [id, ...v]);
+    } else await query('INSERT INTO reminders (pump_id, title, note, due_date, due_time, repeat, repeat_days, remind_before, assigned_to, linked_customer_id, category, lock_show, created_by) VALUES ($13,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)', [...v, who, user.pump || null]);
     return res.json(await list());
   }
   if (!id) return res.status(400).json({ error: 'id is required' });

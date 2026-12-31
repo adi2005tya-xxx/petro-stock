@@ -8,7 +8,10 @@ export const getAuth = () => read(AUTH, null);
 export const setAuth = (a) => write(AUTH, a);
 export const clearAuth = () => { try { localStorage.removeItem(AUTH); localStorage.removeItem('pump-settings-v1'); } catch {} };
 
+// While the app is locked nothing is requested from the server except the sign-in itself: the lock screen never loads private data.
+let GATE = false; export const setLockGate = (v) => { GATE = !!v; };
 export async function api(path, { method = 'GET', body } = {}) {
+  if (GATE && path !== 'login' && !path.startsWith('login?')) { const e = new Error('Locked'); e.status = 423; throw e; }
   const a = getAuth();
   const res = await fetch('/api/' + path, {
     method,

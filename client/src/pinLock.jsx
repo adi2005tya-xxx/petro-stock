@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, clearAuth, setAuth, getAuth } from './api.js';
 import PinPad from './touch/PinPad.jsx';
 import { tr } from './i18n.js';
+import OwnerLock from './lock/OwnerLock.jsx';
 
 // The PIN is asked every time someone signs in, and again whenever the app has been left alone for a while (out of the app, or open but untouched):
 // 30 minutes for the owner, 15 for the managers and workers.
@@ -35,20 +36,36 @@ export function useLock(auth) {
   return [needs && locked, (v) => { if (!v) markActive(); setLocked(v); }];
 }
 
+const useWide = () => { const q = '(min-width: 960px)'; const [w, setW] = useState(() => window.matchMedia(q).matches); useEffect(() => { const m = window.matchMedia(q), f = () => setW(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return w; };
 export function PinLock({ auth, onUnlock, onSignOut }) {
   const saved = savedPinUser();
   const ok = saved && saved.username && saved.name === auth.name;
   useEffect(() => { if (!ok) onSignOut(); }, [ok]);          // no PIN on this phone for this person yet: sign in again with the password, then set one
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
-  async function check(pin) {
+  const wide = useWide();
+  const owner = auth.role === 'owner';
+  const [info, setInfo] = useState(null); const [offline, setOffline] = useState(!navigator.onLine);
+  useEffect(() => {                                   // what the lock screen shows before the PIN (the server sends only that, and only to this signed-in device)
+    if (!ok || !owner || !wide) return undefined;
+    let stop = false;
+    const load = async () => {
+      try { const r = await fetch('/api/login?lockinfo=1&username=' + encodeURIComponent(saved.username) + '&device_id=' + encodeURIComponent(deviceId()), { cache: 'no-store' }); if (!r.ok) throw new Error('x'); const d = await r.json(); if (!stop) { setInfo(d); setOffline(false); } }
+      catch { if (!stop) { setInfo(null); setOffline(true); } }
+    };
+    load(); const t = setInterval(load, 60000); const on = () => load(), off = () => { setOffline(true); setInfo(null); };
+    window.addEventListener('online', on); window.addEventListener('offline', off);
+    return () => { stop = true; clearInterval(t); window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, [ok, owner, wide]);                              // eslint-disable-line react-hooks/exhaustive-deps
+  async function check(pin, target) {
     setBusy(true); setErr('');
-    try { const d = await api('login', { method: 'POST', body: { pin_login: true, device_id: deviceId(), username: saved.username, pin } }); setAuth(d); await rememberPin(pin); onUnlock(d); return; }
+    try { const d = await api('login', { method: 'POST', body: { pin_login: true, device_id: deviceId(), username: saved.username, pin } }); setAuth(d); await rememberPin(pin); onUnlock(d, target); return; }
     catch (x) { if (x.data && x.data.usePassword) { onSignOut(); return; } if (x.status) { setErr(x.message); setBusy(false); return; } }
-    if (await localOk(pin)) { onUnlock(); return; }                                   // no internet: the copy kept on this phone
+    if (await localOk(pin)) { onUnlock(undefined, target); return; }                                   // no internet: the copy kept on this phone
     setErr(tr('pin.offline'));
     setBusy(false);
   }
   if (!ok) return null;
+  if (owner && wide) return <OwnerLock auth={auth} info={info} offline={offline} err={err} busy={busy} onPin={check} onUsePassword={onSignOut} onSwitch={() => { try { localStorage.removeItem('pin-user-v1'); } catch { /* ignore */ } onSignOut(); }} />;
   return (
     <div className="pinlock" role="dialog" aria-modal="true" data-testid="pin-lock">
       <div className="card login"><div className="brand"><h2>{auth.pump && auth.pump.name ? auth.pump.name : 'Petrol Pump'}</h2></div>

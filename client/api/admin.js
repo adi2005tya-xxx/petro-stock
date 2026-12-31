@@ -271,6 +271,7 @@ export default async function handler(req, res) {
       case 'reset_pin': {
         const cur = (await query('SELECT id, pump_id FROM pump_users WHERE id=$1', [Number(b.id)])).rows[0]; if (!cur) return fail(res, 'Person not found', 404);
         await query('DELETE FROM device_pins WHERE user_id=$1', [cur.id]);
+        await query('UPDATE pump_users SET pin_blocked=false WHERE id=$1', [cur.id]);
         return res.json(await detail(cur.pump_id));
       }
       case 'open_portal': {                                    // the admin steps into a pump's owner / manager / worker screen without a password or PIN

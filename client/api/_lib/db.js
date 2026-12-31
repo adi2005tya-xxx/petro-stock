@@ -299,6 +299,10 @@ CREATE TABLE IF NOT EXISTS nozzle_shift_status (shift_id INT NOT NULL REFERENCES
 ALTER TABLE customers ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT false;        -- true = an account that is not for credit (its name is in credit_exclusions)
 CREATE TABLE IF NOT EXISTS credit_exclusions (name_lower TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS device_pins (user_id INT NOT NULL REFERENCES pump_users(id) ON DELETE CASCADE, device_id TEXT NOT NULL, pin_hash TEXT NOT NULL, fails INT NOT NULL DEFAULT 0, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), PRIMARY KEY (user_id, device_id));       -- a 4-digit PIN kept per person and per phone
+ALTER TABLE device_pins ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;           -- 5 wrong PINs: wait a minute
+ALTER TABLE pump_users ADD COLUMN IF NOT EXISTS pin_blocked BOOLEAN NOT NULL DEFAULT false;       -- 10 wrong PINs: a staff member needs the owner to reset the PIN
+CREATE TABLE IF NOT EXISTS holidays (id SERIAL PRIMARY KEY, pump_id INT, hdate DATE NOT NULL, name TEXT NOT NULL, banks_closed BOOLEAN NOT NULL DEFAULT false);
+CREATE TABLE IF NOT EXISTS tank_low (pump_id INT NOT NULL DEFAULT 0, tank_id TEXT NOT NULL, pct INT NOT NULL DEFAULT 15, PRIMARY KEY (pump_id, tank_id));
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tally_signature TEXT;       -- the owner's finger signature when approving a shift
 CREATE TABLE IF NOT EXISTS reminders (
   id SERIAL PRIMARY KEY, pump_id INT REFERENCES pumps(id) ON DELETE CASCADE, title TEXT NOT NULL, note TEXT,
@@ -306,7 +310,8 @@ CREATE TABLE IF NOT EXISTS reminders (
   assigned_to TEXT NOT NULL DEFAULT 'owner', linked_customer_id INT REFERENCES customers(id) ON DELETE SET NULL, category TEXT,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','done','snoozed')), done_at TIMESTAMPTZ, done_by TEXT, snoozed_until TIMESTAMPTZ,
   created_by TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), deleted_at TIMESTAMPTZ);
-ALTER TABLE reminders ADD COLUMN IF NOT EXISTS parent_id INT;       -- the reminder this repeat was made from
+ALTER TABLE reminders ADD COLUMN IF NOT EXISTS parent_id INT;
+ALTER TABLE reminders ADD COLUMN IF NOT EXISTS lock_show BOOLEAN NOT NULL DEFAULT false;       -- show the title on the lock screen (off = "1 private reminder")       -- the reminder this repeat was made from
 CREATE INDEX IF NOT EXISTS reminders_pump_due ON reminders (pump_id, due_date) WHERE deleted_at IS NULL;
 CREATE TABLE IF NOT EXISTS msg_templates (id SERIAL PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('statement','payment')), name TEXT NOT NULL, body TEXT NOT NULL, active BOOLEAN NOT NULL DEFAULT false, updated_by TEXT, updated_at TIMESTAMPTZ NOT NULL DEFAULT now());
 ALTER TABLE shift_meters ADD COLUMN IF NOT EXISTS test_litres NUMERIC(10,3) NOT NULL DEFAULT 0;     -- fuel taken out for testing (put back in the tank), counted as credit

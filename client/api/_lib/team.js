@@ -39,6 +39,7 @@ export async function teamRoutes(req, res, user) {
   if (!cur) { res.status(404).json({ error: 'Person not found' }); return true; }
   if (b.reset_pin) {                                           // forget this person's PIN on every phone: they set a new one when they next sign in with the password
     await query('DELETE FROM device_pins WHERE user_id=$1', [cur.id]);
+    await query('UPDATE pump_users SET pin_blocked=false WHERE id=$1', [cur.id]);
     res.json({ ok: true }); return true;
   }
   if (cur.role === 'owner') { res.status(403).json({ error: 'The owner login is changed in the admin portal' }); return true; }
