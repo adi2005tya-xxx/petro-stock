@@ -232,6 +232,40 @@ export function CrewGrid({ sp, value, onPick, control, unused, none }) {
 }
 
 /* ---------- 4. Salesperson per nozzle: the machines drawn from above, a list to choose who is on each nozzle ---------- */
+// Who came to this shift: as many boxes as the owner's default for Day / Night, extra workers for this shift only, no one twice. Present = different people chosen.
+function CrewAttendance({ data, act, workers }) {
+  const c = data.crew; const [pick, setPick] = useState(null);                       // {slot: i} or {extra: true}
+  if (!c || c.default == null || !c.slots) return null;
+  const list = workers.filter((w) => w.active);
+  const nameOf = (id) => (list.find((w) => w.id === id) || workers.find((w) => w.id === id) || {}).name || '…';
+  const taken = new Set([...c.slots.filter((x) => x > 0), ...c.extra]);
+  const save = (slots, extra, confirmed) => act({ action: 'crew_att', slots, extra, confirmed });
+  const setSlot = (i, v) => save(c.slots.map((x, k) => (k === i ? v : x)), c.extra, true);                  // choosing a name yourself counts as checking it
+  const items = (mine) => [{ id: '0', name: tr('att.none') }, ...list.filter((w) => !taken.has(w.id) || w.id === mine).map((w) => ({ id: String(w.id), name: w.name }))];
+  const need = !c.complete;
+  return (
+    <div className="card crewatt" data-testid="crew-att">
+      <div className="step"><h3>{tr('att.title')}</h3><b className={'attcount' + (c.present < c.default ? ' low' : '')} data-testid="att-count">{tr('att.of', { p: c.present, d: c.default })}{c.extraCount > 0 ? ' ' + tr('att.extra', { n: c.extraCount }) : ''}</b></div>
+      {c.prefilled && !c.confirmed && <small className="muted">{tr('att.check')}</small>}
+      {c.slots.map((v, i) => (
+        <div key={i} className="attrow"><span>{tr('att.worker', { n: i + 1 })}</span>
+          <button type="button" className={'crewpick wide' + (v === null ? ' empty' : '')} data-testid={'att-slot-' + i} onClick={() => setPick({ slot: i })}>{v === 0 ? tr('att.none') : v ? nameOf(v) : tr('att.choose')}</button></div>))}
+      {c.extra.map((id) => (
+        <div key={id} className="attrow extra"><span>{tr('att.extraBox')}</span>
+          <button type="button" className="crewpick wide" data-testid={'att-extra-' + id} disabled>{nameOf(id)}</button>
+          <button type="button" className="mini" aria-label={tr('att.remove')} data-testid={'att-remove-' + id} onClick={() => save(c.slots, c.extra.filter((x) => x !== id), true)}>✕</button></div>))}
+      <div className="attact">
+        <button type="button" className="ghost" data-testid="att-add" onClick={() => setPick({ extra: true })}>{tr('att.addWorker')}</button>
+        {c.complete && !c.confirmed && <button type="button" className="primary" data-testid="att-confirm" onClick={() => save(c.slots, c.extra, true)}>{tr('att.confirm')} ✓</button>}
+        {c.complete && c.confirmed && <span className="badge ok" data-testid="att-confirmed">✓ {tr('att.confirmed')}</span>}
+      </div>
+      {need && <small className="err" data-testid="att-need">{tr('att.need')}</small>}
+      {pick && <PickerSheet title={pick.extra ? tr('att.addWorker') : tr('att.worker', { n: pick.slot + 1 })} items={pick.extra ? items(null).slice(1) : items(c.slots[pick.slot])} onClose={() => setPick(null)}
+        onPick={(x) => { if (pick.extra) save(c.slots, [...c.extra, Number(x.id)], true); else setSlot(pick.slot, Number(x.id)); }} />}
+    </div>
+  );
+}
+
 export function CrewStep({ data, act, workers, goWorkers }) {
   const sp = workers.filter((w) => w.active && w.role !== 'other');
   const m = (id) => data.meters.find((x) => x.nozzle_id === id) || {};
@@ -243,6 +277,7 @@ export function CrewStep({ data, act, workers, goWorkers }) {
   if (!sp.length) return <div className="card"><h3>{tr('crew.title')}</h3><button className="big" onClick={goWorkers}>{tr('crew.first')}</button></div>;
   return (
     <>
+      <CrewAttendance data={data} act={act} workers={workers} />
       <div className="na-top"><span className="muted na-prog">{tr('na.progress', { a: done, t: live.length })}</span><button type="button" className="na-pill" onClick={same}>{tr('na.same')}</button></div>
       <CrewGrid sp={sp} value={(id) => m(id).worker_id || ''} onPick={choose} unused={(id) => !!m(id).not_in_use} none={(id) => !m(id).worker_id} />
     </>

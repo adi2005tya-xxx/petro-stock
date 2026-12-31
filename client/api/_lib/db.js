@@ -255,6 +255,11 @@ CREATE TABLE IF NOT EXISTS collections (
 );
 CREATE INDEX IF NOT EXISTS collections_shift ON collections (shift_date, shift_no);
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS next_crew JSONB;
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS crew_default INT;
+ALTER TABLE shifts ADD COLUMN IF NOT EXISTS crew_att JSONB;
+CREATE TABLE IF NOT EXISTS crew_settings (id INT PRIMARY KEY DEFAULT 1, day_count INT NOT NULL DEFAULT 2, night_count INT NOT NULL DEFAULT 2);
+CREATE TABLE IF NOT EXISTS shift_attendance (shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE, worker_id INT NOT NULL REFERENCES workers(id), extra BOOLEAN NOT NULL DEFAULT false, PRIMARY KEY (shift_id, worker_id));
+CREATE TABLE IF NOT EXISTS attendance_log (id SERIAL PRIMARY KEY, shift_id INT NOT NULL, at TIMESTAMPTZ NOT NULL DEFAULT now(), by_name TEXT, role TEXT, reason TEXT, before JSONB, after JSONB);
 ALTER TABLE collections ADD COLUMN IF NOT EXISTS collected_at TIMESTAMPTZ;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS by_name TEXT;
 ALTER TABLE ledger ADD COLUMN IF NOT EXISTS by_uid INT;

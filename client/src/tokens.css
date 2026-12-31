@@ -702,3 +702,17 @@ body.kp-open{padding-bottom:300px}
 .testfuels .testgrid{grid-template-columns:1fr;gap:8px}
 .testfuels .tcell .trbox{min-width:0;max-width:112px;padding:0 8px}
 .testfuels .tcell .trbox input{font-size:16px}
+
+/* ---- Daily Sales Report: toolbar on one line; a column grows for big numbers and never wraps them ---- */
+.dsrbar{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.dsrbar::-webkit-scrollbar{display:none}
+.dsrbar .dsrtabs,.dsrbar .dsrtools{flex:none;flex-wrap:nowrap}.dsrbar .dsrtools{margin-left:auto}
+.dsrbar button{white-space:nowrap;min-height:40px;padding:0 12px;font-size:13.5px}.dsrbar .dsrtab{padding:0 14px}
+.dsrtbl{table-layout:auto;width:max-content}.dsrtbl td{text-overflow:clip}.dsrtbl td.dsrnum{white-space:nowrap}
+.ownerview .tabbar .tab{white-space:nowrap}
+.ccaddbtn{min-height:44px;padding:0 16px;white-space:nowrap}
+
+/* ---- attendance boxes in the Salesperson step ---- */
+.crewatt{display:flex;flex-direction:column;gap:8px}.crewatt .step{align-items:center}.attcount{font-size:16px;font-variant-numeric:tabular-nums}.attcount.low{color:var(--danger-text)}
+.attrow{display:flex;align-items:center;gap:10px}.attrow>span{flex:none;min-width:96px;font-size:13px;color:var(--text-muted);font-weight:700}.attrow .crewpick{flex:1;min-width:0;justify-content:flex-start}.attrow .crewpick.empty{color:var(--text-muted);border-style:dashed}.attrow.extra .crewpick{opacity:1}
+.attact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.attact button{min-height:44px}
+.attdl{display:flex;gap:8px;margin:4px 0}.attdl button{min-height:40px;padding:0 14px}

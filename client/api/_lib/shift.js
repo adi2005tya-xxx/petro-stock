@@ -10,7 +10,7 @@ export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().
 const addDay = (d) => new Date(new Date(d + 'T00:00:00Z').getTime() + 86400e3).toISOString().slice(0, 10);
 
 const SHIFT_COLS = `id, to_char(shift_date,'YYYY-MM-DD') AS shift_date, shift_no, status, rates, price_changed, prices_confirmed,
-  opened_by, locked_by, locked_at, summary, next_crew, created_at`;
+  opened_by, locked_by, locked_at, summary, next_crew, created_at, crew_default, crew_att`;
 
 // What the next shift should look like (date, number, rates, opening readings, opening stock), from the last closed shift.
 export async function nextInfo() {
@@ -35,6 +35,53 @@ export async function testingDefaults() {
   const d = def ? def.d : 5, per = {};
   for (const r of (await query('SELECT nozzle_id, litres::float8 AS litres FROM test_defaults')).rows) per[r.nozzle_id] = r.litres;
   return { default_litres: d, nozzles: Object.fromEntries(NOZZLES.map((n) => [n.id, per[n.id] ?? d])) };
+}
+// ---- workers on the shift (attendance): the owner's default headcount for Day and Night, copied onto each new shift so a later change never touches old ones ----
+export async function crewCounts() {
+  const r = (await query('SELECT day_count, night_count FROM crew_settings WHERE id=1')).rows[0];
+  return { day: r ? r.day_count : 2, night: r ? r.night_count : 2 };
+}
+export const crewDefaultFor = (no, c) => (Number(no) === 1 ? c.day : c.night);
+const presentIds = (att) => [...new Set([...(att.slots || []).filter((x) => x > 0), ...(att.extra || [])].map(Number))];
+// what the Salesperson step shows: the boxes, the extra workers, and whether the manager has confirmed them
+async function crewOf(s) {
+  const def = s.crew_default ?? crewDefaultFor(s.shift_no, await crewCounts());
+  if (s.status === 'locked') {
+    const rows = (await query('SELECT a.worker_id, a.extra, w.name FROM shift_attendance a JOIN workers w ON w.id=a.worker_id WHERE a.shift_id=$1 ORDER BY a.extra, w.name', [s.id])).rows;
+    return { default: s.crew_default ?? null, present: rows.length, extra: Math.max(0, rows.length - (s.crew_default ?? rows.length)), names: rows.map((r) => r.name), recorded: !!s.crew_att };
+  }
+  let att = s.crew_att, prefilled = false;
+  if (!att) {                                       // nothing saved yet: offer the workers chosen as "Next shift workers" last time, to be checked and confirmed
+    const last = (await query(`SELECT next_crew FROM shifts WHERE status='locked' AND (shift_date, shift_no) < ($1::date, $2) ORDER BY shift_date DESC, shift_no DESC LIMIT 1`, [s.shift_date, s.shift_no])).rows[0];
+    const ids = last && last.next_crew ? [...new Set(Object.keys(last.next_crew).sort((a, b) => a - b).map((k) => Number(last.next_crew[k])).filter(Boolean))] : [];
+    const ok = ids.length ? new Set((await query('SELECT id FROM workers WHERE id = ANY($1::int[]) AND active', [ids])).rows.map((r) => r.id)) : new Set();
+    const pre = ids.filter((i) => ok.has(i));
+    att = { slots: Array.from({ length: def }, (_, i) => pre[i] ?? null), extra: pre.slice(def), confirmed: false }; prefilled = pre.length > 0;
+  }
+  const slots = Array.from({ length: def }, (_, i) => (att.slots || [])[i] ?? null);
+  const present = presentIds({ slots, extra: att.extra || [] }).length;
+  return { default: def, slots, extra: att.extra || [], confirmed: !!att.confirmed, prefilled, present, extraCount: Math.max(0, present - def), complete: slots.every((x) => x !== null) && present >= 1 };
+}
+// at closing: the attendance is written down (rows for the report, a history line when it changed). Returns a remark when something is missing.
+export async function saveAttendance(id, user, reason) {
+  const s = (await query('SELECT crew_default, crew_att FROM shifts WHERE id=$1', [id])).rows[0];
+  if (!s || s.crew_default == null) return null;                                           // a shift started before this feature: nothing to record
+  const att = s.crew_att; const remarks = [];
+  const ids = att ? presentIds(att) : [];
+  const before = (await query('SELECT w.name, a.extra FROM shift_attendance a JOIN workers w ON w.id=a.worker_id WHERE a.shift_id=$1 ORDER BY w.name', [id])).rows;
+  await query('DELETE FROM shift_attendance WHERE shift_id=$1', [id]);
+  const extras = new Set(att ? (att.extra || []).map(Number) : []);
+  for (const w of ids) await query('INSERT INTO shift_attendance (shift_id, worker_id, extra) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [id, w, extras.has(w) && !(att.slots || []).includes(w)]);
+  const after = (await query('SELECT w.name, a.extra FROM shift_attendance a JOIN workers w ON w.id=a.worker_id WHERE a.shift_id=$1 ORDER BY w.name', [id])).rows;
+  if (JSON.stringify(before) !== JSON.stringify(after)) await query('INSERT INTO attendance_log (shift_id, by_name, role, reason, before, after) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb)', [id, user.name || null, user.role, reason || null, JSON.stringify(before), JSON.stringify(after)]);
+  if (!att) remarks.push('Attendance was not entered for this shift.');
+  else {
+    const empty = (att.slots || []).filter((x) => x === null || x === undefined).length;
+    if (empty) remarks.push(`Attendance: ${empty} worker box${empty === 1 ? ' was' : 'es were'} left empty.`);
+    if (!ids.length) remarks.push('Attendance: nobody was marked present.');
+    else if (!att.confirmed) remarks.push('Attendance: the worker names were not confirmed.');
+  }
+  return { remarks, present: ids.length, default: s.crew_default, names: after.map((r) => r.name) };
 }
 export async function loadShift(id) {
   const s = (await query(`SELECT ${SHIFT_COLS} FROM shifts WHERE id=$1`, [id])).rows[0];
@@ -64,7 +111,8 @@ export async function loadShift(id) {
   const prev_crew = {};
   for (const r of crewRows) prev_crew[r.nozzle_id] = r.worker_id;
   const testing = { due: s.shift_no === 1, ...tdef };
-  return { ...data, testing, prev_crew, prev_litres: prev, tank_avg, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
+  const crew = await crewOf(s);
+  return { ...data, crew, testing, prev_crew, prev_litres: prev, tank_avg, summary, tally: s.status === 'locked' ? await loadTally(id, summary) : null };
 }
 
 // The owner's cash count for a closed shift: what each worker needed to hand in (from the closed summary) and what the owner counted.

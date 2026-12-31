@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import { downloadShiftPdf } from '../close/pdf.js';
 import { useSettings, pumpName } from '../settings.js';
 import { leftLogo } from '../../shared/brand.js';
 
-// The owner downloads every shift between two dates: one spreadsheet (CSV, opens in Excel) or the shift report PDFs (one file per shift)
+// The owner downloads every shift between two dates: one spreadsheet (CSV, opens in Excel) or ONE PDF with every shift report in the range
 const iso = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
 const today = () => iso(new Date());
 const monthStart = () => { const d = new Date(); d.setDate(1); return iso(d); };
@@ -40,14 +39,16 @@ export default function RangeDownload() {
     setBusy('pdf'); setErr(''); setMsg('');
     try {
       const list = await fetchRange(); if (!list.length) { setErr('No closed shifts between these dates.'); return; }
-      let n = 0;
-      for (const s of list) {
-        setMsg(`Making PDF ${n + 1} of ${list.length}…`);
+      const { makeCleanPdf } = await import('../close/reportPdf.js');
+      const into = { doc: null }; let n = 0;                                          // every shift goes into ONE file, oldest first
+      for (const s of [...list].sort((x, y) => (x.date + x.no < y.date + y.no ? -1 : 1))) {
+        setMsg(`Making page ${n + 1} of ${list.length}…`);
         const full = await api('shifts?id=' + s.id);
-        await downloadShiftPdf(full.summary, { lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null });
-        n++; await new Promise((r) => setTimeout(r, 500));
+        await makeCleanPdf(full.summary, { into, lockedBy: full.shift.locked_by, lockedAt: full.shift.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: null });
+        n++;
       }
-      setMsg(`${n} PDF${n === 1 ? '' : 's'} downloaded. If only the first arrived, allow multiple downloads for this site in the browser.`);
+      into.doc.save(`shift-reports-${from}-to-${to}.pdf`);
+      setMsg(`One PDF with ${n} shift${n === 1 ? '' : 's'} downloaded.`);
     } catch (e) { setErr(e.message); } finally { setBusy(''); }
   }
   return (
@@ -57,7 +58,7 @@ export default function RangeDownload() {
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><small className="muted">From</small><input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} data-testid="range-from" /></label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><small className="muted">To</small><input type="date" value={to} min={from} max={today()} onChange={(e) => setTo(e.target.value)} data-testid="range-to" /></label>
         <button disabled={!!busy || !from || !to || from > to} onClick={csv} data-testid="range-csv">{busy === 'csv' ? 'Preparing…' : 'Spreadsheet (CSV)'}</button>
-        <button disabled={!!busy || !from || !to || from > to} onClick={pdfs} data-testid="range-pdf">{busy === 'pdf' ? 'Making PDFs…' : 'Shift reports (PDF)'}</button>
+        <button disabled={!!busy || !from || !to || from > to} onClick={pdfs} data-testid="range-pdf">{busy === 'pdf' ? 'Making PDF…' : 'Shift reports (one PDF)'}</button>
       </div>
       {msg && <small className="muted">{msg}</small>}
       {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}

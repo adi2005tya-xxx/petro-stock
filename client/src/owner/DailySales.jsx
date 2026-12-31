@@ -70,12 +70,14 @@ export default function DailySales({ goTally }) {
         <div className="dsrmonth"><button type="button" className="rbtn ghost" aria-label={tr('dsr.prev')} onClick={() => setYm(shiftMonth(ym, -1))}>‹</button>
           <h3>{monthName(m)} {y}</h3>
           <button type="button" className="rbtn ghost" aria-label={tr('dsr.next')} onClick={() => setYm(shiftMonth(ym, 1))}>›</button></div>
+        <div className="dsrbar">
         {data && data.products.length > 1 && <div className="dsrtabs" role="tablist">{data.products.map((x, i) => <button key={x.fuel} role="tab" aria-selected={i === pi} className={'dsrtab ' + x.fuel + (i === pi ? ' on' : '')} onClick={() => { setPi(i); setSel(null); setHist([]); }}>{x.fuel}</button>)}</div>}
         <div className="dsrtools">
           <button type="button" onClick={() => setMenu(true)}>{tr('dsr.columns')}</button>
           <button type="button" disabled={!hist.length} onClick={undo}>↶ {tr('dsr.undo')}</button>
           <button type="button" disabled={!layout} onClick={reset}>{tr('dsr.reset')}</button>
           <button type="button" className="primary" disabled={!data} onClick={() => setDl(true)}>⬇ {tr('dsr.download')}</button>
+        </div>
         </div>
         {sel && (() => { const c = all.find((x) => x.id === sel); return c ? (
           <div className="dsrsel"><b>{c.groupLabel ? c.groupLabel + ' · ' : ''}{c.label}</b>
@@ -88,12 +90,12 @@ export default function DailySales({ goTally }) {
       {data && !p && <div className="card"><p className="muted">{tr('dsr.none')}</p></div>}
       {p && (
         <div className="dsrwrap card">
-          <table className="dsrtbl" style={{ width: shown.reduce((a, c) => a + wOf(c), 0) }}>
+          <table className="dsrtbl" style={{ minWidth: shown.reduce((a, c) => a + wOf(c), 0) }}>
             <colgroup>{shown.map((c) => <col key={c.id} style={{ width: wOf(c) }} />)}</colgroup>
             <thead>
               <tr>{groups.map((g, i) => <th key={i} colSpan={g.n} className={'dsrgrp' + (g.key === 'date' ? ' stick' : '')}>{g.label}</th>)}</tr>
               <tr>{shown.map((c, i) => (
-                <th key={c.id} className={'dsrth' + (c.id === 'date' ? ' stick' : '') + (sel === c.id ? ' sel' : '')} style={c.id === 'date' ? { left: 0 } : undefined} draggable={c.id !== 'date'}
+                <th key={c.id} className={'dsrth' + (c.id === 'date' ? ' stick' : '') + (sel === c.id ? ' sel' : '')} style={{ minWidth: wOf(c), ...(c.id === 'date' ? { left: 0 } : null) }} draggable={c.id !== 'date'}
                   onDragStart={() => { dragId.current = c.id; }} onDragOver={(e) => e.preventDefault()} onDrop={() => drop(c.id)} onClick={() => setSel(sel === c.id ? null : c.id)} onDoubleClick={() => fit(c)}>
                   <span>{c.label}</span><i className="dsrgrip" onPointerDown={(e) => startResize(e, c)} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); fit(c); }} />
                 </th>))}</tr>

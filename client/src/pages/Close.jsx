@@ -155,10 +155,11 @@ function Wizard({ data, setData, role, onExit, goTab }) {
 
   useEffect(() => { cached('workers').then((d) => setWorkers(d.workers)).catch(() => {}); }, []);
   useEffect(() => { if (step === 9) reload(); }, [step]);          // the report is built fresh on the server when it is opened
-  const LEAN = new Set(['meter', 'testing', 'next_crew']);
+  const LEAN = new Set(['meter', 'testing', 'next_crew', 'crew_att']);
   const patch = (b) => (p) => {                          // what the server has just accepted, shown at once
     if (b.action === 'meter') return { ...p, meters: p.meters.map((m) => (m.nozzle_id !== b.nozzle_id ? m : { ...m, ...('closing' in b ? { closing: b.closing, source: b.source || m.source, ...(b.photo ? { has_photo: true } : b.source !== 'scan' ? { has_photo: false } : {}) } : {}), ...('worker_id' in b ? { worker_id: b.worker_id || null, worker: (workers.find((w) => String(w.id) === String(b.worker_id)) || {}).name || null } : {}) })) };
     if (b.action === 'testing') return { ...p, meters: p.meters.map((m) => (b.values[m.nozzle_id] === undefined ? m : { ...m, test_litres: Number(b.values[m.nozzle_id]), test_is_default: Math.abs(Number(b.values[m.nozzle_id]) - ((p.testing && p.testing.nozzles[m.nozzle_id]) ?? 0)) < 1e-9 })) };
+    if (b.action === 'crew_att') return { ...p, crew: (() => { const slots = b.slots, extra = b.extra, ids = new Set([...slots.filter((x) => x > 0), ...extra]); return { ...p.crew, slots, extra, confirmed: !!b.confirmed, prefilled: false, present: ids.size, extraCount: Math.max(0, ids.size - p.crew.default), complete: slots.every((x) => x !== null) && ids.size >= 1 }; })() };
     if (b.action === 'next_crew') return { ...p, shift: { ...p.shift, next_crew: b.crew } };
     return p;
   };
@@ -189,7 +190,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const okRef = useRef(false), readyRef = useRef(false), savingRef = useRef(0);
   const nc = data.shift.next_crew || {}, crewSet = true;       // the next shift's people are set (they default to the current ones)
   const dipsSaved = data.dips.every((x) => x.litres != null && x.opening_litres != null);
-  const crewDone = true, entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
+  const crewDone = !data.crew || data.crew.default == null || !data.crew.slots || (data.crew.complete && data.crew.confirmed), entriesDone = data.entries.every((e) => e.confirmed || ownerPay(e));
   // `ready` lights the Next button the moment the last value is typed; `ok` is true once everything is saved, and only then does the step change
   const ready = [true, dipState.ready || dipsSaved, meterState.ready, true, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];
   const ok = [true, dipsSaved && (dipState.ready ? dipState.saved : true), meterState.ready && meterState.saved, true, loads.length === 0, crewDone, entriesDone, true, crewSet, true][step];

@@ -26,7 +26,9 @@ function complete(s, meta) {
 export async function makeCleanPdf(s0, meta = {}) {
   const s = complete(s0, meta);
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
-  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  // meta.into = { doc } builds several shifts into ONE file: the next shift starts on a new page of the same document
+  let doc = meta.into && meta.into.doc; if (doc) doc.addPage(); else { doc = new jsPDF({ unit: 'pt', format: 'a4' }); if (meta.into) meta.into.doc = doc; }
+  const startPage = doc.getNumberOfPages();
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
   const ML = 15 * MM, MT = 14 * MM, MB = 12 * MM, CW = W - 2 * ML, GAP = 5 * MM, LIMIT = H - MB - 24;
   const entries = s.debt.entries || s.debt.customers.flatMap((c) => ['Petrol', 'Diesel'].filter((f) => c[f] && c[f].amount).map((f) => ({ name: c.name, fuel: f, litres: c[f].litres, amount: c[f].amount })));
@@ -178,11 +180,11 @@ export async function makeCleanPdf(s0, meta = {}) {
 
   // ---- 7. footer on every page
   const pages = doc.getNumberOfPages(), printed = when(new Date());
-  for (let i = 1; i <= pages; i++) {
+  for (let i = startPage; i <= pages; i++) {
     doc.setPage(i);
     line(ML, H - MB - 12, W - ML, 0.5, ROW);
     text(`Printed ${printed} · Petro Stock`, ML, H - MB, { size: 8, color: LABEL });
-    text(`Page ${i} of ${pages}`, W - ML, H - MB, { size: 8, color: LABEL, align: 'right' });
+    text(`Page ${i - startPage + 1} of ${pages - startPage + 1}`, W - ML, H - MB, { size: 8, color: LABEL, align: 'right' });
   }
   return doc;
 }

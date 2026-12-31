@@ -30,6 +30,7 @@ export default function ShiftReport({ s, tally, signoff }) {
           <div className="stat"><small>Total sales</small><b>{fmtR(s.totals.sales)}</b></div>
           <div className="stat"><small>Credit given</small><b>{fmtR(s.totals.debt)}</b></div>
           <div className="stat"><small>Cash to collect</small><b>{fmtR(cash)}</b></div>
+          {s.attendance && <div className="stat" data-testid="rep-workers"><small>{tr('rep.workers')}</small><b>{tr('att.of', { p: s.attendance.present, d: s.attendance.default })}{s.attendance.present > s.attendance.default ? ' ' + tr('att.extra', { n: s.attendance.present - s.attendance.default }) : ''}</b></div>}
           <div className="stat"><small>Petrol litres</small><b>{fmtL(s.fuelTotals.Petrol.litres)} L</b></div>
           <div className="stat"><small>Diesel litres</small><b>{fmtL(s.fuelTotals.Diesel.litres)} L</b></div>
         </div>

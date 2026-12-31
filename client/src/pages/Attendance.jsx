@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { tr } from '../i18n.js';
 import { toast } from '../ui.jsx';
+import { exportAttendancePdf, exportAttendanceXlsx } from './attExport.js';
 
 const addMonth = (m, n) => { const [y, mo] = m.split('-').map(Number), d = new Date(Date.UTC(y, mo - 1 + n, 1)); return d.toISOString().slice(0, 7); };
 const monthName = (m) => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -67,12 +68,18 @@ function Team({ d, month, setMonth }) {
       <div className="card">
         <Nav month={month} setMonth={setMonth} today={d.today} />
         <div className="attsum"><b>{d.shifts}</b> shift{d.shifts === 1 ? '' : 's'} worked<small className="muted"> · {sum} attendances</small></div>
+        <div className="attdl"><button type="button" data-testid="att-pdf" onClick={() => exportAttendancePdf(d).catch((e) => toast(e.message, 'bad'))}>⬇ {tr('att.dlPdf')}</button><button type="button" data-testid="att-xlsx" onClick={() => exportAttendanceXlsx(d).catch((e) => toast(e.message, 'bad'))}>⬇ {tr('att.dlXlsx')}</button></div>
         <h3>Total attendance</h3>
         {!d.totals.length && <p className="muted" style={{ margin: 0 }}>No closed shifts in this month yet.</p>}
         {d.totals.length > 0 && (
           <table className="atttbl totals"><thead><tr><th>Name</th><th>Day</th><th>Night</th><th>Total</th></tr></thead>
             <tbody>{d.totals.map((t) => <tr key={t.name}><td>{t.name}</td><td>{t.day}</td><td>{t.night}</td><td><b>{t.total}</b></td></tr>)}
               <tr className="tot"><td>All</td><td>{d.totals.reduce((a, t) => a + t.day, 0)}</td><td>{d.totals.reduce((a, t) => a + t.night, 0)}</td><td><b>{sum}</b></td></tr></tbody></table>)}
+      </div>
+      <div className="card" data-testid="att-short">
+        <h3>{tr('att.shortTitle')}</h3>
+        {!(d.short || []).length ? <p className="muted" style={{ margin: 0 }}>{tr('att.shortNone')}</p> : <table className="atttbl"><thead><tr><th>{tr('att.date')}</th><th>{tr('att.shift')}</th><th>{tr('att.presentCol')}</th><th>{tr('att.names')}</th></tr></thead>
+          <tbody>{d.short.map((x) => <tr key={x.date + x.shift}><td>{x.date.slice(8)}/{x.date.slice(5, 7)}</td><td>{x.shift === 1 ? tr('att.day') : tr('att.night')}</td><td>{x.present} / {x.default}</td><td>{x.names.join(', ') || '—'}</td></tr>)}</tbody></table>}
       </div>
       <div className="card">
         <h3>Day by day</h3>

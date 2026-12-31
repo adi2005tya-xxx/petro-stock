@@ -159,3 +159,12 @@ button[aria-busy=true]::after{content:"";display:inline-block;width:14px;height:
 /* 4. balance preview */
 .balprev{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 10px;border-radius:12px;background:var(--surface-raised);border:1px solid var(--border);margin:6px 0}
 .balprev span{display:flex;flex-direction:column;align-items:center;min-width:0}.balprev small{font-size:11px;color:var(--text-muted)}.balprev b{font-size:16px;font-variant-numeric:tabular-nums}.balprev .new b.up{color:var(--danger-text)}.balprev .new b.down{color:var(--success-text,#15803d)}.balprev .arrow{font-size:18px;color:var(--text-muted)}
+
+/* a picker (a list of names) drops down from the top, where the search bar is, and does not open the keyboard by itself */
+@media (max-width:959px){
+  .tsheet-scrim.top{align-items:flex-start}
+  .tsheet-scrim.top .tsheet{border-radius:0 0 22px 22px;max-height:72vh;animation-name:sheetdown;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .tsheet-scrim.top.leaving .tsheet{transform:translateY(-100%)}
+  @keyframes sheetdown{from{transform:translateY(-100%)}to{transform:none}}
+  .tsheet-scrim.top .tsheet-grip{display:none}
+}

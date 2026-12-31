@@ -3,7 +3,7 @@ import { useLayout } from './_lib/layout.js';
 import { authed } from './_lib/auth.js';
 import { NOZZLES, TANKS, FUELS, LAYOUT } from '../shared/pump.js';
 import { ccMeta, ccAdd, ccCancel, ccList } from './_lib/cashcount.js';
-import { testingDefaults, loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, collectionsFor, currentShift, shiftAfter, DENOMS } from './_lib/shift.js';
+import { testingDefaults, loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, crewCounts, crewDefaultFor, saveAttendance, collectionsFor, currentShift, shiftAfter, DENOMS } from './_lib/shift.js';
 
 const fail = (res, msg, code = 400, extra = {}) => res.status(code).json({ error: msg, ...extra });
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -171,7 +171,7 @@ export default async function handler(req, res) {
       const date = b.date || info.date, no = Number(b.shift_no || info.no);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !(Number.isInteger(no) && no >= 1 && no <= LAYOUT.shifts)) return fail(res, 'Invalid date or shift number');
       let sid;
-      try { sid = (await query('INSERT INTO shifts (shift_date, shift_no, rates, opened_by) VALUES ($1,$2,$3::jsonb,$4) RETURNING id', [date, no, JSON.stringify(info.rates), user.role])).rows[0].id; }
+      try { sid = (await query('INSERT INTO shifts (shift_date, shift_no, rates, opened_by, crew_default) VALUES ($1,$2,$3::jsonb,$4,$5) RETURNING id', [date, no, JSON.stringify(info.rates), user.role, crewDefaultFor(no, await crewCounts())])).rows[0].id; }
       catch (e) { if (e.code === '23505') return fail(res, 'That shift already exists', 409); throw e; }
       const prevCrew = ((await query(`SELECT next_crew FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0] || {}).next_crew;
       const td = await testingDefaults();
@@ -251,6 +251,17 @@ export default async function handler(req, res) {
         const changed = FUELS.some((f) => Number(prior[f]) !== rates[f]);
         await query('UPDATE shifts SET rates=$2::jsonb, price_changed=$3, prices_confirmed=true WHERE id=$1', [id, JSON.stringify(rates), changed]);
         await audit(id, 'prices', changed ? `changed from ${JSON.stringify(prev)}` : 'no change', rates);
+        break;
+      }
+      case 'crew_att': {                                                   // who came to this shift: the boxes, the extra workers, and the manager's confirmation
+        const def = (await query('SELECT crew_default, shift_no FROM shifts WHERE id=$1', [id])).rows[0];
+        const n = def.crew_default ?? crewDefaultFor(def.shift_no, await crewCounts());
+        const slots = Array.from({ length: n }, (_, i) => { const v = (Array.isArray(b.slots) ? b.slots : [])[i]; return v === 0 || v === '0' ? 0 : Number(v) > 0 ? Number(v) : null; });
+        const extra = (Array.isArray(b.extra) ? b.extra : []).map(Number).filter((x) => x > 0).slice(0, 20);
+        const ids = [...slots.filter((x) => x > 0), ...extra];
+        if (new Set(ids).size !== ids.length) return fail(res, 'The same worker is chosen twice');
+        if (ids.length && (await query('SELECT id FROM workers WHERE id = ANY($1::int[]) AND active', [ids])).rows.length !== ids.length) return fail(res, 'Choose workers from the list');
+        await query('UPDATE shifts SET crew_att=$2::jsonb, crew_default=COALESCE(crew_default,$3) WHERE id=$1', [id, JSON.stringify({ slots, extra, confirmed: !!b.confirmed }), n]);
         break;
       }
       case 'next_crew': {                                                  // who works the next shift (asked just before closing this one)
@@ -365,7 +376,10 @@ export default async function handler(req, res) {
         // cash the owner took from creditors is not the manager's to confirm: it simply counts in this shift
         await query(`UPDATE ledger SET shift_id=$1, confirmed_at=now(), confirmed_by='owner' WHERE kind='payment' AND by_role='owner' AND confirmed_at IS NULL AND NOT voided`, [id]);
         data = await loadShift(id);
-        const summary = buildSummary(data); summary.remarks = problems;
+        const un = (await query(`SELECT reason FROM shift_audit WHERE shift_id=$1 AND action='unlock' ORDER BY at DESC, id DESC LIMIT 1`, [id])).rows[0];
+        const att = await saveAttendance(id, user, sh.was_locked ? 'Corrected after closing' + (un && un.reason ? ': ' + un.reason : '') : null);
+        const summary = buildSummary(data); summary.remarks = [...problems, ...((att && att.remarks) || [])];
+        if (att) summary.attendance = { present: att.present, default: att.default, names: att.names };
         await query(`UPDATE shifts SET status='locked', summary=$2::jsonb, locked_by=$3, locked_at=now() WHERE id=$1`, [id, JSON.stringify(summary), user.name || user.role]);       // the manager's own name; the role only when the login has no name
         await audit(id, 'lock', sh.was_locked ? 're-locked after edit' : null, summary);
         break;
@@ -378,7 +392,7 @@ export default async function handler(req, res) {
       }
       default: return fail(res, 'Unknown action');
     }
-    if (b.lean === true && ['meter', 'testing', 'next_crew'].includes(b.action)) return res.json({ lean: true, action: b.action });       // the screen already shows the change: no need to rebuild the whole shift
+    if (b.lean === true && ['meter', 'testing', 'next_crew', 'crew_att'].includes(b.action)) return res.json({ lean: true, action: b.action });       // the screen already shows the change: no need to rebuild the whole shift
     return res.json(await loadShift(id));
   } catch (e) { console.error(e); res.status(500).json({ error: errMsg(e) }); }
 }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { tr } from '../i18n.js';
 
 // One sheet for every picker and form: a bottom sheet on a phone, a side sheet on a laptop. Closes with the visible ✕, the Esc key, a tap outside, or a drag down on the handle.
-export default function Sheet({ title, onClose: onCloseProp, children, footer, wide }) {
+export default function Sheet({ title, onClose: onCloseProp, children, footer, wide, top }) {
   const [leaving, setLeaving] = useState(false);
   const onClose = useRef(null); onClose.current = onCloseProp;
   const close = useRef(() => { setLeaving(true); setTimeout(() => onClose.current && onClose.current(), 180); }).current;          // slides down first, then goes
@@ -25,7 +25,7 @@ export default function Sheet({ title, onClose: onCloseProp, children, footer, w
   const move = (e) => { if (drag.current) setDy(Math.max(0, e.clientY - drag.current.y)); };
   const up = () => { if (drag.current) { const far = dy > 100; drag.current = null; setDy(0); if (far) close(); } };
   return createPortal(
-    <div className={'tsheet-scrim' + (leaving ? ' leaving' : '')} onClick={close}>
+    <div className={'tsheet-scrim' + (top ? ' top' : '') + (leaving ? ' leaving' : '')} onClick={close}>
       <div ref={box} className={'tsheet' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title} style={dy ? { transform: `translateY(${dy}px)`, transition: 'none' } : undefined} onClick={(e) => e.stopPropagation()}>
         <div className="tsheet-grip" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} aria-hidden="true"><i /></div>
         <div className="tsheet-head"><h3>{title}</h3><button type="button" className="tsheet-x" aria-label={tr('touch.close')} onClick={close}>✕</button></div>

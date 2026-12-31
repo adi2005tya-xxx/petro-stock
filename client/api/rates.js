@@ -2,7 +2,7 @@ import { query, init, errMsg } from './_lib/db.js';
 import { useLayout } from './_lib/layout.js';
 import { authed } from './_lib/auth.js';
 import { DEFAULT_RATES } from '../shared/pump.js';
-import { nextInfo, testingDefaults } from './_lib/shift.js';
+import { nextInfo, testingDefaults, crewCounts } from './_lib/shift.js';
 import { NOZZLES } from '../shared/pump.js';
 import { mergeSettings, mergeStaffMessage, STAFF_MAX } from '../shared/brand.js';
 
@@ -18,6 +18,14 @@ export default async function handler(req, res) {
       return { default_litres: td.default_litres, nozzles: NOZZLES.map((n) => ({ id: n.id, label: n.label, code: n.code || null, fuel: n.fuel, machine: n.machine, machine_name: n.machine_name || null, side: n.side || null, slot: n.slot ?? null, litres: td.nozzles[n.id] })), nometer };
     };
     if (req.method === 'GET' && req.query?.testing) return res.json(await testingView());
+    if (req.method === 'GET' && req.query?.crew) return res.json(await crewCounts());
+    if (req.method === 'POST' && (req.body || {}).action === 'crew_defaults') {              // how many workers a Day and a Night shift normally has (new shifts only)
+      if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change this' });
+      const ok = (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 20;
+      if (!ok(req.body.day) || !ok(req.body.night)) return res.status(400).json({ error: 'Enter a number from 1 to 20' });
+      await query('INSERT INTO crew_settings (id, day_count, night_count) VALUES (1,$1,$2) ON CONFLICT (id) DO UPDATE SET day_count=EXCLUDED.day_count, night_count=EXCLUDED.night_count', [Number(req.body.day), Number(req.body.night)]);
+      return res.json(await crewCounts());
+    }
     if (req.method === 'POST' && (req.body || {}).action === 'testing_defaults') {
       if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change the testing defaults' });
       const b = req.body, ok = (v) => Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= 1000;
