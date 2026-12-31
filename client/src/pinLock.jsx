@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react';
-import { api, clearAuth, setAuth } from './api.js';
+import { api, clearAuth, setAuth, getAuth } from './api.js';
 import PinPad from './touch/PinPad.jsx';
 import { tr } from './i18n.js';
 
-// The PIN is asked every time someone signs in, and again whenever the app has been left alone for 5 minutes (out of the app, or open but untouched).
-export const IDLE_MS = 5 * 60 * 1000;
+// The PIN is asked every time someone signs in, and again whenever the app has been left alone for a while (out of the app, or open but untouched):
+// 30 minutes for the owner, 15 for the managers and workers.
+export const idleMsFor = (role) => (role === 'owner' ? 30 : 15) * 60 * 1000;
+export const IDLE_MS = idleMsFor('owner');
 const AK = 'pin-active-v1', HK = 'pin-local-v1';
 export const markActive = () => { try { localStorage.setItem(AK, String(Date.now())); } catch { /* ignore */ } };
-export const isIdle = () => { try { return Date.now() - Number(localStorage.getItem(AK) || 0) > IDLE_MS; } catch { return true; } };
+export const isIdle = () => { try { const a = getAuth(); return Date.now() - Number(localStorage.getItem(AK) || 0) > idleMsFor(a && a.role); } catch { return true; } };
 export const deviceId = () => { try { let d = localStorage.getItem('device-id-v1'); if (!d) { d = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2)) + '-0000000000'; localStorage.setItem('device-id-v1', d); } return d; } catch { return 'x'; } };
 export const savedPinUser = () => { try { return JSON.parse(localStorage.getItem('pin-user-v1')); } catch { return null; } };
 const sha = async (t) => { try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); } catch { return null; } };

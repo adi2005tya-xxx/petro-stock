@@ -745,3 +745,7 @@ body.kp-open{padding-bottom:300px}
 /* red mark on a menu item that has something new (owner: closed shifts to approve, new cash counts) */
 .tab{position:relative}.tabdot{position:absolute;top:2px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#dc2626;color:#fff;font:700 11px/18px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--surface)}
 @media (min-width:960px){.ownerview .tab .tabdot{top:50%;right:14px;transform:translateY(-50%)}}
+
+/* the credit form fits the screen: the keys take whatever height is left (no scrolling on an ordinary phone) */
+.compact .keypad button{height:clamp(40px,calc((100dvh - 580px) / 4),66px)}
+.compact .keypad button{min-height:0}
