@@ -32,3 +32,5 @@
 @media (max-height:720px){.ol-left{gap:6px;padding:10px 16px}.ol-day{font-size:26px}.ol-card{padding:7px 12px}.ol-row{min-height:32px}}
 
 body.is-locked{overflow:hidden}
+
+.locknow{font-size:20px;min-width:44px;min-height:44px;background:transparent;border:0;box-shadow:none}

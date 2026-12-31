@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLock, PinLock, markActive } from './pinLock.jsx';
 import { SyncBadge, TabPill } from './touch/Motion.jsx';
 import { setLockGate } from './api.js';
+import { tr } from './i18n.js';
 import { useOwnerBadges } from './ownerBadges.js';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
@@ -105,6 +106,7 @@ export default function App() {
           <BrandMark logo={leftLogo(cfg)} text={type.short} side="l" />
           <div className="barname" style={{ fontFamily: FONTS[cfg.heading_font].css }}>{cfg.heading || pumpName() || 'Petrol Pump'}</div>
           <span className="brandright"><BrandMark logo={cfg.logo_right} text="" side="r" /></span>
+          {auth.kind && !auth.viaAdmin && <button type="button" className="iconbtn locknow" data-testid="lock-now" aria-label={tr('lock.now')} title={tr('lock.now')} onClick={() => setLockedTo(true)}>🔒</button>}
           <PhoneMenu canSettings goSettings={() => setTab('link')} />
         </div>
       </header>
