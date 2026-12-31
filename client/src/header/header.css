@@ -38,3 +38,7 @@
 /* chips on the dashboard wrap instead of being cut off; the To-do card starts level with the other cards */
 .rtpl{flex-wrap:wrap!important;overflow:visible!important}
 @media (min-width:1024px){.dashwrap>.rpanel{top:96px;max-height:calc(100vh - 112px)}}
+/* the logo always fits whole inside its tile, tall or wide (fixed box, so the percentages are definite) */
+.hb-logo{position:relative;display:block;padding:0!important;overflow:hidden}
+.hb-logo img{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:contain;max-width:none;max-height:none}
+.hb-logo>b{position:absolute;inset:0;display:grid;place-items:center}
