@@ -21,7 +21,7 @@ import { loadSuggestions } from '../close/load.js';
 import ShiftReport from '../close/Report.jsx';
 import Statements from '../close/Statements.jsx';
 import { downloadShiftPdf } from '../close/pdf.js';
-import { fmtDate, fmtR } from '../close/fmt.js';
+import { fmtDate, fmtR, fmtL } from '../close/fmt.js';
 import { useSettings, pumpName } from '../settings.js';
 import { leftLogo } from '../../shared/brand.js';
 
@@ -239,6 +239,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       {step === 7 && <ExtrasStep data={data} act={act} workers={workers} />}
       {step === 8 && <NextCrew data={data} act={act} workers={workers} />}
       {step === 9 && (<>
+        <CollectSummary s={data.summary} />
         <CashCheck s={data.summary} id={id} />
         <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
@@ -256,6 +257,23 @@ function Wizard({ data, setData, role, onExit, goTab }) {
 }
 
 /* ------------------------------------------------------------------ */
+// The first thing on the last step: what was sold, the credit, and how much cash each worker has to hand in
+function CollectSummary({ s }) {
+  const fuels = Object.keys(s.fuelTotals || {}); const workers = s.workers || [];
+  const net = workers.reduce((a, w) => a + (w.collection || 0), 0);
+  const cell = (k, label, value, cls) => <div key={k} className={'cs-cell' + (cls ? ' ' + cls : '')}><small>{label}</small><b>{value}</b></div>;
+  return (
+    <section className="card collectsum" data-testid="collect-summary">
+      <div className="cs-grid">
+        {fuels.flatMap((f) => [cell(f + 'l', tr('sum.litres', { f }), fmtL(s.fuelTotals[f].litres) + ' L'), cell(f + 's', tr('sum.sale', { f }), fmtR(s.fuelTotals[f].amount))])}
+        {cell('cr', tr('sum.credit'), fmtR(s.totals.debt), 'credit')}{cell('ts', tr('sum.total'), fmtR(s.totals.sales))}
+      </div>
+      <div className="cs-net" data-testid="net-cash"><small>{tr('sum.net')}</small><b>{fmtR(net)}</b></div>
+      {workers.length > 0 && <div className="cs-workers">{workers.map((w) => <div key={w.name} className="cs-w" data-testid="worker-collect"><span>{tr('sum.collect', { n: w.name })}</span><b>{fmtR(w.collection || 0)}</b></div>)}</div>}
+    </section>
+  );
+}
+
 // "Check the cash": what the shift has to account for (total sales, the report's own figure) against the credit given and what you received in cash, UPI and card.
 // It is a calculator for the manager: nothing typed here is saved or changes any figure.
 function CashCheck({ s }) {

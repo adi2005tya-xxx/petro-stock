@@ -716,3 +716,9 @@ body.kp-open{padding-bottom:300px}
 .attrow{display:flex;align-items:center;gap:10px}.attrow>span{flex:none;min-width:96px;font-size:13px;color:var(--text-muted);font-weight:700}.attrow .crewpick{flex:1;min-width:0;justify-content:flex-start}.attrow .crewpick.empty{color:var(--text-muted);border-style:dashed}.attrow.extra .crewpick{opacity:1}
 .attact{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.attact button{min-height:44px}
 .attdl{display:flex;gap:8px;margin:4px 0}.attdl button{min-height:40px;padding:0 14px}
+
+/* ---- last step: what to collect, at the very top ---- */
+.collectsum{display:flex;flex-direction:column;gap:10px}
+.cs-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cs-cell{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:12px;background:var(--surface-raised)}.cs-cell small{font-size:12px;color:var(--text-muted)}.cs-cell b{font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cs-net{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:14px;background:color-mix(in srgb,var(--primary) 14%,var(--surface));border:1.5px solid var(--primary)}.cs-net small{font-size:13px;font-weight:700;color:var(--text-muted)}.cs-net b{font-size:30px;font-variant-numeric:tabular-nums}
+.cs-workers{display:flex;flex-direction:column;gap:6px}.cs-w{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--border)}.cs-w span{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis}.cs-w b{font-size:19px;font-variant-numeric:tabular-nums;white-space:nowrap}
