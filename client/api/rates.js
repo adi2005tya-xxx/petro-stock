@@ -19,6 +19,24 @@ export default async function handler(req, res) {
     };
     if (req.method === 'GET' && req.query?.testing) return res.json(await testingView());
     if (req.method === 'GET' && req.query?.crew) return res.json(await crewCounts());
+    // who handles what: the owner's default rule (box 1 = Petrol, box 2 = Diesel, or by machine)
+    const ruleView = async () => {
+      const r = (await query('SELECT rule FROM crew_settings WHERE id=1')).rows[0], cc = await crewCounts();
+      const machines = [...new Map(NOZZLES.map((n) => [String(n.machine), n.machine_name || 'Machine ' + n.machine])).entries()].map(([id, name]) => ({ id, name }));
+      return { rule: (r && r.rule) || null, products: [...new Set(NOZZLES.map((n) => n.fuel))], machines, boxes: Math.max(cc.day, cc.night, 2) };
+    };
+    if (req.method === 'GET' && req.query?.crewrule) return user.role === 'owner' ? res.json(await ruleView()) : res.status(403).json({ error: 'Only the owner can see this' });
+    if (req.method === 'POST' && (req.body || {}).action === 'crew_rule') {
+      if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change this' });
+      const b = req.body, v = await ruleView();
+      if (b.mode === 'none' || !b.mode) { await query('INSERT INTO crew_settings (id, rule) VALUES (1, NULL) ON CONFLICT (id) DO UPDATE SET rule=NULL'); return res.json(await ruleView()); }
+      if (!['product', 'machine'].includes(b.mode)) return res.status(400).json({ error: 'Choose by product or by machine' });
+      const ok = b.mode === 'product' ? v.products : v.machines.map((m) => m.id);
+      const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 20).map((r) => ({ targets: [...new Set(((r && r.targets) || []).map(String).filter((t) => ok.includes(t)))] }));
+      const used = rows.flatMap((r) => r.targets); if (new Set(used).size !== used.length) return res.status(400).json({ error: 'Each product or machine can belong to one worker only' });
+      await query('INSERT INTO crew_settings (id, rule) VALUES (1, $1::jsonb) ON CONFLICT (id) DO UPDATE SET rule=EXCLUDED.rule', [JSON.stringify({ mode: b.mode, rows })]);
+      return res.json(await ruleView());
+    }
     // holidays (with a "Banks closed" tick) and the low level of each tank: the owner's, shown on the lock screen
     const holidays = async () => ({ holidays: (await query("SELECT id, to_char(hdate,'YYYY-MM-DD') AS date, name, banks_closed FROM holidays WHERE pump_id IS NOT DISTINCT FROM $1 ORDER BY hdate", [user.pump || null])).rows });
     const tankLow = async () => { const low = Object.fromEntries((await query('SELECT tank_id, pct FROM tank_low WHERE pump_id=$1', [Number(user.pump) || 0])).rows.map((r) => [r.tank_id, r.pct])); return { tanks: TANKS.map((t) => ({ id: t.id, name: t.label, fuel: t.fuel, pct: low[t.id] ?? 15 })) }; };

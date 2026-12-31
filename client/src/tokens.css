@@ -751,3 +751,7 @@ body.kp-open{padding-bottom:300px}
 .compact .keypad button{min-height:0}
 
 .holset{display:flex;flex-direction:column;gap:8px}.holrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}.holrow>span{flex:1;min-width:0;display:flex;flex-direction:column}.holrow small{color:var(--text-muted)}.holform{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+
+.rsplit.two{display:grid;grid-template-columns:3fr 1fr;gap:16px;align-items:start}@media (max-width:560px){.rsplit.two{grid-template-columns:1fr}}
+.assignnote{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:var(--surface-raised);font-size:14px}.assignnote small{color:var(--text-muted)}.assignnote div{display:flex;justify-content:space-between;gap:8px}.assignnote b{font-weight:700}
+.crewrule{display:flex;flex-direction:column;gap:10px}.crewrule .attrow{align-items:flex-start}

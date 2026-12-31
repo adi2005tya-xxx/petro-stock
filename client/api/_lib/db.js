@@ -258,6 +258,7 @@ ALTER TABLE shifts ADD COLUMN IF NOT EXISTS next_crew JSONB;
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS crew_default INT;
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS crew_att JSONB;
 CREATE TABLE IF NOT EXISTS crew_settings (id INT PRIMARY KEY DEFAULT 1, day_count INT NOT NULL DEFAULT 2, night_count INT NOT NULL DEFAULT 2);
+ALTER TABLE crew_settings ADD COLUMN IF NOT EXISTS rule JSONB;       -- who handles what: { mode: 'product' | 'machine', rows: [ { targets: [...] } ] }, row i = the i-th worker box
 CREATE TABLE IF NOT EXISTS shift_attendance (id SERIAL, shift_id INT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE, worker_id INT NOT NULL REFERENCES workers(id), extra BOOLEAN NOT NULL DEFAULT false);
 ALTER TABLE shift_attendance DROP CONSTRAINT IF EXISTS shift_attendance_pkey;           -- the same person may be in several boxes: every box is one row
 ALTER TABLE shift_attendance ADD COLUMN IF NOT EXISTS id SERIAL;

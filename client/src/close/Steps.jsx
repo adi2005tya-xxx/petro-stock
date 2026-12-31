@@ -259,6 +259,7 @@ export function CrewAttendance({ data, act, workers }) {
         {c.complete && c.confirmed && <span className="badge ok" data-testid="att-confirmed">✓ {tr('att.confirmed')}</span>}
       </div>
       {need && <small className="err" data-testid="att-need">{tr('att.need')}</small>}
+      {c.assign && c.assign.rows.length > 0 && <div className="assignnote" data-testid="att-assign"><small>{tr('rule.auto')}</small>{c.assign.rows.map((r) => <div key={r.box}><span>{c.slots[r.box - 1] > 0 ? nameOf(c.slots[r.box - 1]) : tr('att.worker', { n: r.box })}</span><b>{r.targets.join(', ')}</b></div>)}</div>}
       {pick && <PickerSheet title={pick.extra ? tr('att.addWorker') : tr('att.worker', { n: pick.slot + 1 })} items={pick.extra ? items().slice(1) : items()} onClose={() => setPick(null)}
         onPick={(x) => { if (pick.extra) save(c.slots, [...c.extra, Number(x.id)], true); else setSlot(pick.slot, Number(x.id)); }} />}
     </div>

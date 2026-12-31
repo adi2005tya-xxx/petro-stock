@@ -133,7 +133,9 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
     catch (e) { setMsg(e.message); }
   }
 
-  const list = q ? customers.filter((c) => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q.toLowerCase())) : customers;                         // every credit account, the most recent first
+  const [all, setAll] = useState(false); const TOP = 12;
+  const found = q ? customers.filter((c) => (c.name + ' ' + (c.phone || '')).toLowerCase().includes(q.toLowerCase())) : customers;
+  const list = q || all ? found : found.slice(0, TOP);           // every credit account, the most recent first
 
   return (
     <div className="card compact" ref={top}>
@@ -148,6 +150,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         <div className="chips">
           {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span></button>)}
         </div>
+        {!q && found.length > TOP && <button type="button" className="ghost" data-testid="show-all" onClick={() => setAll(!all)}>{all ? tr("cred.showLess") : tr("cred.showAll", { n: found.length })}</button>}
         {msg && <p className="err">{msg}</p>}
         {mine && mine.length > 0 && <div className="myent"><button type="button" className="ghost myentbtn" aria-expanded={showMine} onClick={() => setShowMine(!showMine)}>{tr(role === 'sales' ? 'cred.mine' : 'cred.recent', { n: mine.length })} {showMine ? '▴' : '▾'}</button>
           {showMine && mine.map((e) => <div key={e.id} className="kv"><span>{e.name}<small className="muted"> · {e.kind === 'payment' ? tr('cred.payment') : e.fuel || ''} · {new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span><b>{inr(e.amount)}</b></div>)}</div>}

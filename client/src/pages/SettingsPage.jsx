@@ -6,6 +6,7 @@ import Templates from '../owner/Templates.jsx';
 import StaffMessageSettings from '../owner/StaffMessageSettings.jsx';
 import TestingDefaults from '../owner/TestingDefaults.jsx';
 import CrewDefaults from '../owner/CrewDefaults.jsx';
+import CrewRule from '../owner/CrewRule.jsx';
 import { Holidays, TankLow } from '../owner/LockSettings.jsx';
 import { sharedComputer, setSharedComputer } from '../pinLock.jsx';
 import Attendance from './Attendance.jsx';
@@ -129,6 +130,7 @@ export default function SettingsPage({ role, goAttendance }) {
       <Fold icon="💻" title={tr('shared.title')} hint={tr('shared.sub')}><SharedComputer /></Fold>
       {owner && <Fold icon="📅" title={tr('hol.title')} hint={tr('hol.sub')}><Holidays /></Fold>}
       {owner && <Fold icon="🛢️" title={tr('tlow.title')} hint={tr('tlow.sub')}><TankLow /></Fold>}
+      {owner && <Fold icon="🧭" title={tr('rule.title')} hint={tr('rule.hint')}><CrewRule /></Fold>}
       {owner && <Fold icon="👥" title={tr('crewdef.title')} hint={tr('crewdef.sub')}><CrewDefaults /></Fold>}
       {owner && <Fold icon="🧪" title={tr('tdef.title')} hint={tr('tdef.sub')}><TestingDefaults /></Fold>}
       {owner && <Fold icon="👥" title="Team" hint="Add managers and salespeople, new passwords, switch off"><Team /></Fold>}

@@ -11,6 +11,7 @@ export const badMeters = (s) => (s.meters || []).filter((m) => m.opening != null
 // The shift report, calculated by the server from the saved readings. Sections: Summary, Tank readings, Meters, Credit, Cash to collect, Signed / confirmed by.
 // who was on which nozzle, from the saved meters
 export const onNozzles = (meters) => { const m = new Map(); for (const r of meters || []) { const k = r.worker || ''; if (!m.has(k)) m.set(k, { name: k, nozzles: [], litres: 0 }); const e = m.get(k); e.nozzles.push(r.label); e.litres += r.litres || 0; } return [...m.values()]; };
+import { assignRows } from './assign.js';
 export default function ShiftReport({ s, tally, signoff }) {
   const final = !!(tally && tally.tallied_at);
   const dt = new Date(s.shift.date + 'T00:00:00');
@@ -21,6 +22,7 @@ export default function ShiftReport({ s, tally, signoff }) {
   // one row per credit entry; shifts closed before entries were kept in the summary show one row per customer and fuel
   const credit = s.debt.entries || s.debt.customers.flatMap((c) => ['Petrol', 'Diesel'].filter((f) => c[f] && c[f].amount).map((f) => ({ name: c.name, fuel: f, litres: c[f].litres, amount: c[f].amount })));
   const bad = badMeters(s);
+  const assign = assignRows(s);
   return (
     <div className="report rpt960">
       <div className="rephead">{date} · {day} · Shift {s.shift.no}</div>
@@ -36,10 +38,16 @@ export default function ShiftReport({ s, tally, signoff }) {
         </div>
       </section>
 
-      <section className="rsec"><h3>Tank readings</h3>
-        <table className="rtbl"><thead><tr><th>Tank</th><th>Tank reading (cm)</th><th>Stock (L)</th></tr></thead>
-          <tbody>{s.stock.map((t) => <tr key={t.tank}><td>{t.fuel}</td><td>{t.dip != null ? fmtL(t.dip) : '—'}</td><td>{fmtL(t.litres)}</td></tr>)}</tbody></table>
-      </section>
+      <div className={'rsplit' + (assign.rows.length ? ' two' : '')}>
+        <section className="rsec"><h3>Tank readings</h3>
+          <table className="rtbl"><thead><tr><th>Tank</th><th>Tank reading (cm)</th><th>Stock (L)</th></tr></thead>
+            <tbody>{s.stock.map((t) => <tr key={t.tank}><td>{t.fuel}</td><td>{t.dip != null ? fmtL(t.dip) : '—'}</td><td>{fmtL(t.litres)}</td></tr>)}</tbody></table>
+        </section>
+        {assign.rows.length > 0 && <section className="rsec" data-testid="rep-assign"><h3>{tr('rep.workersTitle')}</h3>
+          <table className="rtbl"><thead><tr><th>{tr(assign.mode === 'machine' ? 'rep.machine' : 'rep.name')}</th><th>{tr(assign.mode === 'machine' ? 'rep.worker' : 'rep.product')}</th></tr></thead>
+            <tbody>{assign.rows.map((r, i) => <tr key={i}><td>{r[0]}</td><td>{r[1]}</td></tr>)}</tbody></table>
+        </section>}
+      </div>
 
       <section className="rsec"><h3>Meters</h3>
         {bad.length > 0 && <div className="warnbox bad" role="alert">{bad.map((m) => m.label).join(', ')}: closing is lower than opening. Fix the reading or mark a meter reset before confirming.</div>}

@@ -41,6 +41,30 @@ export async function crewCounts() {
   const r = (await query('SELECT day_count, night_count FROM crew_settings WHERE id=1')).rows[0];
   return { day: r ? r.day_count : 2, night: r ? r.night_count : 2 };
 }
+// The owner's default for who handles what: worker box 1 takes Petrol, box 2 takes Diesel (by product), or box i takes the machines listed (by machine).
+export async function crewRule() {
+  const r = (await query('SELECT rule FROM crew_settings WHERE id=1')).rows[0];
+  const rule = r && r.rule;
+  return rule && ['product', 'machine'].includes(rule.mode) && Array.isArray(rule.rows) && rule.rows.some((x) => x && x.targets && x.targets.length) ? rule : null;
+}
+const nozzleTarget = (rule, n) => (rule.mode === 'product' ? n.fuel : String(n.machine));
+// puts the right worker on every nozzle from the boxes (the manager no longer picks them one by one)
+export async function applyCrewRule(shiftId, slots) {
+  const rule = await crewRule(); if (!rule) return false;
+  for (const n of NOZZLES) {
+    const i = rule.rows.findIndex((row) => row && (row.targets || []).map(String).includes(nozzleTarget(rule, n)));
+    if (i < 0) continue;
+    const w = slots && Number(slots[i]) > 0 ? Number(slots[i]) : null;
+    await query('UPDATE shift_meters SET worker_id=$3 WHERE shift_id=$1 AND nozzle_id=$2', [shiftId, n.id, w]);
+  }
+  return true;
+}
+// what the rule says, in words, for the Salesperson step: [{ box, targets: ['Petrol'] }]
+export async function crewAssign() {
+  const rule = await crewRule(); if (!rule) return null;
+  const label = (t) => (rule.mode === 'machine' ? ((NOZZLES.find((n) => String(n.machine) === String(t)) || {}).machine_name || 'Machine ' + t) : t);
+  return { mode: rule.mode, rows: rule.rows.map((r, i) => ({ box: i + 1, targets: ((r && r.targets) || []).map(label) })).filter((r) => r.targets.length) };
+}
 export const crewDefaultFor = (no, c) => (Number(no) === 1 ? c.day : c.night);
 const presentIds = (att) => [...(att.slots || []).filter((x) => x > 0), ...(att.extra || [])].map(Number);          // every box with a name counts, the same person in two boxes counts twice
 // what the Salesperson step shows: the boxes, the extra workers, and whether the manager has confirmed them
@@ -62,7 +86,7 @@ async function crewOf(s) {
   const slots = Array.from({ length: def }, (_, i) => (att.slots || [])[i] ?? null);
   const present = presentIds({ slots, extra: att.extra || [] }).length;
   const nextNo = Number(s.shift_no) < LAYOUT.shifts ? Number(s.shift_no) + 1 : 1;
-  return { default: def, nextDefault: crewDefaultFor(nextNo, await crewCounts()), slots, extra: att.extra || [], confirmed: !!att.confirmed, prefilled, present, extraCount: Math.max(0, present - def), complete: slots.every((x) => x !== null) && present >= 1 };
+  return { assign: await crewAssign(), default: def, nextDefault: crewDefaultFor(nextNo, await crewCounts()), slots, extra: att.extra || [], confirmed: !!att.confirmed, prefilled, present, extraCount: Math.max(0, present - def), complete: slots.every((x) => x !== null) && present >= 1 };
 }
 // at closing: the attendance is written down (rows for the report, a history line when it changed). Returns a remark when something is missing.
 export async function saveAttendance(id, user, reason) {

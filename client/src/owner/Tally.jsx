@@ -50,7 +50,6 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
           <span className="row" style={{ flex: 'none' }}><button className="mini" disabled={busy} onClick={editReport}>✎ Edit report</button>{full && <button className="mini" disabled={pdfBusy} onClick={pdf}>{pdfBusy ? 'Making…' : <>{DL}<span>PDF</span></>}</button>}</span></div>
         <small className="muted">Closed by the manager{s.locked_at ? ' on ' + when(s.locked_at) : ''}{done ? ` · confirmed by ${s.tallied_by || 'owner'} on ${when(s.tallied_at)}. The manager can no longer change it.` : ''}</small>
         {!full ? <p className="muted">Loading…</p> : <ShiftReport s={full.summary} tally={null} signoff={{ closedBy: full.shift.locked_by, closedAt: full.shift.locked_at, confirmedBy: s.tallied_by || (full.tally && full.tally.tallied_by), confirmedAt: s.tallied_at || (full.tally && full.tally.tallied_at), signature: full.tally && full.tally.signature }} />}
-        {!done && <div className="signbox"><b>{tr('sign.title')}</b><SignaturePad onChange={setSig} /></div>}
         {!done && <button className="primary big" disabled={busy || blocked} data-testid="confirm-shift" onClick={confirm}>{busy ? 'Saving…' : 'Confirm this shift ✓'}</button>}
         {!done && blocked && <small className="err">A meter reads lower at the end than at the start. Correct it (Edit report) before confirming.</small>}
         {!done && <small className="muted">Confirming locks it for the manager. You can still edit it later.</small>}

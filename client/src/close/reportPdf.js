@@ -23,6 +23,7 @@ function complete(s, meta) {
     extras: { items: [], total: 0, ...(s.extras || {}) }, debt: { customers: [], Petrol: zero(), Diesel: zero(), total: 0, ...(s.debt || {}) } };
 }
 
+import { assignRows } from './assign.js';
 export async function makeCleanPdf(s0, meta = {}) {
   const s = complete(s0, meta);
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')]);
@@ -98,9 +99,18 @@ export async function makeCleanPdf(s0, meta = {}) {
   };
 
   // ---- 3. tank readings
-  heading('Tank readings');
-  y = table({ head: ['Tank', 'Reading', 'Stock'], right: [1, 2], widths: [CW - 240, 120, 120],
-    body: s.stock.map((t) => [t.label || t.fuel, t.dip != null ? Number(t.dip).toFixed(1) + ' cm' : '', t.litres != null ? lit1(t.litres) + ' L' : '']) }) + GAP;
+  const asg = assignRows(s);
+  const tankW = asg.rows.length ? Math.round(CW * 0.75) - 8 : CW;                          // tank readings 75%, the workers 25% beside them
+  const y0 = y; heading('Tank readings'); const yh = y;
+  const yt = table({ head: ['Tank', 'Reading', 'Stock'], right: [1, 2], widths: [tankW - 200, 100, 100], width: tankW, rightMargin: W - ML - tankW,
+    body: s.stock.map((t) => [t.label || t.fuel, t.dip != null ? Number(t.dip).toFixed(1) + ' cm' : '', t.litres != null ? lit1(t.litres) + ' L' : '']) });
+  let yEnd = yt;
+  if (asg.rows.length) {
+    const wx = ML + Math.round(CW * 0.75) + 8, ww = CW - Math.round(CW * 0.75) - 8;
+    text('Workers', wx, y0 + 10.5, { size: 10.5, bold: true }); y = yh;
+    yEnd = Math.max(yt, table({ head: asg.mode === 'machine' ? ['Machine', 'Worker'] : ['Name', 'Product'], widths: [Math.round(ww * 0.5), Math.round(ww * 0.5)], width: ww, left: wx, rightMargin: ML, body: asg.rows }));
+  }
+  y = yEnd + GAP;
 
   // ---- 4. meters (a "Total <fuel>" row when a fuel has two or more nozzles)
   // each salesperson gets a short code (two letters, longer only if two codes would be the same); the codes are explained under the table
