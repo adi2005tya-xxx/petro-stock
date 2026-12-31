@@ -176,9 +176,9 @@ export default async function handler(req, res) {
       const prevCrew = ((await query(`SELECT next_crew FROM shifts WHERE status='locked' ORDER BY shift_date DESC, shift_no DESC LIMIT 1`)).rows[0] || {}).next_crew;
       const td = await testingDefaults();
       for (const n of NOZZLES) {
-        // default salesperson = whoever worked this nozzle in the same shift number last time
-        const planned = prevCrew && prevCrew[n.id] ? Number(prevCrew[n.id]) : null;          // chosen when the last shift was closed
-        const w = planned ? { worker_id: planned } : (await query(`SELECT m.worker_id FROM shift_meters m JOIN shifts x ON x.id = m.shift_id WHERE m.nozzle_id=$1 AND x.shift_no=$2 AND x.status='locked' AND m.worker_id IS NOT NULL ORDER BY x.shift_date DESC LIMIT 1`, [n.id, no])).rows[0];
+        // no salesperson per nozzle any more: the shift has a crew (who was there), asked on the Salesperson step
+        const planned = prevCrew && prevCrew[n.id] && !Object.keys(prevCrew).some((k) => /^p\d+$/.test(k)) ? Number(prevCrew[n.id]) : null;       // only an old-style plan, if one was saved
+        const w = planned ? { worker_id: planned } : null;
         await query('INSERT INTO shift_meters (shift_id, nozzle_id, opening, opening_source, worker_id, test_litres) VALUES ($1,$2,$3,$4,$5,$6)', [sid, n.id, info.openings[n.id] ?? null, info.first ? 'assumed' : 'carried', w ? w.worker_id : null, no === 1 ? (td.nozzles[n.id] || 0) : 0]);
       }
       for (const t of TANKS) await query('INSERT INTO shift_dips (shift_id, tank, opening_litres, opening_source) VALUES ($1,$2,$3,$4)', [sid, t.id, info.opening_litres[t.id] ?? null, info.first ? 'assumed' : 'carried']);
@@ -258,13 +258,20 @@ export default async function handler(req, res) {
         const n = def.crew_default ?? crewDefaultFor(def.shift_no, await crewCounts());
         const slots = Array.from({ length: n }, (_, i) => { const v = (Array.isArray(b.slots) ? b.slots : [])[i]; return v === 0 || v === '0' ? 0 : Number(v) > 0 ? Number(v) : null; });
         const extra = (Array.isArray(b.extra) ? b.extra : []).map(Number).filter((x) => x > 0).slice(0, 20);
-        const ids = [...slots.filter((x) => x > 0), ...extra];
-        if (new Set(ids).size !== ids.length) return fail(res, 'The same worker is chosen twice');
+        const ids = [...new Set([...slots.filter((x) => x > 0), ...extra])];
         if (ids.length && (await query('SELECT id FROM workers WHERE id = ANY($1::int[]) AND active', [ids])).rows.length !== ids.length) return fail(res, 'Choose workers from the list');
         await query('UPDATE shifts SET crew_att=$2::jsonb, crew_default=COALESCE(crew_default,$3) WHERE id=$1', [id, JSON.stringify({ slots, extra, confirmed: !!b.confirmed }), n]);
         break;
       }
       case 'next_crew': {                                                  // who works the next shift (asked just before closing this one)
+        if (Array.isArray(b.people)) {                                       // a plain list of people (the same person may be listed twice); the keys p1, p2... never match a nozzle
+          const list = b.people.map(Number).filter((x) => x > 0).slice(0, 30);
+          const okIds = list.length ? new Set((await query('SELECT id FROM workers WHERE id = ANY($1::int[]) AND active', [[...new Set(list)]])).rows.map((r) => r.id)) : new Set();
+          const crew2 = {}; list.filter((x) => okIds.has(x)).forEach((x, i) => { crew2['p' + (i + 1)] = x; });
+          await query('UPDATE shifts SET next_crew=$2::jsonb WHERE id=$1', [id, JSON.stringify(crew2)]);
+          await audit(id, 'next_crew', null, crew2);
+          break;
+        }
         const crew = {};
         for (const n of NOZZLES) { const raw = (b.crew || {})[n.id]; if (raw === undefined) continue; const wid = Number(raw); if (wid) { if ((await query('SELECT 1 FROM workers WHERE id=$1 AND active', [wid])).rows.length) crew[n.id] = wid; } else crew[n.id] = 0; }       // 0 = nobody on that nozzle
         await query('UPDATE shifts SET next_crew=$2::jsonb WHERE id=$1', [id, JSON.stringify(crew)]);

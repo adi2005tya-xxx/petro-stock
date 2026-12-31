@@ -47,13 +47,26 @@ test('a third worker can be added for this shift only: 3 of 2 (1 extra)', async 
   assert.equal((await R('owner', 'GET', null, { crew: '1' })).d.day, 2);                         // the default did not move
   assert.equal((await db.query('SELECT extra FROM shift_attendance WHERE shift_id=$1 AND worker_id=$2', [id, wid.Mahesh])).rows[0].extra, true);
 });
-test('the same worker twice in one shift is refused', async () => {
+test('the same worker can be in several boxes and counts once for each box', async () => {
   const id = await start('2026-12-06', 1);
-  const a = await crew(id, { slots: [wid.Ramesh, wid.Ramesh], extra: [], confirmed: true }); assert.equal(a.s, 400); assert.match(a.d.error, /twice/);
-  const b = await crew(id, { slots: [wid.Ramesh, wid.Suresh], extra: [wid.Suresh], confirmed: true }); assert.equal(b.s, 400);
+  const a = await crew(id, { slots: [wid.Ramesh, wid.Ramesh], extra: [], confirmed: true }); assert.equal(a.s, 200); assert.equal(a.d.crew.present, 2);
+  const b = await crew(id, { slots: [wid.Ramesh, wid.Suresh], extra: [wid.Suresh], confirmed: true }); assert.equal(b.s, 200); assert.equal(b.d.crew.present, 3);
   await db.query(`UPDATE workers SET active=false WHERE id=$1`, [wid.Dinesh]);
   assert.equal((await crew(id, { slots: [wid.Dinesh, null], extra: [], confirmed: true })).s, 400);         // only active workers
   await db.query(`UPDATE workers SET active=true WHERE id=$1`, [wid.Dinesh]);
+  await crew(id, { slots: [wid.Ramesh, wid.Ramesh], extra: [], confirmed: true }); await close(id);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM shift_attendance WHERE shift_id=$1', [id])).rows[0].n, 2);
+});
+test('next shift people are a plain list, the same person may be listed twice, and no nozzle gets a worker', async () => {
+  const id = await start('2026-12-15', 1);
+  await S('ledger', 'POST', { action: 'next_crew', id, people: [wid.Mahesh, wid.Mahesh, wid.Dinesh] });
+  assert.deepEqual((await db.query('SELECT next_crew FROM shifts WHERE id=$1', [id])).rows[0].next_crew, { p1: wid.Mahesh, p2: wid.Mahesh, p3: wid.Dinesh });
+  await crew(id, { slots: [wid.Ramesh, wid.Suresh], extra: [], confirmed: true }); await close(id);
+  const nx = await start('2026-12-15', 2);
+  const d = (await S('ledger', 'GET', null, { id: nx })).d;
+  assert.deepEqual(d.crew.slots, [wid.Mahesh, wid.Mahesh]); assert.deepEqual(d.crew.extra, [wid.Dinesh]); assert.equal(d.crew.present, 3);
+  assert.ok(d.meters.every((m) => m.worker_id === null));
+  await close(nx);
 });
 test('names chosen as Next shift workers are offered, but only confirmed once the manager confirms', async () => {
   const id = await start('2026-12-07', 1);

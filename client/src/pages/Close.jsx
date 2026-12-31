@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { haptic } from '../touch/gestures.jsx';
+import { PickerSheet } from '../touch/Pickers.jsx';
 import { BalanceBar } from '../touch/Premium.jsx';
 
 let sealFor = null;                       // set when this phone has just closed a shift: that shift's closed screen plays the seal once
@@ -115,15 +116,25 @@ const nextLabel = (date, no) => {
 // Just before closing: who works the next shift? They appear for the owner to collect cash from, and start on the meters next time.
 function NextCrew({ data, act, workers }) {
   const cur = data.shift.next_crew || {};
-  const base = Object.fromEntries(data.meters.map((m) => [m.nozzle_id, cur[m.nozzle_id] !== undefined ? Number(cur[m.nozzle_id]) || 0 : (m.worker_id || 0)]));       // 0 = nobody
-  useEffect(() => { if (!data.shift.next_crew && Object.values(base).some(Boolean)) act({ action: 'next_crew', crew: base }); }, []);       // eslint-disable-line react-hooks/exhaustive-deps
-  const people = workers.filter((w) => w.active && w.role !== 'other');
+  const saved = Object.keys(cur).filter((k) => /^p\d+$/.test(k)).sort((x, y) => Number(x.slice(1)) - Number(y.slice(1))).map((k) => Number(cur[k]));
+  const n = Math.max(1, (data.crew && data.crew.nextDefault) || 2, saved.length);
+  const list = Array.from({ length: n }, (_, i) => saved[i] || 0);                      // 0 = not chosen yet
+  const [pick, setPick] = useState(null); const people = workers.filter((w) => w.active && w.role !== 'other');
+  const nameOf = (id) => (people.find((w) => w.id === id) || {}).name || '…';
+  const save = (arr) => act({ action: 'next_crew', people: arr.filter(Boolean) });
+  const setAt = (i, v) => save(list.map((x, k) => (k === i ? v : x)));
   return (
-    <div className="card nextcrew attention">
+    <div className="card nextcrew attention" data-testid="next-crew">
       <div className="step"><h3>Who is on duty next shift?</h3><span className="badge warn">Before closing</span></div>
       <p className="nextwhen">{nextLabel(data.shift.shift_date, data.shift.shift_no)}</p>
-      <small className="muted">Agle shift mein kaun duty par hai? Choose for each machine. Their names then appear for the owner to collect cash, and they start on the meters. Leave it as it is if the same people continue.</small>
-      <CrewGrid sp={people} value={(id) => base[id] || ''} none={(id) => !base[id]} onPick={(id, wid) => act({ action: 'next_crew', crew: { ...base, [id]: Number(wid) || 0 } })} />
+      <small className="muted">{tr('next.help')}</small>
+      {list.map((v, i) => (
+        <div key={i} className="attrow"><span>{tr('att.worker', { n: i + 1 })}</span>
+          <button type="button" className={'crewpick wide' + (v ? '' : ' empty')} data-testid={'next-slot-' + i} onClick={() => setPick(i)}>{v ? nameOf(v) : tr('att.choose')}</button>
+          {i >= ((data.crew && data.crew.nextDefault) || 2) && <button type="button" className="mini" aria-label={tr('att.remove')} onClick={() => save(list.filter((_, k) => k !== i))}>✕</button>}</div>))}
+      <div className="attact"><button type="button" className="ghost" data-testid="next-add" onClick={() => setPick('new')}>{tr('att.addWorker')}</button></div>
+      {pick !== null && <PickerSheet title={tr('att.worker', { n: pick === 'new' ? list.length + 1 : pick + 1 })} items={[{ id: '0', name: tr('att.none') }, ...people.map((w) => ({ id: String(w.id), name: w.name }))].slice(pick === 'new' ? 1 : 0)} onClose={() => setPick(null)}
+        onPick={(x) => { if (pick === 'new') save([...list, Number(x.id)]); else setAt(pick, Number(x.id)); }} />}
     </div>
   );
 }
@@ -159,8 +170,8 @@ function Wizard({ data, setData, role, onExit, goTab }) {
   const patch = (b) => (p) => {                          // what the server has just accepted, shown at once
     if (b.action === 'meter') return { ...p, meters: p.meters.map((m) => (m.nozzle_id !== b.nozzle_id ? m : { ...m, ...('closing' in b ? { closing: b.closing, source: b.source || m.source, ...(b.photo ? { has_photo: true } : b.source !== 'scan' ? { has_photo: false } : {}) } : {}), ...('worker_id' in b ? { worker_id: b.worker_id || null, worker: (workers.find((w) => String(w.id) === String(b.worker_id)) || {}).name || null } : {}) })) };
     if (b.action === 'testing') return { ...p, meters: p.meters.map((m) => (b.values[m.nozzle_id] === undefined ? m : { ...m, test_litres: Number(b.values[m.nozzle_id]), test_is_default: Math.abs(Number(b.values[m.nozzle_id]) - ((p.testing && p.testing.nozzles[m.nozzle_id]) ?? 0)) < 1e-9 })) };
-    if (b.action === 'crew_att') return { ...p, crew: (() => { const slots = b.slots, extra = b.extra, ids = new Set([...slots.filter((x) => x > 0), ...extra]); return { ...p.crew, slots, extra, confirmed: !!b.confirmed, prefilled: false, present: ids.size, extraCount: Math.max(0, ids.size - p.crew.default), complete: slots.every((x) => x !== null) && ids.size >= 1 }; })() };
-    if (b.action === 'next_crew') return { ...p, shift: { ...p.shift, next_crew: b.crew } };
+    if (b.action === 'crew_att') return { ...p, crew: (() => { const slots = b.slots, extra = b.extra, n = slots.filter((x) => x > 0).length + extra.length; return { ...p.crew, slots, extra, confirmed: !!b.confirmed, prefilled: false, present: n, extraCount: Math.max(0, n - p.crew.default), complete: slots.every((x) => x !== null) && n >= 1 }; })() };
+    if (b.action === 'next_crew') return { ...p, shift: { ...p.shift, next_crew: b.people ? Object.fromEntries(b.people.filter(Boolean).map((x, i) => ['p' + (i + 1), x])) : b.crew } };
     return p;
   };
   const act = async (body, { quiet = false } = {}) => {
@@ -239,7 +250,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       {step === 7 && <ExtrasStep data={data} act={act} workers={workers} />}
       {step === 8 && <NextCrew data={data} act={act} workers={workers} />}
       {step === 9 && (<>
-        <CollectSummary s={data.summary} />
+        <CollectSummary s={data.summary} crew={data.crew} />
         <CashCheck s={data.summary} id={id} />
         <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
@@ -258,7 +269,7 @@ function Wizard({ data, setData, role, onExit, goTab }) {
 
 /* ------------------------------------------------------------------ */
 // The first thing on the last step: what was sold, the credit, and how much cash each worker has to hand in
-function CollectSummary({ s }) {
+function CollectSummary({ s, crew }) {
   const fuels = Object.keys(s.fuelTotals || {}); const workers = s.workers || [];
   const net = workers.reduce((a, w) => a + (w.collection || 0), 0);
   const cell = (k, label, value, cls) => <div key={k} className={'cs-cell' + (cls ? ' ' + cls : '')}><small>{label}</small><b>{value}</b></div>;
@@ -268,8 +279,9 @@ function CollectSummary({ s }) {
         {fuels.flatMap((f) => [cell(f + 'l', tr('sum.litres', { f }), fmtL(s.fuelTotals[f].litres) + ' L'), cell(f + 's', tr('sum.sale', { f }), fmtR(s.fuelTotals[f].amount))])}
         {cell('cr', tr('sum.credit'), fmtR(s.totals.debt), 'credit')}{cell('ts', tr('sum.total'), fmtR(s.totals.sales))}
       </div>
+      {crew && crew.default != null && crew.slots && <div className="cs-present" data-testid="cs-present">{tr("rep.workers")}: <b>{tr("att.of", { p: crew.present, d: crew.default })}{crew.extraCount > 0 ? " " + tr("att.extra", { n: crew.extraCount }) : ""}</b></div>}
       <div className="cs-net" data-testid="net-cash"><small>{tr('sum.net')}</small><b>{fmtR(net)}</b></div>
-      {workers.length > 0 && <div className="cs-workers">{workers.map((w) => <div key={w.name} className="cs-w" data-testid="worker-collect"><span>{tr('sum.collect', { n: w.name })}</span><b>{fmtR(w.collection || 0)}</b></div>)}</div>}
+      {workers.length > 0 && !(workers.length === 1 && /^(Whole shift|Not chosen)$/.test(workers[0].name)) && <div className="cs-workers">{workers.map((w) => <div key={w.name} className="cs-w" data-testid="worker-collect"><span>{tr('sum.collect', { n: w.name })}</span><b>{fmtR(w.collection || 0)}</b></div>)}</div>}
     </section>
   );
 }

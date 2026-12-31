@@ -736,3 +736,4 @@ body.kp-open{padding-bottom:300px}
 
 .attnames-head{flex-wrap:wrap;display:flex;align-items:center;justify-content:space-between;gap:10px}.attnames-head h3{margin:0}.attnames-head .addworker{min-height:44px;white-space:nowrap}
 .attlegend{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:8px}.attleg{display:inline-flex;align-items:center;gap:6px;font-size:13px;padding:4px 8px;border-radius:999px;background:var(--surface-raised)}.attleg .tn{min-width:26px;text-align:center}
+.cs-present{font-size:14px;color:var(--text-muted);text-align:center}.cs-present b{color:var(--text)}

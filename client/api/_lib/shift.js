@@ -42,7 +42,7 @@ export async function crewCounts() {
   return { day: r ? r.day_count : 2, night: r ? r.night_count : 2 };
 }
 export const crewDefaultFor = (no, c) => (Number(no) === 1 ? c.day : c.night);
-const presentIds = (att) => [...new Set([...(att.slots || []).filter((x) => x > 0), ...(att.extra || [])].map(Number))];
+const presentIds = (att) => [...(att.slots || []).filter((x) => x > 0), ...(att.extra || [])].map(Number);          // every box with a name counts, the same person in two boxes counts twice
 // what the Salesperson step shows: the boxes, the extra workers, and whether the manager has confirmed them
 async function crewOf(s) {
   const def = s.crew_default ?? crewDefaultFor(s.shift_no, await crewCounts());
@@ -53,14 +53,16 @@ async function crewOf(s) {
   let att = s.crew_att, prefilled = false;
   if (!att) {                                       // nothing saved yet: offer the workers chosen as "Next shift workers" last time, to be checked and confirmed
     const last = (await query(`SELECT next_crew FROM shifts WHERE status='locked' AND (shift_date, shift_no) < ($1::date, $2) ORDER BY shift_date DESC, shift_no DESC LIMIT 1`, [s.shift_date, s.shift_no])).rows[0];
-    const ids = last && last.next_crew ? [...new Set(Object.keys(last.next_crew).sort((a, b) => a - b).map((k) => Number(last.next_crew[k])).filter(Boolean))] : [];
+    const nc = (last && last.next_crew) || {}, keys = Object.keys(nc), people = keys.some((k) => /^p\d+$/.test(k));
+    const ids = people ? keys.filter((k) => /^p\d+$/.test(k)).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))).map((k) => Number(nc[k])).filter(Boolean) : [...new Set(keys.sort((a, b) => a - b).map((k) => Number(nc[k])).filter(Boolean))];
     const ok = ids.length ? new Set((await query('SELECT id FROM workers WHERE id = ANY($1::int[]) AND active', [ids])).rows.map((r) => r.id)) : new Set();
     const pre = ids.filter((i) => ok.has(i));
     att = { slots: Array.from({ length: def }, (_, i) => pre[i] ?? null), extra: pre.slice(def), confirmed: false }; prefilled = pre.length > 0;
   }
   const slots = Array.from({ length: def }, (_, i) => (att.slots || [])[i] ?? null);
   const present = presentIds({ slots, extra: att.extra || [] }).length;
-  return { default: def, slots, extra: att.extra || [], confirmed: !!att.confirmed, prefilled, present, extraCount: Math.max(0, present - def), complete: slots.every((x) => x !== null) && present >= 1 };
+  const nextNo = Number(s.shift_no) < LAYOUT.shifts ? Number(s.shift_no) + 1 : 1;
+  return { default: def, nextDefault: crewDefaultFor(nextNo, await crewCounts()), slots, extra: att.extra || [], confirmed: !!att.confirmed, prefilled, present, extraCount: Math.max(0, present - def), complete: slots.every((x) => x !== null) && present >= 1 };
 }
 // at closing: the attendance is written down (rows for the report, a history line when it changed). Returns a remark when something is missing.
 export async function saveAttendance(id, user, reason) {
@@ -70,8 +72,8 @@ export async function saveAttendance(id, user, reason) {
   const ids = att ? presentIds(att) : [];
   const before = (await query('SELECT w.name, a.extra FROM shift_attendance a JOIN workers w ON w.id=a.worker_id WHERE a.shift_id=$1 ORDER BY w.name', [id])).rows;
   await query('DELETE FROM shift_attendance WHERE shift_id=$1', [id]);
-  const extras = new Set(att ? (att.extra || []).map(Number) : []);
-  for (const w of ids) await query('INSERT INTO shift_attendance (shift_id, worker_id, extra) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [id, w, extras.has(w) && !(att.slots || []).includes(w)]);
+  const inSlots = att ? (att.slots || []).filter((x) => x > 0).length : 0;
+  for (let i = 0; i < ids.length; i++) await query('INSERT INTO shift_attendance (shift_id, worker_id, extra) VALUES ($1,$2,$3)', [id, ids[i], i >= inSlots]);
   const after = (await query('SELECT w.name, a.extra FROM shift_attendance a JOIN workers w ON w.id=a.worker_id WHERE a.shift_id=$1 ORDER BY w.name', [id])).rows;
   if (JSON.stringify(before) !== JSON.stringify(after)) await query('INSERT INTO attendance_log (shift_id, by_name, role, reason, before, after) VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb)', [id, user.name || null, user.role, reason || null, JSON.stringify(before), JSON.stringify(after)]);
   if (!att) remarks.push('Attendance was not entered for this shift.');
@@ -123,9 +125,9 @@ function workersOf(s) {
   const m = new Map(); const W = (k) => { if (!m.has(k)) m.set(k, { name: k, sales: 0, credit: 0 }); return m.get(k); };
   for (const f of FUELS) {
     const rs = s.meters.filter((r) => r.fuel === f && r.litres != null), L = sum(rs, (r) => r.litres), d = (s.debt && s.debt[f] && s.debt[f].amount) || 0;
-    for (const r of rs) { const w = W(r.worker || 'Not chosen'); w.sales += r.amount || 0; w.credit += L > 0 ? (d * r.litres) / L : rs.length ? d / rs.length : 0; }
+    for (const r of rs) { const w = W(r.worker || 'Whole shift'); w.sales += r.amount || 0; w.credit += L > 0 ? (d * r.litres) / L : rs.length ? d / rs.length : 0; }
   }
-  for (const e of (s.extras && s.extras.items) || []) W(e.worker || 'Not chosen').sales += e.amount || 0;
+  for (const e of (s.extras && s.extras.items) || []) W(e.worker || 'Whole shift').sales += e.amount || 0;
   return [...m.values()].map((w) => ({ worker_id: null, name: w.name, collection: r2(w.sales - w.credit) }));
 }
 export const DENOMS = [500, 200, 100, 50, 20, 10];
@@ -229,7 +231,7 @@ export function buildSummary({ shift, meters, dips, receipts, extras, entries })
     items: pay.map((p) => ({ name: p.name, method: p.method, amount: p.amount })) };
   // Worker-wise: sales = fuel on their meters + oil/lubricant they sold; credit = the credit given on those fuels (shared by litres when several
   // people work the same fuel); collection = sales - credit.
-  const wmap = new Map(); const W = (id, name) => { const k = id || 0; if (!wmap.has(k)) wmap.set(k, { worker_id: id || null, name: name || 'Not chosen', fuel: 0, extras: 0, credit: 0 }); return wmap.get(k); };
+  const wmap = new Map(); const W = (id, name) => { const k = id || 0; if (!wmap.has(k)) wmap.set(k, { worker_id: id || null, name: name || 'Whole shift', fuel: 0, extras: 0, credit: 0 }); return wmap.get(k); };
   for (const f of FUELS) {
     const rs = rows.filter((r) => r.fuel === f && r.litres !== null);
     const L = sum(rs, (r) => r.litres);
