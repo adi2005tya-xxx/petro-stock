@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { haptic } from '../touch/gestures.jsx';
 import { PickerSheet } from '../touch/Pickers.jsx';
-import { BalanceBar } from '../touch/Premium.jsx';
 
 let sealFor = null;                       // set when this phone has just closed a shift: that shift's closed screen plays the seal once
 import { cached } from '../prefetch.js';
@@ -251,7 +250,6 @@ function Wizard({ data, setData, role, onExit, goTab }) {
       {step === 8 && <NextCrew data={data} act={act} workers={workers} />}
       {step === 9 && (<>
         <CollectSummary s={data.summary} crew={data.crew} />
-        <CashCheck s={data.summary} id={id} />
         <ShiftReport s={data.summary} />
         {problems.length > 0 && <div className="warnbox bad"><b>Fix these first:</b><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></div>}
       </>)}
@@ -282,23 +280,6 @@ function CollectSummary({ s, crew }) {
       {crew && crew.default != null && crew.slots && <div className="cs-present" data-testid="cs-present">{tr("rep.workers")}: <b>{tr("att.of", { p: crew.present, d: crew.default })}{crew.extraCount > 0 ? " " + tr("att.extra", { n: crew.extraCount }) : ""}</b></div>}
       <div className="cs-net" data-testid="net-cash"><small>{tr('sum.net')}</small><b>{fmtR(net)}</b></div>
       {workers.length > 0 && !(workers.length === 1 && /^(Whole shift|Not chosen)$/.test(workers[0].name)) && <div className="cs-workers">{workers.map((w) => <div key={w.name} className="cs-w" data-testid="worker-collect"><span>{tr('sum.collect', { n: w.name })}</span><b>{fmtR(w.collection || 0)}</b></div>)}</div>}
-    </section>
-  );
-}
-
-// "Check the cash": what the shift has to account for (total sales, the report's own figure) against the credit given and what you received in cash, UPI and card.
-// It is a calculator for the manager: nothing typed here is saved or changes any figure.
-function CashCheck({ s }) {
-  const [v, setV] = useState({ cash: '', upi: '', card: '' });
-  const n = (k) => { const x = Number(String(v[k]).replace(',', '.')); return Number.isFinite(x) && x > 0 ? x : 0; };
-  const set = (k) => (e) => setV({ ...v, [k]: e.target.value.replace(/[^0-9.]/g, '').replace(/^(\d*\.\d{0,2}).*$/, '$1') });
-  const parts = [{ key: 'credit', label: tr('cash.credit'), value: s.totals.debt || 0 }, { key: 'cash', label: tr('cash.cash'), value: n('cash') }, { key: 'upi', label: 'UPI', value: n('upi') }, { key: 'crd', label: tr('cash.card'), value: n('card') }];
-  return (
-    <section className="card cashcheck" data-testid="cash-check">
-      <h3>{tr('cash.title')}</h3>
-      <div className="cc-in">{['cash', 'upi', 'card'].map((k) => <label key={k}><span>{k === 'upi' ? 'UPI' : tr('cash.' + k)}</span><input inputMode="decimal" data-testid={'cashchk-' + k} placeholder="₹" value={v[k]} onChange={set(k)} /></label>)}</div>
-      <BalanceBar expected={s.totals.sales} parts={parts} />
-      <small className="muted">{tr('cash.note')}</small>
     </section>
   );
 }
