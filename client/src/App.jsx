@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLock, PinLock, markActive } from './pinLock.jsx';
 import { SyncBadge, TabPill } from './touch/Motion.jsx';
+import { useOwnerBadges } from './ownerBadges.js';
 import Login from './pages/Login.jsx';
 import AddDebt from './pages/AddDebt.jsx';
 const Customers = lazy(() => import('./pages/Customers.jsx'));
@@ -83,6 +84,7 @@ export default function App() {
     return () => root.classList.remove('nav-hidden');
   }, [auth, tab, closing]);
 
+  const badges = useOwnerBadges(!!auth && auth.role === 'owner', tab);
   if (!auth) return <Login onLogin={(d) => { markActive(); setAuth(d); }} />;
   const role = auth.role;
   const owner = role === 'owner';
@@ -128,7 +130,7 @@ export default function App() {
       {role === 'sales' && <StaffMessage />}
       {cfg.footer_text && <footer className="appfoot" style={{ color: cfg.footer_color }}>{cfg.footer_text}</footer>}
       {tabs.length > 1 && <nav className="tabbar" aria-label="Main"><div className="tabbar-in"><TabPill on={tab} />
-        {tabs.map(([k, label, icon]) => <button key={k} className={'tab t-' + k + (barOn(k) ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}</button>)}
+        {tabs.map(([k, label, icon]) => <button key={k} className={'tab t-' + k + (barOn(k) ? ' on' : '')} onClick={() => setTab(k)}><Icon name={icon} />{label}{((k === 'tally' && badges.tally) || (k === 'cash' && badges.cash)) ? <i className="tabdot" data-testid={'badge-' + k} aria-label={(k === 'tally' ? badges.tally : badges.cash) + ' new'}>{Math.min(9, k === 'tally' ? badges.tally : badges.cash)}</i> : null}</button>)}
       </div></nav>}
     </div>
   );
