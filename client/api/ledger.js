@@ -22,9 +22,9 @@ export default async function handler(req, res) {
       if (req.query.mine) {                                  // the entries this person added in the last two shifts (and not yet in a shift)
         const r = await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.note, l.created_at, (l.confirmed_at IS NOT NULL) AS confirmed
           FROM ledger l JOIN customers c ON c.id = l.customer_id
-          WHERE NOT l.voided AND ((l.by_uid IS NOT NULL AND l.by_uid = $1) OR (l.by_uid IS NULL AND l.by_name = $2))
+          WHERE NOT l.voided AND (($3::boolean) OR (l.by_uid IS NOT NULL AND l.by_uid = $1) OR (l.by_uid IS NULL AND l.by_name = $2))
             AND (l.shift_id IN (SELECT id FROM shifts ORDER BY shift_date DESC, shift_no DESC LIMIT 2) OR (l.shift_id IS NULL AND l.created_at > now() - interval '48 hours'))
-          ORDER BY l.created_at DESC, l.id DESC LIMIT 100`, [user.uid || null, user.name ? String(user.name).slice(0, 60) : null]);
+          ORDER BY l.created_at DESC, l.id DESC LIMIT 100`, [user.uid || null, user.name ? String(user.name).slice(0, 60) : null, user.role !== 'sales']);        // the manager and the owner see everybody's recent entries, a salesperson only their own
         return res.json({ entries: r.rows });
       }
       if (user.role === 'sales') return res.status(403).json({ error: 'Your role cannot do this' });

@@ -10,13 +10,13 @@ const ledger = (await import('../../api/ledger.js')).default, customers = (await
 const { sign } = await import('../../api/_lib/auth.js'); const { init } = await import('../../api/_lib/db.js'); await init();
 const call = async (h, role, method, body) => { let out; await h({ method, headers: { authorization: 'Bearer ' + sign(role, { name: role }) }, query: {}, body }, { status(c) { this.code = c; return this; }, json(b) { out = { s: this.code || 200, d: b }; } }); return out; };
 
-test('the starting fuel and unit follow the customer\'s last 5 credits, each on its own; otherwise Petrol and rupees', () => {
+test('the starting fuel and unit follow the customer\'s last 5 credits, each on its own; otherwise Diesel and rupees', () => {
   const L = (fuel, i) => ({ fuel, in: i });
-  assert.deepEqual(debtPrefs([]), { fuel: 'Petrol', mode: 'amount' });
+  assert.deepEqual(debtPrefs([]), { fuel: 'Diesel', mode: 'amount' });
   assert.deepEqual(debtPrefs(Array(5).fill(L('Diesel', 'litres'))), { fuel: 'Diesel', mode: 'litres' });
-  assert.deepEqual(debtPrefs([L('Diesel', 'litres'), L('Diesel', 'litres'), L('Diesel', 'litres'), L('Diesel', 'litres'), L('Petrol', 'litres')]), { fuel: 'Petrol', mode: 'litres' });   // fuel mixed, unit always litres
+  assert.deepEqual(debtPrefs([L('Diesel', 'litres'), L('Diesel', 'litres'), L('Diesel', 'litres'), L('Diesel', 'litres'), L('Petrol', 'litres')]), { fuel: 'Diesel', mode: 'litres' });   // fuel mixed, unit always litres
   assert.deepEqual(debtPrefs(Array(5).fill(L('Diesel', 'amount'))), { fuel: 'Diesel', mode: 'amount' });
-  assert.deepEqual(debtPrefs(Array(4).fill(L('Diesel', 'litres'))), { fuel: 'Petrol', mode: 'amount' });                       // fewer than 5 entries: the plain default
+  assert.deepEqual(debtPrefs(Array(4).fill(L('Diesel', 'litres'))), { fuel: 'Diesel', mode: 'amount' });                       // fewer than 5 entries: the plain default
   assert.deepEqual(debtPrefs(Array(5).fill({ fuel: 'Diesel', in: null })), { fuel: 'Diesel', mode: 'amount' });                // old entries without the unit: fuel known, unit not
 });
 test('the server stores how each credit was entered and returns the last 5 per customer, newest first', async () => {

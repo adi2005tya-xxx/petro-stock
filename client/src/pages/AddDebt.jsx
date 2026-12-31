@@ -45,7 +45,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const [q, setQ] = useState('');
   const [cust, setCust] = useState(null);
   const [kind, setKind] = useState('debt');                  // debt | payment
-  const [fuel, setFuel] = useState('Petrol');                 // Petrol and rupees unless this customer's last 5 credits were all the same
+  const [fuel, setFuel] = useState('Diesel');                 // Petrol and rupees unless this customer's last 5 credits were all the same
   const [mode, setMode] = useState('amount');                // amount | litres
   const [val, setVal] = useState('');
   const [note, setNote] = useState('');
@@ -62,7 +62,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
   const top = useRef();                          // the card: brought into view after picking a customer, so you never scroll up
 
   const loadMine = () => api('ledger?mine=1').then((d) => setMine(d.entries)).catch(() => {});
-  useEffect(() => { if (role === 'sales') loadMine(); }, [slips.length]);        // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadMine(); }, [slips.length]);                    // everyone sees the recent credits: a worker their own, the manager all of them        // eslint-disable-line react-hooks/exhaustive-deps
   const canPay = true;                                       // sales: online only, ledger: cash or online, stock: no payments
   const kinds = ['debt'];                                    // only the owner records payments (from the customer's page)
 
@@ -149,7 +149,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
           {list.map((c) => <button key={c.id} className="chip" onClick={() => pick(c)}><Avatar c={c} size={72} /><span className="cname">{c.name}</span></button>)}
         </div>
         {msg && <p className="err">{msg}</p>}
-        {role === 'sales' && mine && mine.length > 0 && <div className="myent"><button type="button" className="ghost myentbtn" aria-expanded={showMine} onClick={() => setShowMine(!showMine)}>{tr('cred.mine', { n: mine.length })} {showMine ? '▴' : '▾'}</button>
+        {mine && mine.length > 0 && <div className="myent"><button type="button" className="ghost myentbtn" aria-expanded={showMine} onClick={() => setShowMine(!showMine)}>{tr(role === 'sales' ? 'cred.mine' : 'cred.recent', { n: mine.length })} {showMine ? '▴' : '▾'}</button>
           {showMine && mine.map((e) => <div key={e.id} className="kv"><span>{e.name}<small className="muted"> · {e.kind === 'payment' ? tr('cred.payment') : e.fuel || ''} · {new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span><b>{inr(e.amount)}</b></div>)}</div>}
       </>) : (<>
         <div className="picked"><button className="credback" onClick={() => { setCust(null); setVal(''); }}>← Back</button>{role === 'sales' ? <Avatar c={cust} size={46} /> : <PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} />}<span style={{ flex: 1, minWidth: 0 }}><b>{cust.name}</b></span></div>
