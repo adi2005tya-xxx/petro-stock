@@ -3,7 +3,7 @@ import { useLayout } from './_lib/layout.js';
 import { authed } from './_lib/auth.js';
 import { DEFAULT_RATES } from '../shared/pump.js';
 import { nextInfo, testingDefaults, crewCounts } from './_lib/shift.js';
-import { NOZZLES } from '../shared/pump.js';
+import { NOZZLES, TANKS } from '../shared/pump.js';
 import { mergeSettings, mergeStaffMessage, STAFF_MAX } from '../shared/brand.js';
 
 // Prices in force (the open shift's, else the last closed shift's, else the defaults) and the current shift (open one, else the next one).
@@ -19,6 +19,27 @@ export default async function handler(req, res) {
     };
     if (req.method === 'GET' && req.query?.testing) return res.json(await testingView());
     if (req.method === 'GET' && req.query?.crew) return res.json(await crewCounts());
+    // holidays (with a "Banks closed" tick) and the low level of each tank: the owner's, shown on the lock screen
+    const holidays = async () => ({ holidays: (await query("SELECT id, to_char(hdate,'YYYY-MM-DD') AS date, name, banks_closed FROM holidays WHERE pump_id IS NOT DISTINCT FROM $1 ORDER BY hdate", [user.pump || null])).rows });
+    const tankLow = async () => { const low = Object.fromEntries((await query('SELECT tank_id, pct FROM tank_low WHERE pump_id=$1', [Number(user.pump) || 0])).rows.map((r) => [r.tank_id, r.pct])); return { tanks: TANKS.map((t) => ({ id: t.id, name: t.label, fuel: t.fuel, pct: low[t.id] ?? 15 })) }; };
+    if (req.method === 'GET' && req.query?.holidays) return user.role === 'owner' ? res.json(await holidays()) : res.status(403).json({ error: 'Only the owner can see this' });
+    if (req.method === 'GET' && req.query?.tanklow) return user.role === 'owner' ? res.json(await tankLow()) : res.status(403).json({ error: 'Only the owner can see this' });
+    if (req.method === 'POST' && ['holiday_save', 'holiday_delete', 'tank_low'].includes((req.body || {}).action)) {
+      if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change this' });
+      const b = req.body;
+      if (b.action === 'tank_low') {
+        const pct = Number(b.pct); if (!TANKS.some((t) => t.id === b.tank_id) || !Number.isInteger(pct) || pct < 1 || pct > 90) return res.status(400).json({ error: 'Choose a level from 1 to 90 percent' });
+        await query('INSERT INTO tank_low (pump_id, tank_id, pct) VALUES ($1,$2,$3) ON CONFLICT (pump_id, tank_id) DO UPDATE SET pct=EXCLUDED.pct', [Number(user.pump) || 0, b.tank_id, pct]);
+        return res.json(await tankLow());
+      }
+      if (b.action === 'holiday_delete') { await query('DELETE FROM holidays WHERE id=$1 AND pump_id IS NOT DISTINCT FROM $2', [Number(b.id), user.pump || null]); return res.json(await holidays()); }
+      const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')) || Number.isNaN(Date.parse(b.date))) return res.status(400).json({ error: 'Choose the date' });
+      if (name.length < 2) return res.status(400).json({ error: 'Write the name of the holiday' });
+      if (b.id) await query('UPDATE holidays SET hdate=$2, name=$3, banks_closed=$4 WHERE id=$1 AND pump_id IS NOT DISTINCT FROM $5', [Number(b.id), b.date, name, b.banks_closed === true, user.pump || null]);
+      else await query('INSERT INTO holidays (pump_id, hdate, name, banks_closed) VALUES ($1,$2,$3,$4)', [user.pump || null, b.date, name, b.banks_closed === true]);
+      return res.json(await holidays());
+    }
     if (req.method === 'POST' && (req.body || {}).action === 'crew_defaults') {              // how many workers a Day and a Night shift normally has (new shifts only)
       if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change this' });
       const ok = (v) => Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 20;

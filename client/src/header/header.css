@@ -3,7 +3,7 @@
   background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);box-shadow:none}
 .hb-brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto}
 .hb-logo{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#fff;border:1px solid var(--border);overflow:hidden;padding:4px;box-sizing:border-box}
-.hb-logo img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}                       /* the logo keeps its own shape and colours */
+.hb-logo img{display:block;width:100%;height:100%;object-fit:contain}                       /* the logo keeps its own shape and colours */
 .hb-logo b{font-size:16px;color:#1e293b}
 .hb-text{display:flex;flex-direction:column;min-width:0;line-height:1.2}
 .hb-name{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:inherit}
@@ -20,20 +20,21 @@
 .appbar.newbar .barclose{display:none}
 .appbar.newbar.closing .barclose{display:block;flex:1 1 auto;min-width:0}.appbar.newbar.closing .hb-brand{display:none}
 @media (min-width:960px){
-  .appbar.newbar{height:80px;padding:0 24px;background:linear-gradient(135deg,var(--bar-1),var(--bar-2));color:var(--on-hero);border-bottom:0;box-shadow:0 2px 12px color-mix(in srgb,var(--bar-1) 40%,transparent)}
+  .appbar.newbar{height:80px;padding:0 24px;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border);box-shadow:none}       /* the strip stays white (the surface colour in dark mode) */
   .hb-brand{gap:14px}
-  .hb-logo{width:60px;height:60px;border-radius:14px;border:0;padding:6px}.hb-logo b{font-size:20px}
+  .hb-logo{width:60px;height:60px;border-radius:14px;border:1px solid var(--border);padding:5px}.hb-logo b{font-size:20px}
   .hb-name{font-size:22px}.hb-place{font-size:13px;opacity:.9}.hb-sub{display:none}
   .hb-when{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}.hb-when b{font-size:16px}.hb-when small{font-size:13px;opacity:.9}
-  .hb-shift{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.18);font-weight:700;font-size:14px;white-space:nowrap}
-  .hb-initials{width:46px;height:46px;background:#fff;color:var(--bar-1,#0f3d3e)}
+  .hb-shift{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--surface-raised);border:1px solid var(--border);font-weight:700;font-size:14px;white-space:nowrap}.hb-shift.day{color:#c2410c}.hb-shift.night{color:#1d4ed8}
+  :root[data-theme="dark"] .hb-shift.day{color:#fdba74}:root[data-theme="dark"] .hb-shift.night{color:#93c5fd}
+  .hb-initials{width:46px;height:46px}
   .appbar.newbar.closing .hb-brand{display:flex}.appbar.newbar.closing .barclose{display:none}
   .appbar.newbar.ownerbar{padding-left:24px}
   .ownerview .tabbar{top:80px;padding-top:12px}
   .ownerview .appbar.ownerbar{padding-left:24px}
 }
 :root[data-theme="dark"] .appbar.newbar{background:var(--bg)}
-@media (min-width:960px){:root[data-theme="dark"] .appbar.newbar{background:linear-gradient(135deg,var(--bar-1),var(--bar-2))}}
+@media (min-width:960px){:root[data-theme="dark"] .appbar.newbar{background:var(--surface)}}
 /* chips on the dashboard wrap instead of being cut off; the To-do card starts level with the other cards */
 .rtpl{flex-wrap:wrap!important;overflow:visible!important}
 @media (min-width:1024px){.dashwrap>.rpanel{top:96px;max-height:calc(100vh - 112px)}}

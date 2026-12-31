@@ -26,7 +26,20 @@ export async function lockInfo(username, deviceId) {
   out.prices = { Petrol: Number(rates.Petrol) || null, Diesel: Number(rates.Diesel) || null };
   const hs = (await query(`SELECT to_char(hdate,'YYYY-MM-DD') AS date, name, banks_closed FROM holidays WHERE (pump_id IS NULL OR pump_id=$1) AND hdate >= $2::date AND hdate < ($2::date + 8)`, [u.pump_id, today])).rows;
   out.week = Array.from({ length: 7 }, (_, i) => { const date = addDays(today, i), h = hs.find((x) => x.date === date); return { date, dow: new Date(date + 'T00:00:00Z').getUTCDay(), today: i === 0, holiday: h ? h.name : null, bank: bankClosed(date, hs) }; });
-  if (u.role !== 'owner') return out;                                                       // staff: date, prices and week only
+  if (u.role === 'worker') { delete out.week; return out; }                                  // a worker: the date card only
+  if (u.role === 'manager') {                                                                // a manager: their next job, the unfinished shift and the step it is at
+    delete out.week;
+    const d = (await query(`SELECT id, crew_att FROM shifts WHERE status='draft' ORDER BY id DESC LIMIT 1`)).rows[0];
+    if (d) {
+      const n = async (sql) => (await query(sql, [d.id])).rows[0].n;
+      const att = d.crew_att;
+      const step = (await n('SELECT count(*)::int AS n FROM shift_dips WHERE shift_id=$1 AND litres IS NULL')) ? 'dip'
+        : (await n('SELECT count(*)::int AS n FROM shift_meters WHERE shift_id=$1 AND closing IS NULL')) ? 'meters'
+        : !att || !(att.slots || []).every((x) => x !== null) || !att.confirmed ? 'crew' : 'report';
+      out.next = { kind: 'continue', step };
+    } else out.next = null;
+    return out;
+  }
   // tanks: a level bar and Good / Low, from the latest dip; older than 24 hours = "Reading needed"
   await useLayout({ pump: u.pump_id });
   const low = Object.fromEntries((await query('SELECT tank_id, pct FROM tank_low WHERE pump_id=$1', [u.pump_id])).rows.map((r) => [r.tank_id, r.pct]));

@@ -2,20 +2,27 @@ import { useEffect, useState } from 'react';
 import PinPad from '../touch/PinPad.jsx';
 import { tr, lang } from '../i18n.js';
 
-// The owner's lock screen on a laptop: two columns, no scrolling. Left: pump, date and shift, the next 7 days, tank levels, what needs the owner, reminders.
+// The lock screen. Owner on a laptop: two columns, no scrolling. Left: pump, date and shift, the next 7 days, tank levels, what needs the owner, reminders.
 // Right: the PIN. Clicking a job, a reminder or the tank card selects it: after the right PIN that page opens directly.
 const LOC = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' };
 const IST = { timeZone: 'Asia/Kolkata' };
 const inr2 = (n) => (n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 }));
 const timeOf = (d, l) => d.toLocaleTimeString(LOC[l] || 'en-IN', { ...IST, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+const STEP_ACT = 'lock.act.close';
 const JOB = { approve: { tab: 'tally', act: 'lock.act.approve' }, shortage: { tab: 'tally', act: 'lock.act.shortage' }, bank: { tab: 'rem', act: 'lock.act.bank' } };
 
-export default function OwnerLock({ auth, info, offline, err, busy, onPin, onUsePassword, onSwitch }) {
+export default function OwnerLock({ auth, info, offline, err, busy, wide = true, onPin, onUsePassword, onSwitch }) {
   const l = lang();
+  const owner = auth.role === 'owner', manager = auth.role === 'ledger' || auth.role === 'stock';
+  const [forgot, setForgot] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   const [sel, setSel] = useState(null);                                          // { key, tab, act }
-  useEffect(() => { document.body.classList.add('is-locked'); return () => document.body.classList.remove('is-locked'); }, []);
+  useEffect(() => {                                                              // the screen behind the lock cannot be typed into or tabbed to; nothing in it is unmounted, so unsaved work stays
+    document.body.classList.add('is-locked'); try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); } catch { /* ignore */ }
+    const behind = [...document.querySelectorAll('main, header.appbar, nav.tabbar')]; behind.forEach((e) => e.setAttribute('inert', ''));
+    return () => { document.body.classList.remove('is-locked'); behind.forEach((e) => e.removeAttribute('inert')); };
+  }, []);
   const day = now.toLocaleDateString(LOC[l] || 'en-IN', { ...IST, weekday: 'long' });
   const full = now.toLocaleDateString(LOC[l] || 'en-IN', { ...IST, day: 'numeric', month: 'long', year: 'numeric' });
   const shift = info ? info.shift : (() => { const h = Number(now.toLocaleTimeString('en-GB', { ...IST, hour: '2-digit', hour12: false }).slice(0, 2)); return h >= 6 && h < 18 ? 'day' : 'night'; })();
@@ -28,7 +35,7 @@ export default function OwnerLock({ auth, info, offline, err, busy, onPin, onUse
   const more = (n) => (n > 2 ? <button type="button" className="ol-more" onClick={() => setSel(null)}>{tr('lock.more', { n: n - 2 })}</button> : null);
   const hm = (iso) => new Date(iso).toLocaleTimeString(LOC[l] || 'en-IN', { ...IST, hour: 'numeric', minute: '2-digit', hour12: true });
   return (
-    <div className="olock" role="dialog" aria-modal="true" data-testid="pin-lock" data-layout="owner">
+    <div className={'olock' + (wide ? '' : ' narrow')} role="dialog" aria-modal="true" data-testid="pin-lock" data-layout={owner ? 'owner' : manager ? 'manager' : 'worker'} data-wide={wide ? '1' : '0'}>
       <div className="ol-left">
         <header className="ol-brand"><span className="hb-logo">{logo ? <img src={logo} alt="" /> : <b>{Array.from(pump.split(/\s+/).filter(Boolean)).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase()}</b>}</span><span className="hb-text"><b className="hb-name" title={pump}>{pump}</b>{info && info.pump && info.pump.place ? <small className="hb-place" title={info.pump.place}>{info.pump.place}</small> : null}</span></header>
         <section className="ol-card ol-date" data-testid="lock-date">
@@ -38,7 +45,17 @@ export default function OwnerLock({ auth, info, offline, err, busy, onPin, onUse
           <div className="ol-meta"><span className={'ol-shift ' + shift}>{tr(shift === 'day' ? 'lock.day' : 'lock.night')}</span>
             {offline ? <span className="ol-offline" data-testid="lock-offline">{tr('lock.offline')}</span> : info && info.prices && <span className="ol-prices" data-testid="lock-prices">{tr('lock.petrol')} <b>{inr2(info.prices.Petrol)}</b> · {tr('lock.diesel')} <b>{inr2(info.prices.Diesel)}</b></span>}</div>
         </section>
-        {!offline && info && (<>
+        {!offline && info && owner && !wide && (
+          <section className="ol-card ol-needs" data-testid="lock-jobs">
+            {!jobs.length ? <p className="ol-none">{tr('lock.allDone')}</p> : <button type="button" className={'ol-row' + (sel && sel.key === 'j' + jobs[0].kind ? ' sel' : '')} onClick={() => pick('j' + jobs[0].kind, JOB[jobs[0].kind].tab, JOB[jobs[0].kind].act)}><i className="ol-dot" />{jobText(jobs[0])}</button>}
+            {jobs.length > 1 && <small className="ol-none">{tr('lock.more', { n: jobs.length - 1 })}</small>}
+          </section>)}
+        {!offline && info && manager && (
+          <section className="ol-card ol-needs" data-testid="lock-next">
+            <h4>{tr('lock.next')}</h4>
+            {!info.next ? <p className="ol-none">{tr('lock.nonext')}</p> : <button type="button" className={'ol-row' + (sel && sel.key === 'next' ? ' sel' : '')} onClick={() => pick('next', 'close', STEP_ACT)}><i className="ol-dot" />{tr('lock.next.' + info.next.step)}</button>}
+          </section>)}
+        {!offline && info && owner && wide && (<>
           <section className="ol-card ol-week" aria-label={tr('lock.next7')}>
             {info.week.map((d) => (
               <div key={d.date} className={'ol-d' + (d.today ? ' today' : '') + (d.bank ? ' bank' : '') + (d.holiday ? ' hol' : '')} title={d.holiday || (d.bank ? tr('lock.bankClosed') : '')}>
@@ -70,7 +87,8 @@ export default function OwnerLock({ auth, info, offline, err, busy, onPin, onUse
       <div className="ol-right">
         <div className="ol-pin">
           <PinPad title={tr('pin.hello', { name: auth.name })} sub={sel ? tr('lock.enterFor', { a: tr(sel.act) }) : tr('pin.enter')} error={err} busy={busy} onDone={(p) => onPin(p, sel && sel.tab)} />
-          <button type="button" className="ghost" onClick={onUsePassword}>{tr('pin.usePassword')}</button>
+          {owner ? <button type="button" className="ghost" onClick={onUsePassword}>{tr('pin.usePassword')}</button>
+            : <><button type="button" className="ghost" data-testid="forgot-pin" onClick={() => setForgot(!forgot)}>{tr('lock.forgot')}</button>{forgot && <small className="ol-none" role="status">{tr('lock.askOwner')}</small>}</>}
           <button type="button" className="ghost" onClick={onSwitch}>{tr('lock.switch')}</button>
         </div>
       </div>

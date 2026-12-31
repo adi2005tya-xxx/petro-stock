@@ -69,7 +69,7 @@ function Menu({ r, mode, rem, role, onEdit, onClose }) {
 
 /* ---------- add / edit: a side sheet on a laptop, a bottom sheet on a phone; calendar, wheels and chips, no typing for choices ---------- */
 function Form({ initial, role, onSave, onClose }) {
-  const [f, setF] = useState(() => ({ title: '', note: '', due_date: todayStr(), due_time: null, repeat: 'none', repeat_days: 30, remind_before: [], assigned_to: role === 'owner' ? 'owner' : 'manager', linked_customer_id: null, category: '', ...initial }));
+  const [f, setF] = useState(() => ({ title: '', note: '', due_date: todayStr(), due_time: null, repeat: 'none', repeat_days: 30, remind_before: [], assigned_to: role === 'owner' ? 'owner' : 'manager', linked_customer_id: null, category: '', lock_show: false, ...initial }));
   const [custs, setCusts] = useState([]); const [pickCust, setPickCust] = useState(false); const [time, setTime] = useState(false);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [tpl, setTpl] = useState(initial && initial.tpl);
   const set = (o) => setF((x) => ({ ...x, ...o }));
@@ -93,6 +93,7 @@ function Form({ initial, role, onSave, onClose }) {
         <Chips label={tr('rem.f.assign')} value={f.assigned_to} onChange={(v) => set({ assigned_to: v })} options={['owner', 'manager'].map((a) => ({ value: a, label: tr('rem.a.' + a), icon: initials(tr('rem.a.' + a)) }))} /></>)}
       <b>{tr('rem.f.customer')}</b>
       <div className="tchips"><button type="button" className={'tchip' + (cust ? ' on' : '')} onClick={() => setPickCust(true)}>{cust ? cust.name : '🔍 ' + tr('rem.f.search')}</button>{cust && <button type="button" className="tchip" aria-label="Remove customer" onClick={() => set({ linked_customer_id: null })}>✕</button>}</div>
+      {role === 'owner' && <label className="switchrow"><span><b>{tr('rem.f.lock')}</b><small>{tr('rem.f.lockHint')}</small></span><input type="checkbox" role="switch" data-testid="rem-lock-show" checked={!!f.lock_show} onChange={(e) => set({ lock_show: e.target.checked })} /></label>}
       <label className="lbl">{tr('rem.f.note')}<textarea rows={3} value={f.note || ''} maxLength={600} onChange={(e) => set({ note: e.target.value })} /></label>
       {time && <TimeSheet value={f.due_time || '09:00'} onPick={(v) => set({ due_time: v || null })} onClose={() => setTime(false)} />}
       {pickCust && <PickerSheet title={tr('rem.f.customer')} items={custs.map((c) => ({ id: c.id, name: c.name, sub: c.phone, photo: c.photo }))} onPick={(c) => set({ linked_customer_id: c.id })} onClose={() => setPickCust(false)} />}

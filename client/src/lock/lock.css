@@ -34,3 +34,14 @@
 body.is-locked{overflow:hidden}
 
 .locknow{font-size:20px;min-width:44px;min-height:44px;background:transparent;border:0;box-shadow:none}
+
+/* phone: one column, the keypad always on the first screen */
+.olock.narrow{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);overflow-y:auto}
+.olock.narrow .ol-left{border-right:0;border-bottom:1px solid var(--border);padding:10px 14px;gap:6px}
+.olock.narrow .ol-brand .hb-logo{width:40px;height:40px}.olock.narrow .ol-brand b.hb-name{font-size:16px}
+.olock.narrow .ol-date{grid-template-columns:1fr auto;padding:6px 12px}.olock.narrow .ol-day{font-size:20px}.olock.narrow .ol-full{font-size:12px}.olock.narrow .ol-time{font-size:18px}.olock.narrow .ol-meta{margin-top:2px;font-size:12px}
+.olock.narrow .ol-needs h4{display:none}.olock.narrow .ol-needs{padding:6px 8px}.olock.narrow .ol-row{min-height:36px;font-size:13px}
+.olock.narrow .ol-right{padding:6px 10px;align-items:flex-start}
+.olock.narrow .pinkeys button{height:clamp(42px,calc((100dvh - 480px) / 4),64px);min-height:0}
+.olock.narrow .pinpad{gap:4px}.olock.narrow .ol-pin .ghost{min-height:36px}
+.olock.narrow .ol-pin{gap:2px}.olock.narrow .ol-pin .ghost{min-height:30px;padding:0 8px}.olock.narrow .pinpad .pintitle{font-size:17px}.olock.narrow .pinkeys{gap:6px}

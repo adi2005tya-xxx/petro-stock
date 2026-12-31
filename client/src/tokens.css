@@ -749,3 +749,5 @@ body.kp-open{padding-bottom:300px}
 /* the credit form fits the screen: the keys take whatever height is left (no scrolling on an ordinary phone) */
 .compact .keypad button{height:clamp(40px,calc((100dvh - 580px) / 4),66px)}
 .compact .keypad button{min-height:0}
+
+.holset{display:flex;flex-direction:column;gap:8px}.holrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}.holrow>span{flex:1;min-width:0;display:flex;flex-direction:column}.holrow small{color:var(--text-muted)}.holform{display:flex;flex-direction:column;gap:8px;margin-top:4px}

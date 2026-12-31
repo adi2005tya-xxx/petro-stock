@@ -6,6 +6,8 @@ import Templates from '../owner/Templates.jsx';
 import StaffMessageSettings from '../owner/StaffMessageSettings.jsx';
 import TestingDefaults from '../owner/TestingDefaults.jsx';
 import CrewDefaults from '../owner/CrewDefaults.jsx';
+import { Holidays, TankLow } from '../owner/LockSettings.jsx';
+import { sharedComputer, setSharedComputer } from '../pinLock.jsx';
 import Attendance from './Attendance.jsx';
 import Chips from '../touch/Chips.jsx';
 import { lang, setLang } from '../i18n.js';
@@ -17,6 +19,7 @@ const KIND = { manager: 'Manager', worker: 'Salesperson', owner: 'Owner' };
 
 
 // Each settings group is a closed row with a title; tapping it opens it (only the groups you open are shown)
+function SharedComputer() { const [on, setOn] = useState(sharedComputer()); return <label className="switchrow"><span><b>{tr('shared.title')}</b><small>{tr('shared.sub')}</small></span><input type="checkbox" role="switch" data-testid="shared-computer" checked={on} onChange={(e) => { setOn(e.target.checked); setSharedComputer(e.target.checked); }} /></label>; }
 function Fold({ icon, title, hint, children }) {
   const [open, setOpen] = useState(false);
   return (
@@ -123,6 +126,9 @@ export default function SettingsPage({ role, goAttendance }) {
       {owner && <Fold icon="💬" title={tr('staffmsg.title')} hint={tr('staffmsg.sub')}><StaffMessageSettings /></Fold>}
       {owner && <Fold icon="📨" title={tr('tpl.title')} hint={tr('tpl.sub')}><Templates /></Fold>}
       {owner && <Fold icon="🚫" title={tr('nc.title')} hint={tr('nc.sub')}><CreditExclusions /></Fold>}
+      <Fold icon="💻" title={tr('shared.title')} hint={tr('shared.sub')}><SharedComputer /></Fold>
+      {owner && <Fold icon="📅" title={tr('hol.title')} hint={tr('hol.sub')}><Holidays /></Fold>}
+      {owner && <Fold icon="🛢️" title={tr('tlow.title')} hint={tr('tlow.sub')}><TankLow /></Fold>}
       {owner && <Fold icon="👥" title={tr('crewdef.title')} hint={tr('crewdef.sub')}><CrewDefaults /></Fold>}
       {owner && <Fold icon="🧪" title={tr('tdef.title')} hint={tr('tdef.sub')}><TestingDefaults /></Fold>}
       {owner && <Fold icon="👥" title="Team" hint="Add managers and salespeople, new passwords, switch off"><Team /></Fold>}
