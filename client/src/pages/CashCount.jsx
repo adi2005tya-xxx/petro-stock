@@ -74,7 +74,7 @@ export default function CashCount({ role }) {
         <div><h3 style={{ margin: 0 }}>Cash count</h3><small className="muted">{owner ? 'Every count that was saved' : "Your counts of today"}</small></div>
         {owner && <button type="button" className="ccfilterbtn" data-testid="cc-filter" aria-expanded={showF} onClick={() => setShowF(!showF)}>Filter{(from || to || q || by) ? ' ●' : ''}</button>}
               </div>
-      <button type="button" className="primary big ccaddbig" data-testid="cc-add" onClick={() => { setAdding(true); setMsg(''); setErr(''); }}>Add cash count</button>
+      <button type="button" className="primary big ccaddbig" data-need={recs && !recs.length ? '1' : undefined} data-testid="cc-add" onClick={() => { setAdding(true); setMsg(''); setErr(''); }}>Add cash count</button>
       {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
       {msg && !adding && <p className="ccok" role="status">✓ {msg}</p>}
 
@@ -121,7 +121,7 @@ export default function CashCount({ role }) {
             <div className="step"><h3>New cash count</h3><button type="button" className="mini" data-testid="cc-close" onClick={() => setAdding(false)}>Close</button></div>
         {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
                 <div className="lbl">Given by
-              <button type="button" className="crewpick wide" data-testid="cc-who" onClick={() => setPickWho(true)}>{(() => { if (who === 'other') return 'Other…'; const w = [...dutyWorkers, ...restWorkers, ...names].find((x) => 'w:' + x.id === who); return w ? <><span className="tav sm">{w.name.slice(0, 1).toUpperCase()}</span>{w.name}</> : 'Choose…'; })()}</button></div>
+              <button type="button" className="crewpick wide" data-testid="cc-who" data-need={who ? undefined : '1'} onClick={() => setPickWho(true)}>{(() => { if (who === 'other') return 'Other…'; const w = [...dutyWorkers, ...restWorkers, ...names].find((x) => 'w:' + x.id === who); return w ? <><span className="tav sm">{w.name.slice(0, 1).toUpperCase()}</span>{w.name}</> : 'Choose…'; })()}</button></div>
             {pickWho && <PickerSheet title="Given by" items={[...dutyWorkers.map((w) => ({ id: 'w:' + w.id, name: w.name, sub: 'On duty today' })), ...(dutyWorkers.length ? restWorkers : names).map((w) => ({ id: 'w:' + w.id, name: w.name })), { id: 'other', name: 'Other…' }]} onPick={(x) => setWho(x.id)} onClose={() => setPickWho(false)} />}
             {who === 'other' && <input data-testid="cc-other" maxLength={40} placeholder="Name (max 40 letters)" value={other} onChange={(e) => setOther(e.target.value)} autoFocus />}
 

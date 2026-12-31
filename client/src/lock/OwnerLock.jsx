@@ -87,7 +87,7 @@ export default function OwnerLock({ auth, info, offline, err, busy, wide = true,
       <div className="ol-right">
         <div className="ol-pin">
           <PinPad title={tr('pin.hello', { name: auth.name })} sub={sel ? tr('lock.enterFor', { a: tr(sel.act) }) : tr('pin.enter')} error={err} busy={busy} onDone={(p) => onPin(p, sel && sel.tab)} />
-          {owner ? <button type="button" className="ghost" onClick={onUsePassword}>{tr('pin.usePassword')}</button>
+          {owner ? null
             : <><button type="button" className="ghost" data-testid="forgot-pin" onClick={() => setForgot(!forgot)}>{tr('lock.forgot')}</button>{forgot && <small className="ol-none" role="status">{tr('lock.askOwner')}</small>}</>}
           <button type="button" className="ghost" onClick={onSwitch}>{tr('lock.switch')}</button>
         </div>

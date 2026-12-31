@@ -38,6 +38,7 @@ const PATHS = {
   link: <path d="M10 14a4 4 0 005.6 0l3-3a4 4 0 00-5.6-5.6l-1 1M14 10a4 4 0 00-5.6 0l-3 3a4 4 0 005.6 5.6l1-1" />,
   clipboard: <><rect x="6" y="4" width="12" height="17" rx="2" /><path d="M9 4h6v3H9zM9 12h6M9 16h4" /></>,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21c.8-4 4-6 8-6s7.2 2 8 6" /></>,
+  notes: <><rect x="2.5" y="6" width="19" height="12" rx="2" /><circle cx="12" cy="12" r="2.7" /><path d="M6 9.6h.01M18 14.4h.01" /></>,
   wallet: <><path d="M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z" /><path d="M3 7l12-3v3M17 14h2" /></>,
   fuel: <><path d="M5 20V6a2 2 0 012-2h6a2 2 0 012 2v14M4 20h12M8 9h4" /><path d="M16 9l3 3v5a1.5 1.5 0 003 0v-6l-3-3" /></>,
 };

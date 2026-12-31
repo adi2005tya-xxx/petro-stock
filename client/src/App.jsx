@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLock, PinLock, markActive } from './pinLock.jsx';
 import { SyncBadge, TabPill } from './touch/Motion.jsx';
-import { setLockGate } from './api.js';
+import { setLockGate, warm as warmData } from './api.js';
 import { tr } from './i18n.js';
 import { useOwnerBadges } from './ownerBadges.js';
 import Login from './pages/Login.jsx';
@@ -70,6 +70,12 @@ export default function App() {
     return () => root.classList.remove('nav-hidden');
   }, [auth, tab, closing]);
 
+  useEffect(() => {                                                      // once signed in and unlocked: get the other screens ready in the background
+    if (!auth || locked) return;
+    const pre = () => { import('./pages/Close.jsx'); import('./pages/Customers.jsx'); import('./pages/CashCount.jsx'); import('./pages/Workers.jsx'); import('./pages/Attendance.jsx'); import('./pages/SettingsPage.jsx'); if (auth.role === 'owner') { import('./owner/Tally.jsx'); import('./owner/DailySales.jsx'); } };
+    (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(pre, { timeout: 5000 });
+    warmData(auth.role === 'owner' ? ['shifts?dashboard=1', 'customers', 'shifts?cashcount=list', 'workers?attendance=1', 'shifts?reminders=1'] : auth.role === 'sales' ? ['customers'] : ['customers', 'shifts', 'workers', 'shifts?cashcount=list', 'workers?attendance=1']);
+  }, [auth && auth.role, locked]);                                      // eslint-disable-line react-hooks/exhaustive-deps
   const badges = useOwnerBadges(!!auth && auth.role === 'owner' && !locked, tab);
   if (!auth) return <Login onLogin={(d) => { markActive(); setAuth(d); }} />;
   if (locked && bootLocked.current) return <PinLock auth={auth} onUnlock={(d, target) => { if (d) setAuth(d); setLockedTo(false); if (target) setTab(target); }} onSignOut={() => { clearAuth(); setAuth(null); setLockedTo(false); }} />;
@@ -77,8 +83,8 @@ export default function App() {
   const owner = role === 'owner';
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
   const tabs = role === 'sales' ? [] : owner
-    ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['dsr', 'Daily Sales', 'clipboard'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'wallet'], ['att', 'Attendance', 'calendar'], ['rem', 'Reminders', 'bell'], ['link', 'Settings', 'link']]
-    : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cash', 'Cash count', 'wallet'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['link', 'Settings', 'link']];
+    ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['dsr', 'Daily Sales', 'clipboard'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'notes'], ['att', 'Attendance', 'calendar'], ['rem', 'Reminders', 'bell'], ['link', 'Settings', 'link']]
+    : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cash', 'Cash count', 'notes'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['link', 'Settings', 'link']];
   const barOn = (k) => tab === k;
   return (
     <div className={owner ? 'ownerview' : undefined}>

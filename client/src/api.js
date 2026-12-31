@@ -10,7 +10,23 @@ export const clearAuth = () => { try { localStorage.removeItem(AUTH); localStora
 
 // While the app is locked nothing is requested from the server except the sign-in itself: the lock screen never loads private data.
 let GATE = false; export const setLockGate = (v) => { GATE = !!v; };
-export async function api(path, { method = 'GET', body } = {}) {
+// Reads are kept for 30 seconds and shared (the same list asked for by two screens, or a screen opened again, is not fetched twice).
+// Any change (a save, a delete), a pull-to-refresh or a signed-in change forgets them all, so a screen never shows older data than the person's own last action.
+const CACHE = new Map(); const TTL = 30000;
+export const dropCache = () => CACHE.clear();
+if (typeof window !== 'undefined') ['app-refresh', 'shift-changed'].forEach((e) => window.addEventListener(e, dropCache));
+const copy = (d) => JSON.parse(JSON.stringify(d));
+export function api(path, opts = {}) {
+  const method = opts.method || 'GET';
+  if (method !== 'GET') { CACHE.clear(); return call(path, opts); }
+  if (/^login|photo|\bmine=1/.test(path) || GATE) return call(path, opts);
+  const hit = CACHE.get(path); if (hit && Date.now() - hit.t < TTL) return hit.p.then(copy);
+  const p = call(path, opts); CACHE.set(path, { t: Date.now(), p }); p.catch(() => { if (CACHE.get(path) && CACHE.get(path).p === p) CACHE.delete(path); });
+  return p.then(copy);
+}
+// the screens a person is likely to open next are asked for quietly, once the app is idle, so that opening them is instant
+export function warm(paths) { let i = 0; const next = () => { if (GATE || !navigator.onLine || i >= paths.length) return; const p = paths[i++]; api(p).catch(() => {}).finally(() => setTimeout(next, 150)); }; (window.requestIdleCallback || ((f) => setTimeout(f, 800)))(next, { timeout: 4000 }); }
+async function call(path, { method = 'GET', body } = {}) {
   if (GATE && path !== 'login' && !path.startsWith('login?')) { const e = new Error('Locked'); e.status = 423; throw e; }
   const a = getAuth();
   const res = await fetch('/api/' + path, {

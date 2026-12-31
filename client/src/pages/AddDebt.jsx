@@ -168,7 +168,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         </div>
         <div className="keypad">{KEYS.map((k) => <button key={k} onClick={() => press(k)}>{k}</button>)}</div>
 
-        <div className="noterow"><input className="veh" placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+        <div className="noterow"><input className="veh" data-noguide placeholder="Note (optional)" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
           {[[shot, setShot, tr('cred.photoWho')], [shot2, setShot2, tr('cred.photoFill')]].map(([v, set, label], i) => (
             <span key={i} className="photoslot"><label className={'camBtn' + (v ? ' has' : '')} aria-label={label} title={label}>
               {v ? <img src={v} alt={label} /> : '📷'}

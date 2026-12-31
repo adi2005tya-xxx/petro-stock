@@ -168,3 +168,11 @@ button[aria-busy=true]::after{content:"";display:inline-block;width:14px;height:
   @keyframes sheetdown{from{transform:translateY(-100%)}to{transform:none}}
   .tsheet-scrim.top .tsheet-grip{display:none}
 }
+
+/* ===== guide for new people: placeholders look like hints, and the next box to fill in pulses softly ===== */
+input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--text-muted) 68%,transparent);font-style:italic;font-weight:400;opacity:1}
+.mval::placeholder{font-weight:500}
+input:not(:placeholder-shown),textarea:not(:placeholder-shown){font-style:normal}
+.guide-blink:not(:focus){animation:guidepulse 1.8s ease-in-out infinite;border-color:var(--primary)}
+@keyframes guidepulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 32%,transparent)}}
+@media (prefers-reduced-motion:reduce){.guide-blink:not(:focus){animation:none;outline:2px solid var(--primary);outline-offset:1px}}

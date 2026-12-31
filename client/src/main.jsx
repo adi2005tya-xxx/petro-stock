@@ -12,6 +12,7 @@ import './lock/lock.css';
 import './header/header.css';
 import { startFitText } from './fitText.js';
 import GlobalTouch from './touch/GlobalTouch.jsx';
+import Guide from './touch/Guide.jsx';
 import { startAutoTranslate } from './autoTranslate.js';
 
 // /admin = platform admin portal; /rojmel = the rojmel page; /<pump-code> = that petrol pump's own link; / = the app
@@ -35,7 +36,7 @@ class Guard extends React.Component {
     return <main><div className="card" style={{ textAlign: 'center' }}><h3>Something went wrong on this screen</h3><p className="muted">{String(this.state.err.message || this.state.err).slice(0, 160)}</p><button className="primary big" onClick={() => location.reload()}>Reload</button></div></main>;
   }
 }
-createRoot(document.getElementById('root')).render(<Guard><React.Suspense fallback={null}>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</React.Suspense><GlobalTouch /></Guard>);
+createRoot(document.getElementById('root')).render(<Guard><React.Suspense fallback={null}>{isAdmin ? <AdminApp /> : isRojmel ? <RojmelApp /> : <App />}</React.Suspense><GlobalTouch />{!isAdmin && !isRojmel && <Guide />}</Guard>);
 
 startAutoTranslate();          // मराठी / हिंदी: the texts typed into the screens are swapped for their translation
 
