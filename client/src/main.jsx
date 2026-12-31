@@ -8,6 +8,7 @@ import './theme.css';
 import './tokens.css';
 import './touch.css';
 import './touch/motion.css';
+import { startFitText } from './fitText.js';
 import GlobalTouch from './touch/GlobalTouch.jsx';
 import { startAutoTranslate } from './autoTranslate.js';
 
@@ -41,3 +42,5 @@ window.addEventListener('vite:preloadError', (e) => {
   try { if (sessionStorage.getItem('reloaded-for-update')) return; sessionStorage.setItem('reloaded-for-update', '1'); } catch { /* ignore */ }
   e.preventDefault(); location.reload();
 });
+
+if (!isRojmel) startFitText();                       // text that would drop to a second line is made a little smaller instead

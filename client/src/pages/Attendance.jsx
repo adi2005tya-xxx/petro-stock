@@ -57,7 +57,7 @@ function MyCalendar({ d, month, setMonth }) {
 }
 
 // Manager and owner: who was on each day, shift by shift, and the month's total for everybody.
-function Team({ d, month, setMonth, role }) {
+function Team({ d, month, setMonth, role, canAdd, onAdded }) {
   const days = d.days.filter((x) => x.date <= d.today && (x[1].length || x[2].length));       // days with nobody on a closed shift are left out
   const first = new Date(month + '-01T00:00:00'), lead = (first.getDay() + 6) % 7;
   const cells = [...Array(lead).fill(null), ...d.days];
@@ -75,6 +75,10 @@ function Team({ d, month, setMonth, role }) {
           <table className="atttbl totals"><thead><tr><th>Name</th><th>Day</th><th>Night</th><th>Total</th></tr></thead>
             <tbody>{d.totals.map((t) => <tr key={t.name}><td>{t.name}</td><td>{t.day}</td><td>{t.night}</td><td><b>{t.total}</b></td></tr>)}
               <tr className="tot"><td>All</td><td>{d.totals.reduce((a, t) => a + t.day, 0)}</td><td>{d.totals.reduce((a, t) => a + t.night, 0)}</td><td><b>{sum}</b></td></tr></tbody></table>)}
+      </div>
+      <div className="card attnames" data-testid="att-names">
+        <div className="attnames-head"><h3>{tr('att.namesShort')}</h3>{canAdd && <AddWorker onAdded={onAdded} />}</div>
+        <div className="attlegend">{[...new Set(all)].sort((a, b) => a.localeCompare(b)).map((n) => <span key={n} className="attleg"><b className="tn">{sn[n]}</b> {n}</span>)}</div>
       </div>
       <div className="card" data-testid="att-short">
         <h3>{tr('att.shortTitle')}</h3>
@@ -117,8 +121,7 @@ export default function Attendance({ role, noAdd }) {
   return (
     <>
       {err && <p className="err">{err}</p>}
-      {!d.mine && role !== 'sales' && !noAdd && <AddWorker onAdded={() => setMonth((x) => x)} />}
-      {d.mine ? <MyCalendar d={d} month={mo} setMonth={setMonth} /> : <Team d={d} month={mo} setMonth={setMonth} role={role} />}
+      {d.mine ? <MyCalendar d={d} month={mo} setMonth={setMonth} /> : <Team d={d} month={mo} setMonth={setMonth} role={role} canAdd={role !== 'sales' && !noAdd} onAdded={() => setMonth((x) => x)} />}
     </>
   );
 }
