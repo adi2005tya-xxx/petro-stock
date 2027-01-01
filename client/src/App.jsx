@@ -45,7 +45,7 @@ export default function App() {
   const TABKEY = 'last-tab-v1', OK_TABS = { owner: ['home', 'rem', 'dsr', 'tally', 'cust', 'cash', 'att', 'link'], other: ['add', 'close', 'cust', 'cash', 'work', 'link'] };
   const [tab, setTabRaw] = useState(() => {
     const a = getAuth(), first = a?.role === 'owner' ? 'home' : 'add';
-    try { const v = JSON.parse(sessionStorage.getItem(TABKEY)); if (v && v.who === (a && (a.name || a.role)) && (a?.role === 'owner' ? OK_TABS.owner : a?.role === 'sales' ? ['add', 'att'] : OK_TABS.other).includes(v.tab)) return v.tab; } catch { /* ignore */ }
+    try { const v = JSON.parse(sessionStorage.getItem(TABKEY)); if (v && v.who === (a && (a.name || a.role)) && (a?.role === 'owner' ? OK_TABS.owner : a?.role === 'sales' ? ['add', 'cash', 'att'] : OK_TABS.other).includes(v.tab)) return v.tab; } catch { /* ignore */ }
     return first;
   });
   const setTab = (t) => { setTabRaw(t); try { const a = getAuth(); sessionStorage.setItem(TABKEY, JSON.stringify({ who: a && (a.name || a.role), tab: t })); } catch { /* ignore */ } };
@@ -82,7 +82,7 @@ export default function App() {
   const role = auth.role;
   const owner = role === 'owner';
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
-  const tabs = role === 'sales' ? [] : owner
+  const tabs = role === 'sales' ? [['add', 'Credit', 'plus'], ['cash', 'Cash count', 'notes']] : owner
     ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['dsr', 'Daily Sales', 'clipboard'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'notes'], ['att', 'Attendance', 'calendar'], ['rem', 'Reminders', 'bell'], ['link', 'Settings', 'link']]
     : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cash', 'Cash count', 'notes'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['link', 'Settings', 'link']];
   const barOn = (k) => tab === k;
@@ -96,7 +96,7 @@ export default function App() {
         {owner && tab === 'dsr' && <DailySales goTally={(id) => { setTallyId(id); setTab('tally'); }} />}
         {owner && tab === 'tally' && <Tally key={tallyId || 'list'} initialId={tallyId} goEdit={() => setTab('edit')} goClose={() => setTab('close')} />}
         {owner && tab === 'close' && <Close role="ledger" goTab={setTab} />}
-        {role !== 'sales' && tab === 'cash' && <CashCount role={role} />}
+        {tab === 'cash' && <CashCount role={role} />}
         {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}
         {owner && tab === 'hist' && <History />}
         {tab === 'link' && <SettingsPage role={role} />}

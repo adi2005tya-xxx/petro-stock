@@ -43,7 +43,7 @@ export default async function handler(req, res) {
       const r = await query('SELECT id, name, role, phone, active FROM workers ORDER BY active DESC, lower(name)');
       return res.json({ workers: r.rows });
     }
-    if (!['stock', 'ledger'].includes(user.role)) return res.status(403).json({ error: 'Your role cannot do this' });
+    if (!['stock', 'ledger', 'owner'].includes(user.role)) return res.status(403).json({ error: 'Your role cannot do this' });
     const b = req.body || {};
     if (req.method === 'POST') {
       const name = String(b.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);

@@ -40,7 +40,10 @@ export async function ccAdd(user, b) {
   const { denominations, total } = countTotal(b.denominations);
   const clientId = typeof b.client_id === 'string' && b.client_id.length >= 8 && b.client_id.length <= 64 ? b.client_id : null;
   let wid = null, name = String(b.given_by_name || '').trim().replace(/\s+/g, ' ').slice(0, 40);
-  if (b.given_by_worker_id) {
+  if (user.role === 'sales') {                                              // a worker counts their own cash: their own name, nobody else's
+    name = String(user.name || '').trim().slice(0, 40);
+    const w = (await query('SELECT id FROM workers WHERE lower(name) = lower($1) LIMIT 1', [name])).rows[0]; wid = w ? w.id : null;
+  } else if (b.given_by_worker_id) {
     const w = (await query('SELECT id, name FROM workers WHERE id=$1', [Number(b.given_by_worker_id)])).rows[0];
     if (!w) throw bad(400, 'Unknown worker');
     wid = w.id; name = w.name;

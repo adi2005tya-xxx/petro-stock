@@ -28,3 +28,20 @@ test('counts the owner added are not shown to the manager (nor to a worker); the
   const own = (await call('owner', 'GET', null, { cashcount: 'list' })).d.records;
   assert.equal(own.length, 3);
 });
+
+test('a worker can count cash with their own name as the default, sees only their own counts, and reaches nothing else', async () => {
+  const wcall = async (method, body, q = {}) => { let out; await shifts({ method, headers: { authorization: 'Bearer ' + sign('sales', { name: 'Vishal', uid: 41 }) }, query: q, body }, { status(c) { this.code = c; return this; }, json(b) { out = { s: this.code || 200, d: b }; } }); return out; };
+  const a = await wcall('POST', { action: 'cashcount_add', client_id: 'worker-own-001', given_by_name: 'Someone Else', denominations: { 500: 2 } });
+  assert.equal(a.s, 200); assert.equal(a.d.record.given_by_name, 'Vishal'); assert.equal(a.d.record.total, 1000);          // the name sent is ignored: it is theirs
+  const mine = (await wcall('GET', null, { cashcount: 'list' })).d.records; assert.deepEqual(mine.map((r) => r.given_by_name), ['Vishal']);
+  assert.equal((await wcall('GET', null, { dashboard: '1' })).s, 403);                     // nothing else of the shift screens
+  assert.equal((await wcall('POST', { action: 'lock', id: 1 })).s, 403);
+  assert.equal((await wcall('POST', { action: 'cashcount_add', client_id: 'worker-cr-0001', given_by_customer_id: cust, denominations: { 500: 1 } })).s, 403);          // no creditor route for a worker
+  assert.equal((await call('ledger', 'GET', null, { cashcount: 'list' }, 7)).d.records.every((r) => r.given_by_name !== 'Vishal'), true);       // the manager sees only their own counts, not the worker's
+});
+test('the owner can add a worker to the staff list', async () => {
+  const workers = (await import('../../api/workers.js')).default;
+  const w = async (role, body) => { let out; await workers({ method: 'POST', headers: { authorization: 'Bearer ' + sign(role, { name: role }) }, query: {}, body }, { status(c) { this.code = c; return this; }, json(b) { out = { s: this.code || 200, d: b }; } }); return out; };
+  assert.equal((await w('owner', { name: 'Mahesh Patil' })).s, 201);
+  assert.equal((await w('sales', { name: 'Not Allowed' })).s, 403);
+});

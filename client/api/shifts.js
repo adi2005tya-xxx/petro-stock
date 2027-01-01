@@ -30,7 +30,11 @@ async function dashboard() {
 }
 
 export default async function handler(req, res) {
-  const user = authed(req, res, ['stock', 'ledger', 'owner']); if (!user) return;
+  const user = authed(req, res, ['stock', 'ledger', 'owner', 'sales']); if (!user) return;
+  if (user.role === 'sales') {                                         // a worker reaches the cash count and nothing else here
+    const act = (req.body || {}).action, ok = (req.method === 'GET' && req.query && req.query.cashcount === 'list') || (req.method === 'POST' && ['cashcount_add', 'cashcount_cancel'].includes(act));
+    if (!ok) return res.status(403).json({ error: 'Your role cannot do this' });
+  }
   try {
     await init(); await useLayout(user);
     if ((req.query && req.query.reminders !== undefined) || String((req.body || {}).action || '').startsWith('rem_')) return (await import('./_lib/reminders.js')).default(req, res, user);       // owner reminders (to-do)

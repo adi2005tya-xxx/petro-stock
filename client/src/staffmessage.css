@@ -7,3 +7,7 @@
 .smprobe{position:absolute;visibility:hidden;pointer-events:none;left:12px;right:12px;top:0;line-height:1.3;text-align:center;white-space:normal;word-break:normal}
 .smfull{font-size:18px;line-height:1.5;margin:0}
 body.staffmsg-on main{padding-bottom:calc(56px + 34px + env(safe-area-inset-bottom))}
+
+/* a worker has the two-item bar at the bottom: the message sits above it */
+body:has(.tabbar) .staffmsg{bottom:calc(var(--nav-h,0px) + 8px + env(safe-area-inset-bottom))}
+body.staffmsg-on:has(.tabbar) main{padding-bottom:calc(56px + var(--nav-h,0px) + 34px + env(safe-area-inset-bottom))}
