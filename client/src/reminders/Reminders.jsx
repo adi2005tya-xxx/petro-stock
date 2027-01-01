@@ -4,6 +4,7 @@ import { tr } from '../i18n.js';
 import Sheet from '../touch/Sheet.jsx';
 import Chips from '../touch/Chips.jsx';
 import { Calendar, PickerSheet, TimeSheet } from '../touch/Pickers.jsx';
+import { useHolidayYear, whyClosed, bankReason, isBankTopic, suggestBankDay } from '../holidays.js';
 import { SwipeRow } from '../touch/gestures.jsx';
 import { CATEGORIES, SNOOZE, TEMPLATES, addDaysStr, groupOf, repeatText, todayStr, useReminders, whenText } from './data.js';
 import './reminders.css';
@@ -59,7 +60,7 @@ function Menu({ r, mode, rem, role, onEdit, onClose }) {
           <button type="button" className="bad" onClick={go(() => rem.del(r))}>{tr('rem.delete')}</button></>)}
         {view === 'snooze' && (<>
           {[['hour', 'rem.snooze1h'], ['tomorrow', 'rem.snoozeTom'], ['week', 'rem.snoozeWeek']].map(([k, key]) => <button key={k} type="button" onClick={go(() => rem.snooze(r, SNOOZE[k]()))}>{tr(key)}</button>)}
-          <b>{tr('rem.snoozeDate')}</b><Calendar value={date} min={todayStr()} onChange={setDate} />
+          <b>{tr('rem.snoozeDate')}</b><Calendar value={date} min={todayStr()} onChange={setDate} holidays />
           <button type="button" className="primary" onClick={go(() => rem.snooze(r, { due_date: date, due_time: null }))}>{tr('touch.done')}</button></>)}
         {view === 'assign' && ['owner', 'manager'].map((a) => <button key={a} type="button" className={r.assigned_to === a ? 'on' : ''} onClick={go(() => rem.assign(r, a))}>{r.assigned_to === a ? '✓ ' : ''}{tr('rem.a.' + a)}</button>)}
       </div>
@@ -68,6 +69,19 @@ function Menu({ r, mode, rem, role, onEdit, onClose }) {
 }
 
 /* ---------- add / edit: a side sheet on a laptop, a bottom sheet on a phone; calendar, wheels and chips, no typing for choices ---------- */
+// On a bank closed day: say why; for a reminder about the bank, offer the previous open day (or the next if that is past). The date is never changed by itself.
+function BankNote({ date, title, note, onUse }) {
+  const hol = useHolidayYear(Number(String(date).slice(0, 4)));
+  if (!hol) return null;
+  const r = bankReason(date, hol.items); if (!r) return null;
+  const pick = isBankTopic(title, note) ? suggestBankDay(date, hol.items, todayStr()) : null;
+  return (
+    <div className="banknote" role="status" data-testid="bank-note">
+      <b>{tr('hol.closedWhy', { why: whyClosed(r) })}</b>
+      {pick && <div className="suggest"><span>{tr('hol.suggest', { d: new Date(pick + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) })}</span><button type="button" className="primary" data-testid="bank-use" onClick={() => onUse(pick)}>{tr('hol.use')}</button></div>}
+    </div>
+  );
+}
 function Form({ initial, role, onSave, onClose }) {
   const [f, setF] = useState(() => ({ title: '', note: '', due_date: todayStr(), due_time: null, repeat: 'none', repeat_days: 30, remind_before: [], assigned_to: role === 'owner' ? 'owner' : 'manager', linked_customer_id: null, category: '', lock_show: false, ...initial }));
   const [custs, setCusts] = useState([]); const [pickCust, setPickCust] = useState(false); const [time, setTime] = useState(false);
@@ -81,7 +95,8 @@ function Form({ initial, role, onSave, onClose }) {
     <Sheet title={f.id ? tr('rem.editTitle') : tr('rem.new')} onClose={onClose} footer={<>{err && <p className="err">{err}</p>}<button type="button" className="primary big" disabled={busy || f.title.trim().length < 2} onClick={save}>{tr('rem.save')}</button></>}>
       <label className="lbl">{tr('rem.f.title')}<input autoFocus value={f.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} /></label>
       <Chips scroll label={tr('rem.f.template')} value={tpl} onChange={pick} options={TEMPLATES.map((t) => ({ value: t.id, label: tr('rem.t.' + t.id) }))} />
-      <b>{tr('rem.f.date')}</b><Calendar value={f.due_date} onChange={(d) => set({ due_date: d })} />
+      <b>{tr('rem.f.date')}</b><Calendar value={f.due_date} onChange={(d) => set({ due_date: d })} holidays />
+      <BankNote date={f.due_date} title={f.title} note={f.note} onUse={(d) => set({ due_date: d })} />
       <b>{tr('rem.f.time')}</b>
       <div className="tchips"><button type="button" className={'tchip' + (!f.due_time ? ' on' : '')} onClick={() => set({ due_time: null })}>{tr('rem.f.noTime')}</button><button type="button" className={'tchip' + (f.due_time ? ' on' : '')} onClick={() => setTime(true)}>{f.due_time ? new Date('2000-01-01T' + f.due_time).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true }) : '🕘 ' + tr('touch.pickTime')}</button></div>
       <b>{tr('rem.f.repeat')}</b>

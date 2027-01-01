@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import PinPad from '../touch/PinPad.jsx';
 import { tr, lang } from '../i18n.js';
+import { holName } from '../holidays.js';
 
 // The lock screen. Owner on a laptop: two columns, no scrolling. Left: pump, date and shift, the next 7 days, tank levels, what needs the owner, reminders.
 // Right: the PIN. Clicking a job, a reminder or the tank card selects it: after the right PIN that page opens directly.
@@ -73,11 +74,11 @@ export default function OwnerLock({ auth, info, offline, err, busy, wide = true,
         {!offline && info && owner && wide && (<>
           <section className="ol-card ol-week" aria-label={tr('lock.next7')}>
             {info.week.map((d) => (
-              <div key={d.date} className={'ol-d' + (d.today ? ' today' : '') + (d.bank ? ' bank' : '') + (d.holiday ? ' hol' : '')} title={d.holiday || (d.bank ? tr('lock.bankClosed') : '')}>
+              <div key={d.date} className={'ol-d' + (d.today ? ' today' : '') + (d.bank ? ' bank' : '') + (d.holiday ? ' hol' : '')} title={(d.holiday ? holName(d.holiday) : d.festival ? holName(d.festival) : d.bank ? tr('lock.bankClosed') : '')}>
                 <small>{new Date(d.date + 'T00:00:00Z').toLocaleDateString(LOC[l] || 'en-IN', { timeZone: 'UTC', weekday: 'short' })}</small><b>{Number(d.date.slice(8))}</b>
-                <i>{d.holiday ? '★' : d.bank ? '●' : ''}</i>
+                <i>{d.festival ? '◆' : ''}</i>
               </div>))}
-            <span className="ol-legend"><i className="b">●</i> {tr('lock.bankClosed')} <i className="h">★</i> {tr('lock.holiday')}</span>
+            <span className="ol-legend"><i className="b">1</i> {tr('lock.bankClosed')} <i className="h">◆</i> {tr('hol.lg.fest')}</span>
           </section>
           <section className={'ol-card ol-tanks tap' + (sel && sel.key === 'tank' ? ' sel' : '')} data-testid="lock-tanks" role="button" tabIndex={0} onClick={() => pick('tank', 'home', 'lock.act.tank')} onKeyDown={(e) => { if (e.key === 'Enter') pick('tank', 'home', 'lock.act.tank'); }}>
             <h4>{tr('lock.tanks')}</h4>

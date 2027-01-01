@@ -1,0 +1,40 @@
+// Starting lists, loaded into the database the first time a state and year is asked for (after that the admin and the owner edit them as data).
+// [date, English, Hindi, Marathi, bank closed, festival, may change]
+const Y = (y) => (rows) => rows.map(([d, en, hi, mr, bank, festival, may]) => ({ date: `${y}-${d}`, name_en: en, name_hi: hi, name_mr: mr, bank, festival, may_change: !!may }));
+export const SEEDS = {
+  Maharashtra: {
+    2027: Y(2027)([
+      ['01-14', 'Makar Sankranti', 'मकर संक्रांति', 'मकर संक्रांत', false, true],
+      ['01-26', 'Republic Day', 'गणतंत्र दिवस', 'प्रजासत्ताक दिन', true, false],
+      ['02-10', 'Ganesh Jayanti', 'गणेश जयंती', 'गणेश जयंती', false, true],
+      ['02-11', 'Vasant Panchami', 'वसंत पंचमी', 'वसंतपंचमी', false, true],
+      ['02-19', 'Shivaji Maharaj Jayanti', 'शिवाजी महाराज जयंती', 'छत्रपती शिवाजी महाराज जयंती', true, false],
+      ['03-06', 'Maha Shivratri', 'महाशिवरात्रि', 'महाशिवरात्री', true, false],
+      ['03-10', 'Ramzan Id', 'रमज़ान ईद', 'रमजान ईद', true, false, true],
+      ['03-22', 'Holi (second day)', 'होली (दूसरा दिन)', 'धुलिवंदन (होळीचा दुसरा दिवस)', true, false],
+      ['03-26', 'Good Friday', 'गुड फ्राइडे', 'गुड फ्रायडे', true, false],
+      ['04-01', 'Bank yearly closing', 'बैंक वार्षिक लेखा बंदी', 'बँकांचे वार्षिक लेखाबंद', true, false],
+      ['04-07', 'Gudi Padwa', 'गुड़ी पड़वा', 'गुढीपाडवा', true, false],
+      ['04-14', 'Dr. Ambedkar Jayanti', 'डॉ. आंबेडकर जयंती', 'डॉ. आंबेडकर जयंती', true, false],
+      ['04-15', 'Ram Navami', 'राम नवमी', 'रामनवमी', true, false],
+      ['04-19', 'Mahavir Jayanti', 'महावीर जयंती', 'महावीर जयंती', true, false],
+      ['05-01', 'Maharashtra Day', 'महाराष्ट्र दिवस', 'महाराष्ट्र दिन', true, false],
+      ['05-17', 'Bakri Id', 'बकरी ईद', 'बकरी ईद', true, false, true],
+      ['05-20', 'Buddha Purnima', 'बुद्ध पूर्णिमा', 'बुद्धपौर्णिमा', true, false],
+      ['06-16', 'Muharram', 'मुहर्रम', 'मोहरम', true, false, true],
+      ['08-15', 'Independence Day', 'स्वतंत्रता दिवस', 'स्वातंत्र्य दिन', true, false],
+      ['08-15', 'Parsi New Year', 'पारसी नववर्ष', 'पारशी नववर्ष', true, false],
+      ['08-15', 'Id-e-Milad', 'ईद-ए-मिलाद', 'ईद-ए-मिलाद', true, false, true],
+      ['08-17', 'Raksha Bandhan', 'रक्षाबंधन', 'रक्षाबंधन', false, true],
+      ['08-25', 'Janmashtami', 'जन्माष्टमी', 'गोकुळाष्टमी', false, true],
+      ['09-04', 'Ganesh Chaturthi', 'गणेश चतुर्थी', 'गणेश चतुर्थी', true, false],
+      ['10-02', 'Gandhi Jayanti', 'गांधी जयंती', 'गांधी जयंती', true, false],
+      ['10-09', 'Dasara', 'दशहरा', 'दसरा', true, false],
+      ['10-29', 'Lakshmi Pujan', 'लक्ष्मी पूजन', 'लक्ष्मीपूजन', true, false],
+      ['10-30', 'Balipratipada', 'बलिप्रतिपदा', 'बलिप्रतिपदा (दिवाळी पाडवा)', true, false],
+      ['10-31', 'Bhaubeej', 'भाऊबीज', 'भाऊबीज', false, true],
+      ['11-14', 'Guru Nanak Jayanti', 'गुरु नानक जयंती', 'गुरुनानक जयंती', true, false],
+      ['12-25', 'Christmas', 'क्रिसमस', 'नाताळ', true, false],
+    ]),
+  },
+};

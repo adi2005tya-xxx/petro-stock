@@ -303,6 +303,13 @@ CREATE TABLE IF NOT EXISTS device_pins (user_id INT NOT NULL REFERENCES pump_use
 ALTER TABLE device_pins ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ;           -- 5 wrong PINs: wait a minute
 ALTER TABLE pump_users ADD COLUMN IF NOT EXISTS pin_blocked BOOLEAN NOT NULL DEFAULT false;       -- 10 wrong PINs: a staff member needs the owner to reset the PIN
 CREATE TABLE IF NOT EXISTS holidays (id SERIAL PRIMARY KEY, pump_id INT, hdate DATE NOT NULL, name TEXT NOT NULL, banks_closed BOOLEAN NOT NULL DEFAULT false);
+ALTER TABLE holidays ADD COLUMN IF NOT EXISTS state TEXT;
+ALTER TABLE holidays ADD COLUMN IF NOT EXISTS name_hi TEXT;
+ALTER TABLE holidays ADD COLUMN IF NOT EXISTS name_mr TEXT;
+ALTER TABLE holidays ADD COLUMN IF NOT EXISTS festival BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE holidays ADD COLUMN IF NOT EXISTS may_change BOOLEAN NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS holiday_years (state TEXT NOT NULL, year INT NOT NULL, PRIMARY KEY (state, year));       -- the lists that have been added (a year with no row = "Holiday list not added yet")
+CREATE TABLE IF NOT EXISTS holiday_hidden (pump_id INT NOT NULL, holiday_id INT NOT NULL, PRIMARY KEY (pump_id, holiday_id));       -- state days a pump has removed or changed
 CREATE TABLE IF NOT EXISTS tank_low (pump_id INT NOT NULL DEFAULT 0, tank_id TEXT NOT NULL, pct INT NOT NULL DEFAULT 15, PRIMARY KEY (pump_id, tank_id));
 ALTER TABLE shifts ADD COLUMN IF NOT EXISTS tally_signature TEXT;       -- the owner's finger signature when approving a shift
 CREATE TABLE IF NOT EXISTS reminders (

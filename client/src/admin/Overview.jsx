@@ -1,10 +1,12 @@
 import { Copy } from './Pieces.jsx';
+import HolidayLists from './HolidayLists.jsx';
 
 export default function Overview({ pumps, onOpen, onAdd }) {
   if (!pumps) return <p className="ac-muted">Loading…</p>;
   const sum = (k) => pumps.reduce((a, p) => a + (p[k] || 0), 0);
   return (
     <>
+      <HolidayLists />
       <div className="ac-stats">
         {[['Petrol pumps', pumps.length], ['Machines', sum('machines')], ['Meters', sum('meters')], ['People', sum('people')]].map(([l, n]) => <div key={l} className="ac-stat"><b>{n}</b><span>{l}</span></div>)}
       </div>

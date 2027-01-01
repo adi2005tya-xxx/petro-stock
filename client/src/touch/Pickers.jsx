@@ -2,23 +2,36 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { tr } from '../i18n.js';
 import Sheet from './Sheet.jsx';
 import { haptic } from './gestures.jsx';
+import { api } from '../api.js';
+import { bankReason, dayKind, itemsOn } from '../../shared/holidays.js';
+import { holName } from '../holidays.js';
 
 const p2 = (n) => String(n).padStart(2, '0');
 const ymd = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 const today = () => ymd(new Date());
 
 // A month calendar with 48px day buttons (dates = tap, never type)
-export function Calendar({ value, onChange, min, max }) {
+export function Calendar({ value, onChange, min, max, holidays = false }) {
   const [m, setM] = useState(() => { const d = new Date((value || today()) + 'T00:00:00'); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const first = (m.getDay() + 6) % 7, days = new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate(), t = today();
   const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   const str = (d) => `${m.getFullYear()}-${p2(m.getMonth() + 1)}-${p2(d)}`;
   const off = (s) => (min && s < min) || (max && s > max);
+  // with holidays: bank closed days are red, named bank holidays have a light red box, festivals a diamond, days with work due a green dot
+  const yr = m.getFullYear(); const [hol, setHol] = useState(null); const [due, setDue] = useState(() => new Set());
+  useEffect(() => { if (!holidays) return undefined; let stop = false; api('rates?hol=' + yr).then((x) => { if (!stop) setHol(x); }).catch(() => { if (!stop) setHol({ year: yr, listed: true, items: [] }); }); return () => { stop = true; }; }, [holidays, yr]);
+  useEffect(() => { if (!holidays) return; api('shifts?reminders=1').then((d) => setDue(new Set((d.reminders || []).filter((r) => r.status === 'open').map((r) => r.due_date)))).catch(() => {}); }, [holidays]);
+  const items = hol && hol.year === yr ? hol.items : [], pre = `${yr}-${p2(m.getMonth() + 1)}`;
+  const monthList = items.filter((h) => h.date.startsWith(pre) && (h.bank || h.festival));
   return (
     <div className="tcal">
       <div className="tcalhead"><button type="button" aria-label="Previous month" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() - 1, 1))}>‹</button><b>{m.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</b><button type="button" aria-label="Next month" onClick={() => setM(new Date(m.getFullYear(), m.getMonth() + 1, 1))}>›</button></div>
       <div className="tcalgrid">{['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => <small key={i}>{x}</small>)}
-        {cells.map((d, i) => (d ? <button key={i} type="button" disabled={off(str(d))} className={(str(d) === value ? 'on ' : '') + (str(d) === t ? 'today' : '')} aria-pressed={str(d) === value} onClick={() => { haptic(6); onChange(str(d)); }}>{d}</button> : <span key={i} />))}</div>
+        {cells.map((d, i) => { if (!d) return <span key={i} />; const k = holidays ? dayKind(str(d), items) : null; return <button key={i} type="button" disabled={off(str(d))} data-date={str(d)} className={(str(d) === value ? 'on ' : '') + (str(d) === t ? 'today ' : '') + (k && k.bank ? 'bank ' : '') + (k && k.named ? 'named ' : '')} aria-pressed={str(d) === value} onClick={() => { haptic(6); onChange(str(d)); }}>{d}{holidays && k && k.festival && <i className="hfest" aria-hidden="true">◆</i>}{holidays && due.has(str(d)) && <i className="hdue" aria-hidden="true" />}</button>; })}</div>
+      {holidays && (<>
+        <div className="hlegend"><span><i className="lg bank">1</i>{tr('hol.lg.bank')}</span><span><i className="lg named">1</i>{tr('hol.lg.named')}</span><span><i className="hfest lg">◆</i>{tr('hol.lg.fest')}</span><span><i className="hdue lg" />{tr('hol.lg.due')}</span></div>
+        <div className="hmonth" data-testid="hol-month">{hol && hol.year === yr && !hol.listed ? <small className="hnone" data-testid="hol-notadded">{tr('hol.notAdded')}</small> : !monthList.length ? <small className="muted">{tr('hol.noneMonth')}</small> : monthList.map((h) => <div key={h.id} className={'hrow' + (h.bank ? ' bank' : '')}><b>{Number(h.date.slice(8))} {m.toLocaleDateString('en-IN', { month: 'short' })}</b><span>{holName(h.name)}{h.may_change ? ' ' + tr('hol.mayChange') : ''}</span><i className={h.bank ? 'lg bank' : 'hfest'}>{h.bank ? '' : '◆'}</i></div>)}</div>
+      </>)}
     </div>
   );
 }

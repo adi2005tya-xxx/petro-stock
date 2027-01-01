@@ -96,3 +96,14 @@ body.kp-open{padding-bottom:370px}
 /* Toast with Undo */
 .toastundo{margin-left:12px;min-height:var(--tap);padding:0 16px;border-radius:12px;border:1px solid currentColor;background:transparent;color:inherit;font-weight:700}
 .toaster .toast{display:flex;align-items:center}
+
+/* holidays on the calendar */
+.tcalgrid button{position:relative}
+.tcalgrid button.bank{color:#dc2626;font-weight:700}.tcalgrid button.named{background:color-mix(in srgb,#dc2626 10%,transparent)}
+.tcalgrid button.on.bank{color:var(--on-primary)}
+.hfest{position:absolute;top:2px;right:4px;font-style:normal;font-size:9px;color:#f97316;line-height:1}.hdue{position:absolute;bottom:4px;left:50%;margin-left:-3px;width:6px;height:6px;border-radius:50%;background:#16a34a}
+.hlegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--text-muted)}.hlegend span{display:inline-flex;align-items:center;gap:5px}
+.hlegend .lg{position:static;display:inline-block;margin:0;font-style:normal}.hlegend .lg.bank{color:#dc2626;font-weight:700}.hlegend .lg.named{color:#dc2626;background:color-mix(in srgb,#dc2626 12%,transparent);border-radius:5px;padding:0 5px}.hlegend .hdue.lg{width:8px;height:8px;margin:0}.hlegend .hfest.lg{font-size:11px}
+.hmonth{display:flex;flex-direction:column;gap:3px;font-size:13px}.hrow{display:flex;gap:8px;align-items:center}.hrow b{min-width:52px}.hrow span{flex:1}.hrow.bank b{color:#dc2626}.hrow .lg.bank{width:9px;height:9px;border-radius:50%;background:#dc2626;display:inline-block}
+.hnone{color:#b45309;font-weight:700}
+.banknote{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#dc2626 9%,var(--surface));border:1px solid color-mix(in srgb,#dc2626 35%,var(--border))}.banknote .suggest{display:flex;align-items:center;justify-content:space-between;gap:8px}.banknote .suggest button{min-height:40px}

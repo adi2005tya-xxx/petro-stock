@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { query, tx, init, errMsg } from './_lib/db.js';
 import { authed, sign } from './_lib/auth.js';
 import { mergeSettings } from '../shared/brand.js';
+import { DEFAULT_STATE, ensureSeed } from './_lib/holidays.js';
 import { machineAction, MACHINE_ACTIONS } from './_lib/machines.js';
 import { forgetLayout } from './_lib/layout.js';
 import { hashPw, genPassword, cleanUsername, slug, KINDS, FUEL_CHOICES, APP_ROLE } from './_lib/users.js';
@@ -88,6 +89,18 @@ export default async function handler(req, res) {
       return res.json(await detail(id));
     }
 
+    if (req.method === 'GET' && (req.query.holidays || req.query.hol_state)) {             // the state holiday lists, for the admin
+      const states = [...new Set([DEFAULT_STATE, ...(await query('SELECT settings FROM pumps')).rows.map((p) => mergeSettings(p.settings).state || DEFAULT_STATE)])].sort();
+      if (req.query.hol_state) {
+        const st = String(req.query.hol_state), yr = Number(req.query.hol_year);
+        await ensureSeed(st, yr);
+        return res.json({ state: st, year: yr, listed: (await query('SELECT 1 FROM holiday_years WHERE state=$1 AND year=$2', [st, yr])).rows.length > 0, rows: (await query("SELECT id, to_char(hdate,'YYYY-MM-DD') AS date, name, name_hi, name_mr, banks_closed AS bank, festival, may_change FROM holidays WHERE pump_id IS NULL AND state=$1 AND EXTRACT(YEAR FROM hdate)=$2 ORDER BY hdate, id", [st, yr])).rows });
+      }
+      const now = new Date(Date.now() + 5.5 * 3600e3), y = now.getUTCFullYear(), december = now.getUTCMonth() === 11;
+      const lists = [];
+      for (const st of states) for (const yy of [y, y + 1]) { await ensureSeed(st, yy); lists.push({ state: st, year: yy, listed: (await query('SELECT 1 FROM holiday_years WHERE state=$1 AND year=$2', [st, yy])).rows.length > 0 }); }
+      return res.json({ states, lists, remind: lists.filter((l) => !l.listed && (l.year === y || (l.year === y + 1 && december))) });       // the admin is reminded in December to add next year's list
+    }
     if (req.method === 'GET') {
       if (req.query.shifts) return res.json({ shifts: (await query(`SELECT to_char(shift_date,'YYYY-MM-DD') AS date, shift_no AS no, status, tallied_at IS NOT NULL AS tallied FROM shifts ORDER BY shift_date DESC, shift_no DESC LIMIT 60`)).rows });
       if (req.query.pump) { const d = await detail(Number(req.query.pump)); return d ? res.json(d) : fail(res, 'Pump not found', 404); }
@@ -104,6 +117,26 @@ export default async function handler(req, res) {
       return res.json({ ...(await detail(pid)), ...(r && r.body ? { created: r.body } : {}) });
     }
 
+    if (['hol_save', 'hol_delete', 'hol_copy'].includes(b.action)) {
+      const st = String(b.state || DEFAULT_STATE).trim().slice(0, 40);
+      if (b.action === 'hol_delete') { await query('DELETE FROM holidays WHERE id=$1 AND pump_id IS NULL', [Number(b.id)]); return res.json({ ok: true }); }
+      if (b.action === 'hol_copy') {
+        const from = Number(b.from), to = Number(b.to); if (!(from > 2000 && to > from && to < 2100)) return fail(res, 'Choose the years');
+        if ((await query('SELECT 1 FROM holiday_years WHERE state=$1 AND year=$2', [st, to])).rows.length) return fail(res, 'That year already has a list', 409);
+        await ensureSeed(st, from);
+        for (const r of (await query("SELECT to_char(hdate,'MM-DD') AS md, name, name_hi, name_mr, banks_closed, festival FROM holidays WHERE pump_id IS NULL AND state=$1 AND EXTRACT(YEAR FROM hdate)=$2 ORDER BY hdate", [st, from])).rows)
+          await query('INSERT INTO holidays (pump_id, state, hdate, name, name_hi, name_mr, banks_closed, festival, may_change) VALUES (NULL,$1,$2,$3,$4,$5,$6,$7,true)', [st, `${to}-${r.md}`, r.name, r.name_hi, r.name_mr, r.banks_closed, r.festival]);       // copied days are marked "may change": the dates of the new year are checked by the admin
+        await query('INSERT INTO holiday_years (state, year) VALUES ($1,$2) ON CONFLICT DO NOTHING', [st, to]);
+        return res.json({ ok: true });
+      }
+      const date = String(b.date || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return fail(res, 'Choose the date');
+      const en = String(b.name_en || '').trim().slice(0, 80); if (en.length < 2) return fail(res, 'Write the English name');
+      const v = [st, date, en, String(b.name_hi || '').trim().slice(0, 80) || null, String(b.name_mr || '').trim().slice(0, 80) || null, b.bank === true, b.festival === true, b.may_change === true];
+      if (b.id) await query('UPDATE holidays SET state=$1, hdate=$2, name=$3, name_hi=$4, name_mr=$5, banks_closed=$6, festival=$7, may_change=$8 WHERE id=$9 AND pump_id IS NULL', [...v, Number(b.id)]);
+      else await query('INSERT INTO holidays (pump_id, state, hdate, name, name_hi, name_mr, banks_closed, festival, may_change) VALUES (NULL,$1,$2,$3,$4,$5,$6,$7,$8)', v);
+      await query('INSERT INTO holiday_years (state, year) VALUES ($1,$2) ON CONFLICT DO NOTHING', [st, Number(date.slice(0, 4))]);
+      return res.json({ ok: true });
+    }
     switch (b.action) {
       case 'shift_preview': {
         const k = shiftKey(b); if (!k) return fail(res, 'Pick a date and shift');

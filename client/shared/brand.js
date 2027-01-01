@@ -40,7 +40,7 @@ export const DEFAULT_SETTINGS = {
   footer_color: '#64748b',
   shift_hours: 12,                     // length of one shift: 6, 8, 12 or 24 hours (sets how many shifts a day)
   phone: '', email: '', address: '',   // printed at the top right of the PDF report (the letterhead)
-  village: '', taluka: '', district: '',   // the place line under the pump's name in the top band
+  village: '', taluka: '', district: '', state: '',   // the place line under the pump's name in the top band
   features: { extras: true, whatsapp: true, pdf: true },
   calc: { big_jump: 3000 },
   report: DEFAULT_REPORT,     // layout of the PDF shift report
@@ -64,7 +64,7 @@ export function mergeSettings(raw) {
     footer_text: str(r.footer_text, 140), footer_color: hex(r.footer_color, D.footer_color),
     shift_hours: [6, 8, 12, 24].includes(Number(r.shift_hours)) ? Number(r.shift_hours) : D.shift_hours,
     phone: str(r.phone, 40), email: str(r.email, 80), address: str(r.address, 160),
-    village: str(r.village, 40), taluka: str(r.taluka, 40), district: str(r.district, 40),
+    village: str(r.village, 40), taluka: str(r.taluka, 40), district: str(r.district, 40), state: str(r.state, 40),
     features: { extras: f.extras !== false, whatsapp: f.whatsapp !== false, pdf: f.pdf !== false },
     report: mergeReport(r.report),
     staff_message: mergeStaffMessage(r.staff_message),
