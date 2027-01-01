@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../i18n.js';
 import { inr } from '../api.js';
+import { FUEL_CODE } from '../config.js';
 
 // Premium interactions: the cash bar, the digital slip and the balance preview.
 // Timings come from motion.css (--m-*); only opacity and transform move, and reduced motion turns them into plain fades.
@@ -56,7 +57,7 @@ export function Slip({ slip, onUndo }) {
   return (
     <article className={'slip ' + slip.state} data-testid="slip" data-state={slip.state} aria-live="polite">
       <div className="slip-top"><b>{slip.name}</b><span className="slip-amt">{inr(slip.amount)}</span></div>
-      <div className="slip-sub"><span>{slip.kind === 'payment' ? tr('cred.payment') : [slip.fuel, slip.litres ? slip.litres + ' L' : ''].filter(Boolean).join(' · ')}</span><span>{time}</span></div>
+      <div className="slip-sub"><span>{slip.kind === 'payment' ? tr('cred.payment') : [slip.fuel ? slip.fuel + (FUEL_CODE[slip.fuel] ? ' · ' + FUEL_CODE[slip.fuel] : '') : '', slip.litres ? slip.litres + ' L' : ''].filter(Boolean).join(' · ')}</span><span>{time}</span></div>
       <div className="slip-foot">
         {slip.state === 'waiting' && <span className="slip-wait">{tr('slip.waiting')}</span>}
         {slip.state === 'synced' && <span className="slip-ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>{tr('slip.synced')}{slip.balance != null && <> · {tr('bal.server')} <b>{(slip.balance < 0 ? tr('bal.advance') + ' ' : '') + money(slip.balance)}</b></>}</span>}

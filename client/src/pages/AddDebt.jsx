@@ -5,6 +5,8 @@ import { debtPrefs } from './debtPrefs.js';
 import { useBackStep } from '../nav.js';
 import { tr } from '../i18n.js';
 import { Avatar, PhotoAvatar } from '../components.jsx';
+import { FUEL_CODE } from '../config.js';
+const fuelName = (f) => (FUEL_CODE[f] ? f + ' · ' + FUEL_CODE[f] : f || '');          // Petrol · MS, Diesel · HSD: as the pump writes them
 import { Slip } from '../touch/Premium.jsx';
 
 const ls = (k, d = '') => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -153,12 +155,12 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         {!q && found.length > TOP && <button type="button" className="ghost" data-testid="show-all" onClick={() => setAll(!all)}>{all ? tr("cred.showLess") : tr("cred.showAll", { n: found.length })}</button>}
         {msg && <p className="err">{msg}</p>}
         {mine && mine.length > 0 && <div className="myent"><button type="button" className="ghost myentbtn" aria-expanded={showMine} onClick={() => setShowMine(!showMine)}>{tr(role === 'sales' ? 'cred.mine' : 'cred.recent', { n: mine.length })} {showMine ? '▴' : '▾'}</button>
-          {showMine && mine.map((e) => <div key={e.id} className="kv"><span>{e.name}<small className="muted"> · {e.kind === 'payment' ? tr('cred.payment') : e.fuel || ''} · {new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span><b>{inr(e.amount)}</b></div>)}</div>}
+          {showMine && mine.map((e) => <div key={e.id} className="kv"><span>{e.name}<small className="muted"> · {e.kind === 'payment' ? tr('cred.payment') : fuelName(e.fuel)} · {new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span><b>{inr(e.amount)}</b></div>)}</div>}
       </>) : (<>
         <div className="picked"><button className="credback" onClick={() => { setCust(null); setVal(''); }}>← Back</button><span style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><b>{cust.name}</b></span>{role === 'sales' ? <Avatar c={cust} size={46} /> : <PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} />}</div>
 
         {kind === 'debt' && (<div className="two">
-          <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} data-f={f} className={'fuelbtn' + (fuel === f ? ' on' : '')} onClick={() => setFuel(f)}>{f}</button>)}</div>
+          <div className="seg">{['Petrol', 'Diesel'].map((f) => <button key={f} data-f={f} className={'fuelbtn' + (fuel === f ? ' on' : '')} onClick={() => setFuel(f)} aria-label={fuelName(f)}>{FUEL_CODE[f] ? <><b className="fcode">{FUEL_CODE[f]}</b><small className="fname">{f}</small></> : f}</button>)}</div>
           <div className="seg">{[['amount', '₹', 'Enter amount in rupees'], ['litres', 'L', 'Enter litres']].map(([m, l, t]) => <button key={m} aria-label={t} title={t} className={'modebtn' + (mode === m ? ' on' : '')} onClick={() => { setMode(m); setVal(''); }}>{l}</button>)}</div>
         </div>)}
         {kind === 'payment' && role === 'ledger' && (
