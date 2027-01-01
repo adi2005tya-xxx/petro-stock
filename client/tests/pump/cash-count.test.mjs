@@ -39,7 +39,7 @@ test('offline: the same client id sent twice is saved once', async () => {
   assert.equal(a.d.duplicate, false); assert.equal(b.d.duplicate, true); assert.equal(a.d.record.id, b.d.record.id);
   assert.equal((await db.query(`SELECT count(*)::int AS n FROM cash_counts WHERE client_id='cc-offline-0001'`)).rows[0].n, 1);
 });
-test('cancelling: needs a reason; the saver (same day) or the owner; the record stays, struck through; salespeople cannot reach any of it', async () => {
+test('cancelling: needs a reason; the saver (same day) or the owner; the record stays, struck through; a worker can only count and list their own cash', async () => {
   const id = (await add(M, { given_by_name: 'Wrong One', denominations: { 500: 1 }, client_id: 'cc-cancel-01' })).d.record.id;
   assert.equal((await cancel(M, id, 'x')).s, 400);                                                                        // reason too short
   assert.equal((await cancel(M2, id, 'not mine')).s, 403);                                                                // another manager cannot
@@ -50,7 +50,9 @@ test('cancelling: needs a reason; the saver (same day) or the owner; the record 
   await db.query(`UPDATE cash_counts SET created_at = created_at - interval '2 days' WHERE id=$1`, [id2]);
   assert.equal((await cancel(M, id2, 'too late now')).s, 403);                                                            // a different day: only the owner
   assert.equal((await cancel(O, id2, 'owner fixes it')).s, 200);
-  for (const call of [() => add(S, { given_by_name: 'x y', denominations: { 100: 1 } }), () => list(S), () => call_(S, { cashcount: 'meta' })]) assert.equal((await call()).s, 403);
+  assert.equal((await call_(S, { cashcount: 'meta' })).s, 403);                                                           // a worker gets no list of people
+  const own = await add(S, { given_by_name: 'x y', denominations: { 100: 1 } }); assert.equal(own.s, 200); assert.equal(own.d.record.given_by_name, 'Rahul');      // but counts their own cash under their own name
+  assert.equal((await list(S)).s, 200);
 });
 const call_ = (who, q) => call(who, 'GET', q);
 
