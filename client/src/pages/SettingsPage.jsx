@@ -9,6 +9,7 @@ import CrewDefaults from '../owner/CrewDefaults.jsx';
 import CrewRule from '../owner/CrewRule.jsx';
 import { Holidays, TankLow } from '../owner/LockSettings.jsx';
 import { sharedComputer, setSharedComputer } from '../pinLock.jsx';
+import { waApp, setWaApp } from '../dayend.js';
 import Attendance from './Attendance.jsx';
 import Chips from '../touch/Chips.jsx';
 import { lang, setLang } from '../i18n.js';
@@ -20,6 +21,7 @@ const KIND = { manager: 'Manager', worker: 'Salesperson', owner: 'Owner' };
 
 
 // Each settings group is a closed row with a title; tapping it opens it (only the groups you open are shown)
+function WhatsAppApp() { const [v, setV] = useState(waApp()); return <div className="card"><Chips label={tr('wa.title')} value={v} onChange={(x) => { setV(x); setWaApp(x); }} options={[['auto', 'wa.auto'], ['personal', 'wa.personal'], ['business', 'wa.business']].map(([value, l]) => ({ value, label: tr(l) }))} /><small className="muted">{tr('wa.hint')}</small></div>; }
 function SharedComputer() { const [on, setOn] = useState(sharedComputer()); return <label className="switchrow"><span><b>{tr('shared.title')}</b><small>{tr('shared.sub')}</small></span><input type="checkbox" role="switch" data-testid="shared-computer" checked={on} onChange={(e) => { setOn(e.target.checked); setSharedComputer(e.target.checked); }} /></label>; }
 function Fold({ icon, title, hint, children }) {
   const [open, setOpen] = useState(false);
@@ -127,6 +129,7 @@ export default function SettingsPage({ role, goAttendance }) {
       {owner && <Fold icon="💬" title={tr('staffmsg.title')} hint={tr('staffmsg.sub')}><StaffMessageSettings /></Fold>}
       {owner && <Fold icon="📨" title={tr('tpl.title')} hint={tr('tpl.sub')}><Templates /></Fold>}
       {owner && <Fold icon="🚫" title={tr('nc.title')} hint={tr('nc.sub')}><CreditExclusions /></Fold>}
+      {role !== 'sales' && <Fold icon="💬" title={tr('wa.title')} hint={tr('wa.sub')}><WhatsAppApp /></Fold>}
       <Fold icon="💻" title={tr('shared.title')} hint={tr('shared.sub')}><SharedComputer /></Fold>
       {owner && <Fold icon="📅" title={tr('hol.title')} hint={tr('hol.sub')}><Holidays /></Fold>}
       {owner && <Fold icon="🛢️" title={tr('tlow.title')} hint={tr('tlow.sub')}><TankLow /></Fold>}

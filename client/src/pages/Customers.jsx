@@ -4,7 +4,7 @@ import { Avatar, PhotoAvatar } from '../components.jsx';
 import { useBackStep } from '../nav.js';
 import { ROLE_LABEL } from '../config.js';
 import { tr } from '../i18n.js';
-import { waNumber, paymentMessage } from '../dayend.js';
+import { waNumber, paymentMessage, waUrl } from '../dayend.js';
 import { useSettings, pumpName } from '../settings.js';
 import { useTemplates } from '../templates.js';
 import Sheet from '../touch/Sheet.jsx';
@@ -126,7 +126,7 @@ function Detail({ c, role, onBack }) {
   // the payment message goes to the customer's WhatsApp; the icon is faint once it has been sent
   async function sendPay(en) {
     const num = waNumber(c.phone); if (!num) return setMsg(tr('wa.noPhone'));
-    window.open(`https://wa.me/${num}?text=${encodeURIComponent(paymentMessage(en, c.name, cfg.heading || pumpName() || undefined, active('payment')))}`, '_blank');
+    window.open(waUrl(num, paymentMessage(en, c.name, cfg.heading || pumpName() || undefined, active('payment'))), '_blank');
     setData((d) => ({ ...d, entries: d.entries.map((x) => (x.id === en.id ? { ...x, notified: true } : x)) }));
     try { await api('ledger', { method: 'PATCH', body: { id: en.id, notified: true } }); } catch (x) { setMsg(x.message); }
   }
@@ -145,7 +145,7 @@ function Detail({ c, role, onBack }) {
         {canPin && <button type="button" className={'pinline' + (pinned ? ' on' : '')} aria-pressed={pinned} data-testid="pin-detail" onClick={togglePin} title="Pinned customers are shown as a reminder whenever the credit section opens">📌 {pinned ? 'Pinned' : 'Pin this customer'}</button>}
       </div>
       <div className="picked"><PhotoAvatar c={photo ? { ...c, photo } : c} size={76} onPick={async (p) => { try { await api('customers', { method: 'PATCH', body: { id: c.id, photo: p } }); setPhoto(p); } catch (x) { setMsg(x.message); } }} /><div style={{ flex: 1, minWidth: 0 }}><h3>{c.name}</h3><small className="muted">{c.phone}</small></div></div>
-      {c.phone && waNumber(c.phone) && <div className="callrow"><a className="btnlink call" href={`tel:${c.phone}`}>📞 {tr('cust.call')}</a><a className="btnlink wa" href={`https://wa.me/${waNumber(c.phone)}`} target="_blank" rel="noreferrer">WhatsApp</a></div>}
+      {c.phone && waNumber(c.phone) && <div className="callrow"><a className="btnlink call" href={`tel:${c.phone}`}>📞 {tr('cust.call')}</a><a className="btnlink wa" href={waUrl(waNumber(c.phone), '')} target="_blank" rel="noreferrer">WhatsApp</a></div>}
       {data && <h2 className={data.balance > 0 ? 'neg' : ''}>{data.balance > 0 ? 'Owes ' : data.balance < 0 ? 'Advance ' : ''}{inr(Math.abs(data.balance))}</h2>}
       {role === 'owner' && (
         <form className="card inner" onSubmit={pay}>

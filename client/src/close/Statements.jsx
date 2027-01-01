@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSettings, pumpName } from '../settings.js';
 import { api } from '../api.js';
 import { Avatar, Icon } from '../components.jsx';
-import { waNumber, message } from '../dayend.js';
+import { waNumber, message, waUrl } from '../dayend.js';
 import { fmtR } from './fmt.js';
 import { useTemplates } from '../templates.js';
 
@@ -45,7 +45,7 @@ export default function Statements({ data, act }) {
             <div className="who"><Avatar c={c} size={44} /><span><b>{c.name}</b><small>credit {fmtR(c.debt)}{c.paid ? ` · paid ${fmtR(c.paid)}` : ''}</small></span></div>
             <div className="dayact">
               {c.pending === 0 ? <span className="badge ok">✓ Sent</span> : !num ? <span className="badge warn">No phone number</span> : (<>
-                <button className="primary" onClick={() => { waiting.current = c.customer_id; left.current = false; window.open(`https://wa.me/${num}?text=${encodeURIComponent(message(c, shop, active('statement')))}`, '_blank'); setOpened({ ...opened, [c.customer_id]: true }); }}><Icon name="send" size={18} /> Send on WhatsApp</button>
+                <button className="primary" onClick={() => { waiting.current = c.customer_id; left.current = false; window.open(waUrl(num, message(c, shop, active('statement'))), '_blank'); setOpened({ ...opened, [c.customer_id]: true }); }}><Icon name="send" size={18} /> Send on WhatsApp</button>
                 {opened[c.customer_id] && <button onClick={async () => { await act({ action: 'notified', customer_id: c.customer_id }); setOpened({ ...opened, [c.customer_id]: false }); }}>✓ Mark sent</button>}</>)}
             </div>
           </div>);

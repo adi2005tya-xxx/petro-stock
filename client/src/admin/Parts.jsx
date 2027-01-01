@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { waUrl } from '../dayend.js';
 import { createPortal } from 'react-dom';
 
 // Text that saves when you leave the box (or press Enter), only if it changed.
@@ -23,7 +24,7 @@ export function CredentialSheet({ cred, pumpName, onClose }) {
       <div className="credbox"><small>Username</small><b data-t="cred-user">{cred.username}</b><small>Password</small><b data-t="cred-pass">{cred.password}</b></div>
       <small className="muted">The password is shown only now. Share it, or reset it later from the People tab.</small>
       <div className="row"><button onClick={copy}>{copied ? '✓ Copied' : 'Copy'}</button>
-        <a className="btnlink" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">WhatsApp</a></div>
+        <a className="btnlink" href={waUrl('', text)} target="_blank" rel="noreferrer">WhatsApp</a></div>
       <button className="primary big" onClick={onClose}>Done</button>
     </div></div>, document.body);
 }

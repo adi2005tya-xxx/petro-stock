@@ -19,6 +19,21 @@ export function waNumber(phone) {
   return d.length >= 11 ? d : null;
 }
 
+// The link that opens a WhatsApp chat. Each phone can choose which app: the phone's own choice (wa.me), WhatsApp, or WhatsApp Business.
+// (A web page cannot see which app is installed, so a phone that only has WhatsApp Business is set to "Business" once in Settings.)
+const WA_KEY = 'wa-app-v1';
+export const waApp = () => { try { const v = localStorage.getItem(WA_KEY); return ['personal', 'business'].includes(v) ? v : 'auto'; } catch { return 'auto'; } };
+export const setWaApp = (v) => { try { if (v === 'auto') localStorage.removeItem(WA_KEY); else localStorage.setItem(WA_KEY, v); } catch { /* ignore */ } };
+export function waUrl(num, text, { app = waApp(), ua = typeof navigator !== 'undefined' ? navigator.userAgent : '' } = {}) {
+  const n = String(num || '').replace(/\D/g, ''), t = text ? encodeURIComponent(text) : '';
+  const web = 'https://wa.me/' + n + (t ? '?text=' + t : '');
+  if (app === 'auto') return web;
+  const q = (n ? 'phone=' + n : '') + (t ? (n ? '&' : '') + 'text=' + t : '');
+  if (/Android/i.test(ua)) return 'intent://send/?' + q + '#Intent;scheme=whatsapp;package=' + (app === 'business' ? 'com.whatsapp.w4b' : 'com.whatsapp') + ';S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+  if (/iPhone|iPad|iPod/i.test(ua)) return (app === 'business' ? 'whatsapp-business://send?' : 'whatsapp://send?') + q;
+  return web;                                                                                  // a computer: WhatsApp Web / Desktop takes both
+}
+
 // ---- message templates: the owner designs the wording; {name} placeholders are filled in for each customer.
 // (The customer's total balance is not offered: the pump is still moving over from paper records, so old credit is not in the app.)
 export const PLACEHOLDERS = {
