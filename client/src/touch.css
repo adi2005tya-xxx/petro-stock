@@ -107,3 +107,10 @@ body.kp-open{padding-bottom:370px}
 .hmonth{display:flex;flex-direction:column;gap:3px;font-size:13px}.hrow{display:flex;gap:8px;align-items:center}.hrow b{min-width:52px}.hrow span{flex:1}.hrow.bank b{color:#dc2626}.hrow .lg.bank{width:9px;height:9px;border-radius:50%;background:#dc2626;display:inline-block}
 .hnone{color:#b45309;font-weight:700}
 .banknote{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#dc2626 9%,var(--surface));border:1px solid color-mix(in srgb,#dc2626 35%,var(--border))}.banknote .suggest{display:flex;align-items:center;justify-content:space-between;gap:8px}.banknote .suggest button{min-height:40px}
+
+/* marks live inside the day cell, centred under the number */
+.tcalgrid button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;line-height:1.1}
+.tcalgrid .hmarks{position:absolute;left:0;right:0;bottom:3px;display:flex;justify-content:center;align-items:center;gap:3px;pointer-events:none}
+.tcalgrid .hfest{position:static;margin:0;font-size:9px}.tcalgrid .hdue{position:static;margin:0;width:6px;height:6px}
+.hmk{color:#f97316;font-style:normal;font-size:11px}.hrow span{flex:0 1 auto}
+.tcal.compact .tcalgrid{gap:2px}.tcal.compact .tcalgrid button{min-height:40px;height:40px;font-size:15px}.tcal.compact .tcalgrid small{padding:3px 0}

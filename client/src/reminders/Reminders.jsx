@@ -4,11 +4,12 @@ import { tr } from '../i18n.js';
 import Sheet from '../touch/Sheet.jsx';
 import Chips from '../touch/Chips.jsx';
 import { Calendar, PickerSheet, TimeSheet } from '../touch/Pickers.jsx';
-import { useHolidayYear, whyClosed, bankReason, isBankTopic, suggestBankDay } from '../holidays.js';
+import { ReminderCard, TodoWide, BankNote, useBankHide } from './RemWide.jsx';
 import { SwipeRow } from '../touch/gestures.jsx';
 import { CATEGORIES, SNOOZE, TEMPLATES, addDaysStr, groupOf, repeatText, todayStr, useReminders, whenText } from './data.js';
 import './reminders.css';
 
+const useWide = () => { const q = '(min-width: 1024px)'; const [w, setW] = useState(() => window.matchMedia(q).matches); useEffect(() => { const m = window.matchMedia(q), f = () => setW(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []); return w; };
 const initials = (s) => String(s || '?').trim().slice(0, 1).toUpperCase();
 const GROUPS = ['overdue', 'today', 'tomorrow', 'week', 'later'];
 
@@ -69,19 +70,6 @@ function Menu({ r, mode, rem, role, onEdit, onClose }) {
 }
 
 /* ---------- add / edit: a side sheet on a laptop, a bottom sheet on a phone; calendar, wheels and chips, no typing for choices ---------- */
-// On a bank closed day: say why; for a reminder about the bank, offer the previous open day (or the next if that is past). The date is never changed by itself.
-function BankNote({ date, title, note, onUse }) {
-  const hol = useHolidayYear(Number(String(date).slice(0, 4)));
-  if (!hol) return null;
-  const r = bankReason(date, hol.items); if (!r) return null;
-  const pick = isBankTopic(title, note) ? suggestBankDay(date, hol.items, todayStr()) : null;
-  return (
-    <div className="banknote" role="status" data-testid="bank-note">
-      <b>{tr('hol.closedWhy', { why: whyClosed(r) })}</b>
-      {pick && <div className="suggest"><span>{tr('hol.suggest', { d: new Date(pick + 'T00:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) })}</span><button type="button" className="primary" data-testid="bank-use" onClick={() => onUse(pick)}>{tr('hol.use')}</button></div>}
-    </div>
-  );
-}
 function Form({ initial, role, onSave, onClose }) {
   const [f, setF] = useState(() => ({ title: '', note: '', due_date: todayStr(), due_time: null, repeat: 'none', repeat_days: 30, remind_before: [], assigned_to: role === 'owner' ? 'owner' : 'manager', linked_customer_id: null, category: '', lock_show: false, ...initial }));
   const [custs, setCusts] = useState([]); const [pickCust, setPickCust] = useState(false); const [time, setTime] = useState(false);
@@ -137,7 +125,8 @@ function listKeys(e) {                                      // arrow keys move b
 /* ---------- the To-do panel: groups, quick add, template chips ---------- */
 export function RemindersPanel({ rem, autos = [], role = 'owner', limit = 0, onSeeAll, className = '', title, soon = false }) {
   const ui = useUi(rem, role); const [text, setText] = useState(''); const [later, setLater] = useState(false);
-  const open = useMemo(() => [...autos, ...(rem.list || []).filter((r) => r.status === 'open' || rem.leaving.includes(r.id))], [rem.list, rem.leaving, autos]);
+  const visible = useBankHide();
+  const open = useMemo(() => [...autos, ...(rem.list || []).filter((r) => (r.status === 'open' || rem.leaving.includes(r.id)) && visible(r))], [rem.list, rem.leaving, autos, visible]);
   const by = (g) => open.filter((r) => (r.auto ? 'today' : groupOf(r)) === g);
   const GS = soon ? GROUPS.filter((g) => g !== 'week' && g !== 'later') : GROUPS, hidden = soon ? by('week').length + by('later').length : 0;
   const urgent = [...by('overdue'), ...by('today')].filter((r) => !rem.leaving.includes(r.id)).length;
@@ -169,9 +158,27 @@ export function RemindersPanel({ rem, autos = [], role = 'owner', limit = 0, onS
 
 /* ---------- the Reminders page: everything, with filters and search ---------- */
 export function RemindersPage({ rem, autos = [], role = 'owner', onBack }) {
-  const ui = useUi(rem, role); const [flt, setFlt] = useState('open'); const [cat, setCat] = useState(''); const [q, setQ] = useState('');
+  const wide = useWide();
+  return wide ? <RemindersWide rem={rem} autos={autos} role={role} onBack={onBack} /> : <RemindersNarrow rem={rem} autos={autos} role={role} onBack={onBack} />;
+}
+// laptop: the new-reminder card is always open at the top (and is used for editing too), the to-do list in three columns under it
+function RemindersWide({ rem, autos, role, onBack }) {
+  const [editing, setEditing] = useState(null); const [menu, setMenu] = useState(null);
+  const edit = (r) => { setEditing({ ...r }); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { /* ignore */ } };
+  return (
+    <section className="rpage rwide" data-testid="todo-page">
+      <header className="rhead">{onBack && <button type="button" className="rbtn ghost" onClick={onBack}>← {tr('rem.back')}</button>}<h3>{tr('rem.title')}</h3></header>
+      <ReminderCard key={editing ? editing.id : 'new'} rem={rem} role={role} editing={editing} onDone={() => setEditing(null)} />
+      <TodoWide rem={rem} role={role} autos={autos} Row={Row} onEdit={edit} onMenu={(r, mode) => setMenu({ r, mode })} />
+      {menu && <Menu r={menu.r} mode={menu.mode} rem={rem} role={role} onEdit={edit} onClose={() => setMenu(null)} />}
+    </section>
+  );
+}
+function RemindersNarrow({ rem, autos = [], role = 'owner', onBack }) {
+  const ui = useUi(rem, role); const visible = useBankHide(); const [flt, setFlt] = useState('open'); const [cat, setCat] = useState(''); const [q, setQ] = useState('');
   const rows = [...(flt === 'open' ? autos : []), ...(rem.list || [])].filter((r) => {
     if (r.auto) return !q && !cat;
+    if (flt !== 'done' && !visible(r)) return false;
     if (flt === 'done' ? r.status !== 'done' : r.status !== 'open') return false;
     if (flt === 'mine' && r.assigned_to !== 'owner') return false;
     if (flt === 'manager' && r.assigned_to !== 'manager') return false;

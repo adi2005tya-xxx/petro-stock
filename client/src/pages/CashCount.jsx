@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from '../ui.jsx';
 import { PickerSheet } from '../touch/Pickers.jsx';
+import { tr } from '../i18n.js';
 import { api, queueCash, cashPending, flushCash } from '../api.js';
 
 // Cash count: a note counter for the manager and the owner. A plain record of what was counted and who gave it; it is not part of any shift calculation.
@@ -37,7 +38,9 @@ export default function CashCount({ role }) {
   const names = (meta.workers || []);
   const dutyWorkers = names.filter((w) => onDuty.includes(w.name));
   const restWorkers = names.filter((w) => !onDuty.includes(w.name));
-  const givenName = who === 'other' ? other.trim() : (names.find((w) => 'w:' + w.id === who) || {}).name || '';
+  const creditors = owner ? (meta.customers || []) : [];
+  const creditor = who.startsWith('c:') ? creditors.find((c) => 'c:' + c.id === who) : null;
+  const givenName = who === 'other' ? other.trim() : creditor ? creditor.name : (names.find((w) => 'w:' + w.id === who) || {}).name || '';
   const canSave = total > 0 && givenName.length >= 2 && !busy;
 
   function nextRow(i) { const nx = refs.current[i + 1]; if (nx) { nx.focus(); nx.select?.(); } else document.getElementById('cc-note')?.focus(); }
@@ -45,7 +48,7 @@ export default function CashCount({ role }) {
     if (!canSave) return;
     setBusy(true); setErr(''); setMsg('');
     const den = Object.fromEntries(ROWS.filter((d) => count(d)).map((d) => [d, count(d)])); if (coinAmt) den.coins = coinAmt;
-    const entry = { client_id: uuid(), ...(who.startsWith('w:') ? { given_by_worker_id: Number(who.slice(2)) } : { given_by_name: other.trim() }), denominations: den, note: note.trim() || undefined };
+    const entry = { client_id: uuid(), ...(who.startsWith('w:') ? { given_by_worker_id: Number(who.slice(2)) } : who.startsWith('c:') ? { given_by_customer_id: Number(who.slice(2)) } : { given_by_name: other.trim() }), denominations: den, note: note.trim() || undefined };
     const name = givenName, sum = total;
     try {
       const r = await api('shifts', { method: 'POST', body: { action: 'cashcount_add', ...entry } });
@@ -121,8 +124,8 @@ export default function CashCount({ role }) {
             <div className="step"><h3>New cash count</h3><button type="button" className="mini" data-testid="cc-close" onClick={() => setAdding(false)}>Close</button></div>
         {pend > 0 && <p className="warn-s">📴 {pend} count{pend === 1 ? '' : 's'} waiting for internet <button onClick={sync}>Send now</button></p>}
                 <div className="lbl">Given by
-              <button type="button" className="crewpick wide" data-testid="cc-who" data-need={who ? undefined : '1'} onClick={() => setPickWho(true)}>{(() => { if (who === 'other') return 'Other…'; const w = [...dutyWorkers, ...restWorkers, ...names].find((x) => 'w:' + x.id === who); return w ? <><span className="tav sm">{w.name.slice(0, 1).toUpperCase()}</span>{w.name}</> : 'Choose…'; })()}</button></div>
-            {pickWho && <PickerSheet title="Given by" items={[...dutyWorkers.map((w) => ({ id: 'w:' + w.id, name: w.name, sub: 'On duty today' })), ...(dutyWorkers.length ? restWorkers : names).map((w) => ({ id: 'w:' + w.id, name: w.name })), { id: 'other', name: 'Other…' }]} onPick={(x) => setWho(x.id)} onClose={() => setPickWho(false)} />}
+              <button type="button" className="crewpick wide" data-testid="cc-who" data-need={who ? undefined : '1'} onClick={() => setPickWho(true)}>{(() => { if (who === 'other') return 'Other…'; const w = [...dutyWorkers, ...restWorkers, ...names].find((x) => 'w:' + x.id === who); const z = creditor || w; return z ? <><span className="tav sm">{z.name.slice(0, 1).toUpperCase()}</span>{z.name}</> : 'Choose…'; })()}</button></div>
+            {pickWho && <PickerSheet title="Given by" items={[...dutyWorkers.map((w) => ({ id: 'w:' + w.id, name: w.name, sub: 'On duty today' })), ...(dutyWorkers.length ? restWorkers : names).map((w) => ({ id: 'w:' + w.id, name: w.name })), ...creditors.map((c) => ({ id: 'c:' + c.id, name: c.name, sub: tr('cc.creditor') })), { id: 'other', name: 'Other…' }]} onPick={(x) => setWho(x.id)} onClose={() => setPickWho(false)} />}
             {who === 'other' && <input data-testid="cc-other" maxLength={40} placeholder="Name (max 40 letters)" value={other} onChange={(e) => setOther(e.target.value)} autoFocus />}
 
             <div className="ccrows">

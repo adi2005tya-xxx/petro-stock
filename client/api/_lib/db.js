@@ -308,6 +308,8 @@ ALTER TABLE holidays ADD COLUMN IF NOT EXISTS name_hi TEXT;
 ALTER TABLE holidays ADD COLUMN IF NOT EXISTS name_mr TEXT;
 ALTER TABLE holidays ADD COLUMN IF NOT EXISTS festival BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE holidays ADD COLUMN IF NOT EXISTS may_change BOOLEAN NOT NULL DEFAULT false;
+DELETE FROM holidays a USING holidays b WHERE a.pump_id IS NULL AND b.pump_id IS NULL AND a.state = b.state AND a.hdate = b.hdate AND a.name = b.name AND a.id > b.id;       -- removes days that were loaded twice
+CREATE UNIQUE INDEX IF NOT EXISTS holidays_state_day_uniq ON holidays (state, hdate, name) WHERE pump_id IS NULL;       -- and stops it happening again
 CREATE TABLE IF NOT EXISTS holiday_years (state TEXT NOT NULL, year INT NOT NULL, PRIMARY KEY (state, year));       -- the lists that have been added (a year with no row = "Holiday list not added yet")
 CREATE TABLE IF NOT EXISTS holiday_hidden (pump_id INT NOT NULL, holiday_id INT NOT NULL, PRIMARY KEY (pump_id, holiday_id));       -- state days a pump has removed or changed
 CREATE TABLE IF NOT EXISTS tank_low (pump_id INT NOT NULL DEFAULT 0, tank_id TEXT NOT NULL, pct INT NOT NULL DEFAULT 15, PRIMARY KEY (pump_id, tank_id));
@@ -344,6 +346,8 @@ CREATE TABLE IF NOT EXISTS cash_counts (
   cancelled_by TEXT,
   cancel_reason TEXT
 );
+ALTER TABLE cash_counts ADD COLUMN IF NOT EXISTS given_by_customer_id INT;       -- the owner can record cash from a creditor (a customer) too
+ALTER TABLE cash_counts ADD COLUMN IF NOT EXISTS owner_only BOOLEAN NOT NULL DEFAULT false;       -- counts the owner added: shown to the owner only
 CREATE INDEX IF NOT EXISTS cash_counts_created ON cash_counts (created_at DESC);
 `;
 

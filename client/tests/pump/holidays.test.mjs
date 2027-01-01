@@ -62,3 +62,24 @@ test('the admin is reminded in December when next year has no list', async () =>
   const g = await A('admin', 'GET', null, { holidays: '1' }); assert.equal(g.s, 200); assert.ok(g.d.lists.some((l) => l.state === 'Maharashtra'));
   const one = await A('admin', 'GET', null, { hol_state: 'Maharashtra', hol_year: '2027' }); assert.ok(one.d.rows.length >= 31); assert.ok(Array.isArray(g.d.remind));
 });
+test('the list is never loaded twice, even when several screens ask at the same moment; every month has each day once', async () => {
+  await db.query("DELETE FROM holiday_hidden"); await db.query("DELETE FROM holidays"); await db.query("DELETE FROM holiday_years");          // as if 2027 had never been loaded
+  const { holidaysFor } = await import('../../api/_lib/holidays.js');
+  await Promise.all([1, 2, 3, 4, 5, 6].map(() => holidaysFor(0, 2027)));
+  const n = (await db.query('SELECT count(*)::int AS n FROM holidays WHERE pump_id IS NULL')).rows[0].n; assert.equal(n, 31);
+  assert.equal((await db.query('SELECT hdate, name FROM holidays GROUP BY hdate, name HAVING count(*) > 1')).rows.length, 0);
+  const d = await holidaysFor(0, 2027); assert.equal(d.items.length, 31);
+  for (let m = 1; m <= 12; m++) { const mm = d.items.filter((h) => h.date.startsWith('2027-' + String(m).padStart(2, '0'))); assert.equal(new Set(mm.map((h) => h.date + h.name.en)).size, mm.length, 'month ' + m); }
+  assert.equal(d.items.filter((h) => h.date === '2027-01-14').length, 1);                                  // Makar Sankranti once
+  await assert.rejects(() => db.query("INSERT INTO holidays (pump_id, state, hdate, name) VALUES (NULL,'Maharashtra','2027-01-14','Makar Sankranti')"));          // the database itself refuses a repeat
+});
+test('a daily bank reminder is hidden on a bank closed day and shows again on the next open day', async () => {
+  const { hideOnClosedDay } = await import('../../shared/holidays.js');
+  const d = await list(2027); const r = { title: 'Deposit cash in bank', note: '', repeat: 'daily', due_date: '2027-01-01' };
+  assert.equal(hideOnClosedDay(r, '2027-01-03', d.items), true);             // Sunday
+  assert.equal(hideOnClosedDay(r, '2027-01-26', d.items), true);             // Republic Day
+  assert.equal(hideOnClosedDay(r, '2027-01-04', d.items), false);            // Monday: shown again (as due since the closed days)
+  assert.equal(hideOnClosedDay({ ...r, title: 'Call the tanker' }, '2027-01-03', d.items), false);        // not about the bank
+  assert.equal(hideOnClosedDay({ ...r, repeat: 'none' }, '2027-01-03', d.items), false);                  // not a daily one
+  assert.equal(hideOnClosedDay({ ...r, due_date: '2027-01-10' }, '2027-01-03', d.items), false);          // not due yet
+});

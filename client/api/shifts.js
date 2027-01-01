@@ -40,7 +40,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       if (req.query.dashboard) return res.json(await dashboard());
       if (req.query.cashcount) {                // the cash count section (manager and owner; salespeople never reach this function)
-        if (req.query.cashcount === 'meta') return res.json(await ccMeta((await currentShift()).names));
+        if (req.query.cashcount === 'meta') return res.json(await ccMeta((await currentShift()).names, user));
         return res.json(await ccList(user, req.query));
       }
       if (req.query.changes) {                  // the owner's change history: every report edit and meter reset with its reason

@@ -27,3 +27,6 @@ export function suggestBankDay(date, items, today) {
   for (let i = 1; i < 15; i++) { const d = addDays(date, i); if (d >= today && !isBankClosed(d, items)) return d; }
   return null;
 }
+
+// A daily bank reminder ("Deposit cash in bank") is not shown on a bank closed day; it shows again on the next open day.
+export const hideOnClosedDay = (r, today, items) => r.repeat === 'daily' && isBankTopic(r.title, r.note) && isBankClosed(today, items) && r.due_date <= today;

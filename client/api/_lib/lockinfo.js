@@ -3,7 +3,7 @@ import { mergeSettings, leftLogo, placeLine } from '../../shared/brand.js';
 import { DEFAULT_RATES, TANKS } from '../../shared/pump.js';
 import { useLayout } from './layout.js';
 import { holidaysBetween } from './holidays.js';
-import { isBankClosed, itemsOn } from '../../shared/holidays.js';
+import { isBankClosed, itemsOn, hideOnClosedDay } from '../../shared/holidays.js';
 
 // What the lock screen may show BEFORE the PIN. It is sent only to a device where this person has already signed in (a saved PIN for that device),
 // and only the things the screen itself draws: names of the pump, the date and prices, tank LEVELS (never litres), the kind of work waiting (never amounts,
@@ -58,7 +58,9 @@ export async function lockInfo(username, deviceId) {
   for (let i = 1; i <= 2; i++) { const d = addDays(today, i); if (bankClosed(d, hs)) { jobs.push({ kind: 'bank', date: d, urgency: 3 }); break; } }
   out.jobs = jobs.sort((a, b) => a.urgency - b.urgency);
   // reminders for today and tomorrow; a private one only shows as a count
-  const rem = (await query(`SELECT id, title, to_char(due_date,'YYYY-MM-DD') AS due_date, due_time, lock_show FROM reminders WHERE pump_id IS NOT DISTINCT FROM $1 AND status='open' AND deleted_at IS NULL AND due_date >= $2::date AND due_date <= ($2::date + 1) ORDER BY due_date, due_time NULLS FIRST, id`, [u.pump_id, today])).rows;
+  let rem = (await query(`SELECT id, title, note, repeat, to_char(due_date,'YYYY-MM-DD') AS due_date, due_time, lock_show FROM reminders WHERE pump_id IS NOT DISTINCT FROM $1 AND status='open' AND deleted_at IS NULL AND due_date >= $2::date AND due_date <= ($2::date + 1) ORDER BY due_date, due_time NULLS FIRST, id`, [u.pump_id, today])).rows;
+  const skip = (r) => hideOnClosedDay(r, today, hs);       // a daily bank reminder waits for the next open bank day
+  rem = rem.filter((r) => !skip(r));
   out.reminders = rem.filter((r) => r.lock_show).map((r) => ({ id: r.id, title: r.title, date: r.due_date, time: r.due_time }));
   out.private = rem.filter((r) => !r.lock_show).length;
   return out;

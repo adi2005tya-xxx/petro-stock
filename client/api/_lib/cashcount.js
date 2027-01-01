@@ -24,15 +24,16 @@ export function countTotal(input) {
 }
 
 const istDay = (col = 'created_at') => `to_char(${col} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`;
-const COLS = `id, ${istDay()} AS day, created_at, given_by_worker_id, given_by_name, counted_by_user_id, counted_by_name, denominations, total::float8 AS total, note, cancelled_at, cancelled_by, cancel_reason`;
+const COLS = `id, ${istDay()} AS day, created_at, given_by_worker_id, given_by_customer_id, given_by_name, counted_by_user_id, counted_by_name, denominations, total::float8 AS total, note, cancelled_at, cancelled_by, cancel_reason`;
 const mine = (user, r) => (user.uid && r.counted_by_user_id ? Number(user.uid) === Number(r.counted_by_user_id) : String(r.counted_by_name || '') === String(user.name || ''));
 const today = async () => (await query(`SELECT ${istDay('now()')} AS d`)).rows[0].d;
 const present = async (user, r) => ({ ...r, can_cancel: !r.cancelled_at && (user.role === 'owner' || (mine(user, r) && r.day === (await today()))) });
 
 // who can be picked: the people on the running shift first, then every active worker
-export async function ccMeta(currentNames) {
+export async function ccMeta(currentNames, user) {
   const workers = (await query('SELECT id, name FROM workers WHERE active ORDER BY lower(name)')).rows;
-  return { on_duty: currentNames || [], workers };
+  const customers = user && user.role === 'owner' ? (await query('SELECT id, name FROM customers ORDER BY lower(name) LIMIT 500')).rows : undefined;       // only the owner can record cash from a creditor
+  return { on_duty: currentNames || [], workers, ...(customers ? { customers } : {}) };
 }
 
 export async function ccAdd(user, b) {
@@ -44,12 +45,18 @@ export async function ccAdd(user, b) {
     if (!w) throw bad(400, 'Unknown worker');
     wid = w.id; name = w.name;
   }
+  let cid = null;
+  if (b.given_by_customer_id) {
+    if (user.role !== 'owner') throw bad(403, 'Only the owner can record cash from a creditor');
+    const c = (await query('SELECT id, name FROM customers WHERE id=$1', [Number(b.given_by_customer_id)])).rows[0]; if (!c) throw bad(400, 'Unknown creditor');
+    cid = c.id; name = String(c.name).slice(0, 40);
+  }
   if (name.length < 2) throw bad(400, 'Say who gave the cash');
   const note = String(b.note || '').trim().slice(0, 100) || null;
   const ins = await query(
-    `INSERT INTO cash_counts (pump_id, client_id, given_by_worker_id, given_by_name, counted_by_user_id, counted_by_name, denominations, total, note)
-     VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9) ON CONFLICT (client_id) DO NOTHING RETURNING ${COLS}`,
-    [user.pump || null, clientId, wid, name, user.uid || null, user.name ? String(user.name).slice(0, 60) : null, JSON.stringify(denominations), total, note]);
+    `INSERT INTO cash_counts (pump_id, client_id, given_by_worker_id, given_by_customer_id, given_by_name, counted_by_user_id, counted_by_name, denominations, total, note, owner_only)
+     VALUES ($1,$2,$3,$10,$4,$5,$6,$7::jsonb,$8,$9,$11) ON CONFLICT (client_id) DO NOTHING RETURNING ${COLS}`,
+    [user.pump || null, clientId, wid, name, user.uid || null, user.name ? String(user.name).slice(0, 60) : null, JSON.stringify(denominations), total, note, cid, user.role === 'owner']);
   let row = ins.rows[0], duplicate = false;
   if (!row) { duplicate = true; row = (await query(`SELECT ${COLS} FROM cash_counts WHERE client_id=$1`, [clientId])).rows[0]; }       // the same count sent twice (a retry after a bad signal): the first one stands
   return { record: await present(user, row), duplicate };
@@ -78,6 +85,7 @@ export async function ccList(user, q) {
     const nm = String(q.name || '').trim().slice(0, 40);
     if (nm) { vals.push('%' + nm.toLowerCase() + '%'); where.push(`lower(given_by_name) LIKE $${vals.length}`); }
   } else {
+    where.push('NOT owner_only');                                      // a manager never sees a count the owner added
     vals.push(await today()); where.push(`${istDay()} = $${vals.length}`);
     if (user.uid) { vals.push(Number(user.uid)); where.push(`counted_by_user_id = $${vals.length}`); } else { vals.push(String(user.name || '')); where.push(`counted_by_name = $${vals.length}`); }
   }

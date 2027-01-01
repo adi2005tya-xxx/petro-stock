@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
 import { lang, tr } from './i18n.js';
-export { bankReason, isBankClosed, suggestBankDay, isBankTopic, dayKind, itemsOn, addDays } from '../shared/holidays.js';
+export { bankReason, isBankClosed, suggestBankDay, isBankTopic, dayKind, itemsOn, addDays, hideOnClosedDay } from '../shared/holidays.js';
 
 // the holiday list of a year as the pump sees it: { year, listed, items }
 export function useHolidayYear(year) {

@@ -25,7 +25,7 @@ export default async function remindersApi(req, res, user) {
     const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(b.due_time || '')) ? b.due_time : null;
     const repeat = REPEATS.includes(b.repeat) ? b.repeat : 'none', rdays = repeat === 'days' ? Math.min(365, Math.max(1, Math.floor(Number(b.repeat_days) || 0))) : null;
     if (repeat === 'days' && !rdays) return res.status(400).json({ error: 'Enter every how many days' });
-    const before = [...new Set((Array.isArray(b.remind_before) ? b.remind_before : []).map(Number).filter((n) => [1, 7, 30].includes(n)))].sort((x, y) => y - x);
+    const before = [...new Set((Array.isArray(b.remind_before) ? b.remind_before : []).map(Number).filter((n) => [1, 3, 7, 30].includes(n)))].sort((x, y) => y - x);
     const to = ['owner', 'manager'].includes(b.assigned_to) ? b.assigned_to : 'owner';
     if (user.role !== 'owner' && to !== 'manager') return res.status(403).json({ error: 'A manager can only keep reminders for the manager' });
     const cust = b.linked_customer_id ? Number(b.linked_customer_id) : null;
