@@ -318,7 +318,7 @@ function Closed({ data, setData, role, onExit }) {
         </div>
       </div>
       {F.whatsapp && <div className={'sealbtns' + (seal < 2 ? ' hide' : '')}><Statements data={data} act={act} /></div>}
-      <div className="row okrow"><button onClick={edit}>Edit</button><button className="primary" onClick={onExit}>Done</button></div>
+      <div className="row okrow">{(role === 'owner' || !(data.tally && data.tally.tallied_at)) && <button onClick={edit} data-testid="edit-closed">Edit</button>}<button className="primary" onClick={onExit}>Done</button></div>
       <button className="ghost" onClick={() => setShowReport(!showReport)}>{showReport ? 'Hide report' : 'View report'}</button>
       {showReport && <ShiftReport s={s} tally={data.tally} />}
     </>
