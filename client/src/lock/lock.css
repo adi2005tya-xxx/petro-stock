@@ -45,3 +45,10 @@ body.is-locked{overflow:hidden}
 .olock.narrow .pinkeys button{height:clamp(42px,calc((100dvh - 480px) / 4),64px);min-height:0}
 .olock.narrow .pinpad{gap:4px}.olock.narrow .ol-pin .ghost{min-height:36px}
 .olock.narrow .ol-pin{gap:2px}.olock.narrow .ol-pin .ghost{min-height:30px;padding:0 8px}.olock.narrow .pinpad .pintitle{font-size:17px}.olock.narrow .pinkeys{gap:6px}
+
+/* manager and worker: one centred column */
+.olock.staff{display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto}
+.ol-staffbox{width:min(380px,100%);display:flex;flex-direction:column;gap:10px}
+.ol-brand.center{flex-direction:column;align-items:center;gap:8px;text-align:center}.ol-brand.center .hb-logo{width:64px;height:64px}.ol-brand.center b.hb-name{font-size:20px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ol-dayrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 2px;border-bottom:1px solid var(--border)}.ol-dayrow .l{font-size:20px;text-align:left}.ol-dayrow .r{font-size:14px;color:var(--text-muted);text-align:right}
+.olock.staff .pinkeys button{height:clamp(44px,calc((100dvh - 470px) / 4),64px);min-height:0}.olock.staff .ol-pin .ghost{min-height:34px}

@@ -34,6 +34,21 @@ export default function OwnerLock({ auth, info, offline, err, busy, wide = true,
   const pick = (key, tab, act) => setSel((s) => (s && s.key === key ? null : { key, tab, act }));
   const more = (n) => (n > 2 ? <button type="button" className="ol-more" onClick={() => setSel(null)}>{tr('lock.more', { n: n - 2 })}</button> : null);
   const hm = (iso) => new Date(iso).toLocaleTimeString(LOC[l] || 'en-IN', { ...IST, hour: 'numeric', minute: '2-digit', hour12: true });
+  if (!owner) {                                                                   // manager and worker: logo and pump name in the middle, the day on the left and the date on the right, then the PIN
+    return (
+      <div className="olock staff" role="dialog" aria-modal="true" data-testid="pin-lock" data-layout={manager ? 'manager' : 'worker'} data-wide={wide ? '1' : '0'}>
+        <div className="ol-staffbox">
+          <header className="ol-brand center"><span className="hb-logo">{logo ? <img src={logo} alt="" /> : <b>{Array.from(pump.split(/s+/).filter(Boolean)).slice(0, 2).map((w) => Array.from(w)[0]).join('').toUpperCase()}</b>}</span><b className="hb-name" title={pump}>{pump}</b></header>
+          <div className="ol-dayrow" data-testid="lock-date"><b className="l">{day}</b><span className="r">{full}</span></div>
+          <div className="ol-pin">
+            <PinPad title={tr('pin.hello', { name: auth.name })} sub={tr('pin.enter')} error={err} busy={busy} onDone={(p) => onPin(p, null)} />
+            <button type="button" className="ghost" data-testid="forgot-pin" onClick={() => setForgot(!forgot)}>{tr('lock.forgot')}</button>{forgot && <small className="ol-none" role="status">{tr('lock.askOwner')}</small>}
+            <button type="button" className="ghost" onClick={onSwitch}>{tr('lock.switch')}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={'olock' + (wide ? '' : ' narrow')} role="dialog" aria-modal="true" data-testid="pin-lock" data-layout={owner ? 'owner' : manager ? 'manager' : 'worker'} data-wide={wide ? '1' : '0'}>
       <div className="ol-left">
