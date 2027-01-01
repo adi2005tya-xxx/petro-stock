@@ -7,7 +7,7 @@ import { tr, lang } from '../i18n.js';
 const LOC = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' };
 const IST = { timeZone: 'Asia/Kolkata' };
 const inr2 = (n) => (n == null ? '—' : '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 }));
-const timeOf = (d, l) => d.toLocaleTimeString(LOC[l] || 'en-IN', { ...IST, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+const timeOf = (d, l) => d.toLocaleTimeString(LOC[l] || 'en-IN', { ...IST, hour: '2-digit', minute: '2-digit', hour12: true });
 const STEP_ACT = 'lock.act.close';
 const JOB = { approve: { tab: 'tally', act: 'lock.act.approve' }, shortage: { tab: 'tally', act: 'lock.act.shortage' }, bank: { tab: 'rem', act: 'lock.act.bank' } };
 
@@ -16,7 +16,7 @@ export default function OwnerLock({ auth, info, offline, err, busy, wide = true,
   const owner = auth.role === 'owner', manager = auth.role === 'ledger' || auth.role === 'stock';
   const [forgot, setForgot] = useState(false);
   const [now, setNow] = useState(() => new Date());
-  useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 10000); return () => clearInterval(t); }, []);
   const [sel, setSel] = useState(null);                                          // { key, tab, act }
   useEffect(() => {                                                              // the screen behind the lock cannot be typed into or tabbed to; nothing in it is unmounted, so unsaved work stays
     document.body.classList.add('is-locked'); try { document.activeElement && document.activeElement.blur && document.activeElement.blur(); } catch { /* ignore */ }
