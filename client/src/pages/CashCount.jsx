@@ -128,15 +128,14 @@ export default function CashCount({ role }) {
           <form className="ccsheet ccmkform" data-testid="cc-make-form" onSubmit={async (e) => {
             e.preventDefault(); setMk((m) => ({ ...m, busy: true, err: '' }));
             try {
-              const made = await api('ledger', { method: 'POST', body: { customer_id: Number(mk.cid), kind: 'payment', method: mk.method, amount: +mk.amt, note: mk.note || 'From cash count', client_id: uuid() } });
               const who = (creditors.find((c) => String(c.id) === String(mk.cid)) || {}).name || 'Customer';
-              await api('shifts', { method: 'POST', body: { action: 'cashcount_entry', ids: picked.map((r) => r.id), entry_id: made.entry && made.entry.id, text: who + ' · ' + rs(+mk.amt) } });
+              await api('shifts', { method: 'POST', body: { action: 'cashcount_entry', ids: picked.map((r) => r.id), text: who + ' · ' + rs(+mk.amt) + (mk.note ? ' · ' + mk.note : '') } });
               setMk(null); setSel(new Set()); loadRecs(); toast('Entry created: ' + who + ' ' + rs(+mk.amt));
             }
             catch (x) { setMk((m) => ({ ...m, busy: false, err: x.message })); }
           }}>
             <div className="step"><h3>Create entry</h3><button type="button" className="mini" onClick={() => setMk(null)}>Close</button></div>
-            <div className="lbl">Payment received from
+            <div className="lbl">Entry for
               {mk.cid ? <button type="button" className="crewpick wide" data-testid="cc-make-cust" onClick={() => setMk({ ...mk, cid: '', q: '' })}>{(creditors.find((c) => String(c.id) === String(mk.cid)) || {}).name || 'Customer'} <small className="muted">· change</small></button>
                 : <><input data-testid="cc-make-search" autoFocus placeholder="Type a name to search…" value={mk.q || ''} onChange={(e) => setMk({ ...mk, q: e.target.value })} />
                   <div className="ccmklist" role="listbox">{creditors.filter((c) => c.name.toLowerCase().includes((mk.q || '').trim().toLowerCase())).slice(0, 40).map((c) => <button type="button" role="option" key={c.id} onClick={() => setMk({ ...mk, cid: String(c.id) })}>{c.name}</button>)}</div></>}</div>
