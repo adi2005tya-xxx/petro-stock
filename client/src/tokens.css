@@ -784,3 +784,5 @@ body.kp-open{padding-bottom:300px}
   .rpt960 .rtbl th,.rpt960 .rtbl td{font-size:16px;padding:9px 6px;border-bottom:0}
   .rpt960 .rtbl thead th{font-size:13px;border-bottom:1px solid var(--border)}
 }
+
+.ccmklist{display:flex;flex-direction:column;max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:10px;margin-top:6px}.ccmklist button{text-align:left;background:transparent;border:0;border-bottom:1px solid var(--border);padding:10px 12px;font-size:16px;border-radius:0}.ccmklist button:hover,.ccmklist button:focus{background:var(--surface-raised)}

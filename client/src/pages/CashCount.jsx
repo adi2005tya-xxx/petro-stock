@@ -130,8 +130,10 @@ export default function CashCount({ role }) {
             catch (x) { setMk((m) => ({ ...m, busy: false, err: x.message })); }
           }}>
             <div className="step"><h3>Create entry</h3><button type="button" className="mini" onClick={() => setMk(null)}>Close</button></div>
-            <label className="lbl">Payment received from
-              <select data-testid="cc-make-cust" value={mk.cid} onChange={(e) => setMk({ ...mk, cid: e.target.value })}><option value="">Choose customer…</option>{creditors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <div className="lbl">Payment received from
+              {mk.cid ? <button type="button" className="crewpick wide" data-testid="cc-make-cust" onClick={() => setMk({ ...mk, cid: '', q: '' })}>{(creditors.find((c) => String(c.id) === String(mk.cid)) || {}).name || 'Customer'} <small className="muted">· change</small></button>
+                : <><input data-testid="cc-make-search" autoFocus placeholder="Type a name to search…" value={mk.q || ''} onChange={(e) => setMk({ ...mk, q: e.target.value })} />
+                  <div className="ccmklist" role="listbox">{creditors.filter((c) => c.name.toLowerCase().includes((mk.q || '').trim().toLowerCase())).slice(0, 40).map((c) => <button type="button" role="option" key={c.id} onClick={() => setMk({ ...mk, cid: String(c.id) })}>{c.name}</button>)}</div></>}</div>
             <label className="lbl">Amount ₹<input data-testid="cc-make-amt" inputMode="decimal" value={mk.amt} onChange={(e) => setMk({ ...mk, amt: e.target.value.replace(/[^\d.]/g, '') })} /></label>
             <label className="lbl">Note<input maxLength={60} placeholder="Optional" value={mk.note} onChange={(e) => setMk({ ...mk, note: e.target.value })} /></label>
             {mk.err && <small className="err">{mk.err}</small>}
