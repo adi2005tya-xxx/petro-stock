@@ -287,7 +287,7 @@ export function DebtStep({ data, act, role, reload }) {
   const offCount = entries.filter(offDuty).length;      // the owner's cash intake does not show to the manager
   const conf = entries.filter((e) => e.confirmed && e.kind === 'debt');
   const tot = (f) => conf.filter((e) => e.fuel === f).reduce((s, e) => s + e.amount, 0);
-  async function voidIt(e) { const reason = window.prompt(`Delete this ${e.kind} of ${fmtR(e.amount)} for ${e.name}? Reason:`); if (!reason) return;
+  async function voidIt(e) { if (!window.confirm(`Delete this ${e.kind} of ${fmtR(e.amount)} for ${e.name}?`)) return; const reason = 'Deleted by the manager';
     try { await api('ledger', { method: 'PATCH', body: { id: e.id, reason } }); reload(); toast(tr('cust.deleted'), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: async () => { try { await api('ledger', { method: 'PATCH', body: { id: e.id, restore: true } }); reload(); toast(tr('cust.restored')); } catch (z) { toast(z.message, 'bad'); } } } }); } catch (x) { alert(x.message); } }
   async function saveEdit() {
     setMsg('');
@@ -318,8 +318,9 @@ export function DebtStep({ data, act, role, reload }) {
             {e.note && <small className="er-note">“{e.note}”</small>}
             <div className="er-act">
               {e.kind === 'debt' && <button className="mini" onClick={() => setEdit({ id: e.id, kind: e.kind, amount: String(e.amount), fuel: e.fuel || 'Petrol', note: e.note || '' })}>Edit</button>}
+              {role !== 'sales' && e.kind === 'debt' && <button className="mini" data-testid="del-credit" onClick={() => voidIt(e)}>Delete</button>}
               {e.confirmed ? <button className="mini ok" onClick={() => act({ action: 'unconfirm', entry_id: e.id })}>✓ Confirmed</button>
-                : <>{role === 'ledger' && e.kind === 'debt' && <button className="mini" onClick={() => voidIt(e)}>Delete</button>}<button className="primary" onClick={() => act({ action: 'confirm', ids: [e.id] })}>Confirm</button></>}
+                : <button className="primary" onClick={() => act({ action: 'confirm', ids: [e.id] })}>Confirm</button>}
             </div>
           </div>))}
         {conf.length > 0 && <div className="kv"><span>Confirmed credit</span><b><span className="fuel Petrol">P</span> {fmtR(tot('Petrol'))} &nbsp; <span className="fuel Diesel">D</span> {fmtR(tot('Diesel'))}</b></div>}

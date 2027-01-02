@@ -230,7 +230,7 @@ export default async function handler(req, res) {
       if (sh.status !== 'locked') return fail(res, 'This shift is not closed', 409);
       if ((await query('SELECT tallied_at FROM shifts WHERE id=$1', [id])).rows[0].tallied_at) return fail(res, 'The owner has already tallied this shift. Ask the owner to reopen the tally first.', 409);
       const reason = String(b.reason || '').trim();
-      if (reason.length < 3) return fail(res, 'Give a reason for editing a closed shift');
+      // (a remark is not asked for any more: the change is still written to the history with who and when)
       const newer = (await query(`SELECT id FROM shifts WHERE (shift_date, shift_no) > ($1::date, $2) LIMIT 1`, [sh.shift_date, sh.shift_no])).rows[0];
       if (newer && user.role !== 'owner') return fail(res, 'Only the most recent shift can be edited (a later shift already exists). Ask the owner.', 409);      // the owner may correct any saved shift
       const old = (await query('SELECT summary FROM shifts WHERE id=$1', [id])).rows[0].summary;

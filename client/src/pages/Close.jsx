@@ -299,9 +299,8 @@ function Closed({ data, setData, role, onExit }) {
   const cfg = useSettings(), F = cfg.features;
   async function pdf() { setPdfBusy(true); try { await downloadShiftPdf(s, { lockedBy: sh.locked_by, lockedAt: sh.locked_at, pumpName: cfg.heading || pumpName(), footer: cfg.footer_text, contact: { phone: cfg.phone, email: cfg.email, address: cfg.address }, logos: { left: leftLogo(cfg), right: cfg.logo_right }, tally: data.tally && data.tally.tallied_at ? data.tally : undefined }); } catch (e) { setMsg('Could not make the PDF: ' + e.message); } setPdfBusy(false); }
   async function edit() {
-    const reason = window.prompt('Why do you need to change this closed shift? (kept in the history)');
-    if (!reason) return;
-    try { setData(await api('shifts', { method: 'POST', body: { action: 'unlock', id: sh.id, reason } })); } catch (e) { setMsg(e.message); }
+    if (!window.confirm('Open this shift again to change it?')) return;
+    try { setData(await api('shifts', { method: 'POST', body: { action: 'unlock', id: sh.id, reason: 'Edited' } })); } catch (e) { setMsg(e.message); }
   }
   const act = async (body) => { try { const d = await api('shifts', { method: 'POST', body: { id: sh.id, ...body } }); setData(d); return d; } catch (e) { setMsg(e.message); return null; } };
   const [showReport, setShowReport] = useState(false);

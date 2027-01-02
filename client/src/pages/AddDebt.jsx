@@ -6,6 +6,7 @@ import { useBackStep } from '../nav.js';
 import { tr } from '../i18n.js';
 import { Avatar, PhotoAvatar } from '../components.jsx';
 import { FUEL_CODE } from '../config.js';
+import { toast } from '../ui.jsx';
 const fuelName = (f) => (FUEL_CODE[f] ? f + ' · ' + FUEL_CODE[f] : f || '');          // Petrol · MS, Diesel · HSD: as the pump writes them
 import { Slip } from '../touch/Premium.jsx';
 
@@ -130,6 +131,11 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
     }
     savingRef.current = false; setBusy(false);
   }
+  async function removeEntry(e) {                                      // the manager deletes a credit entry (it can be brought back for a few seconds)
+    if (!window.confirm(`${tr('cred.del')} ${inr(e.amount)} · ${e.name}?`)) return;
+    try { await api('ledger', { method: 'PATCH', body: { id: e.id, reason: 'Deleted by the manager' } }); loadMine(); load(); toast(tr('cust.deleted'), 'ok', { ms: 5000, action: { label: tr('rem.undo'), run: async () => { try { await api('ledger', { method: 'PATCH', body: { id: e.id, restore: true } }); loadMine(); load(); } catch (x) { toast(x.message, 'bad'); } } } }); }
+    catch (x) { setMsg(x.message); }
+  }
   async function undo(sl) {
     try { await api('ledger', { method: 'PATCH', body: { id: sl.id, undo: true } }); setSlips((l) => l.map((x) => (x.key === sl.key ? { ...x, state: 'undone' } : x))); load(); }
     catch (e) { setMsg(e.message); }
@@ -155,7 +161,7 @@ export default function AddDebt({ role, onSaved, goAttendance, goClose }) {
         {!q && found.length > TOP && <button type="button" className="ghost" data-testid="show-all" onClick={() => setAll(!all)}>{all ? tr("cred.showLess") : tr("cred.showAll", { n: found.length })}</button>}
         {msg && <p className="err">{msg}</p>}
         {mine && mine.length > 0 && <div className="myent"><button type="button" className="ghost myentbtn" aria-expanded={showMine} onClick={() => setShowMine(!showMine)}>{tr(role === 'sales' ? 'cred.mine' : 'cred.recent', { n: mine.length })} {showMine ? '▴' : '▾'}</button>
-          {showMine && mine.map((e) => <div key={e.id} className="kv"><span>{e.name}<small className="muted"> · {e.kind === 'payment' ? tr('cred.payment') : fuelName(e.fuel)} · {new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span><b>{inr(e.amount)}</b></div>)}</div>}
+          {showMine && mine.map((e) => <div key={e.id} className="kv"><span>{e.name}<small className="muted"> · {e.kind === 'payment' ? tr('cred.payment') : fuelName(e.fuel)} · {new Date(e.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })}</small></span><b>{inr(e.amount)}</b>{role !== 'sales' && e.kind === 'debt' && !e.closed && <button type="button" className="mini" data-testid="del-past" aria-label={tr('cred.del')} onClick={() => removeEntry(e)}>🗑</button>}</div>)}</div>}
       </>) : (<>
         <div className="picked"><button className="credback" onClick={() => { setCust(null); setVal(''); }}>← Back</button><span style={{ flex: 1, minWidth: 0, textAlign: 'right' }}><b>{cust.name}</b></span>{role === 'sales' ? <Avatar c={cust} size={46} /> : <PhotoAvatar c={cust} size={46} onPick={async (photo) => { try { await api('customers', { method: 'PATCH', body: { id: cust.id, photo } }); setCust({ ...cust, photo }); load(); } catch (x) { setMsg(x.message); } }} />}</div>
 

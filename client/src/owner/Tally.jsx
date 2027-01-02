@@ -32,7 +32,7 @@ function ShiftBody({ s, reload, onEdit, onBack }) {
   async function confirm() { if (await post({ action: 'tally_confirm', id: s.id, skip_cash: true, signature: sig })) { await loadFull(); setJustDone(true); } }
   // The owner can correct a report at any time: a confirmed shift is reopened first, then it is unlocked (with a reason, kept in the history) and opens in the editor
   async function editReport() {
-    const reason = window.prompt('Why are you changing this report? (kept in the history)'); if (!reason) return;
+    const reason = 'Edited by the owner';                                  // no remark is asked for
     if (done && !(await post({ action: 'tally_reopen', id: s.id }))) return;
     if (await post({ action: 'unlock', id: s.id, reason })) onEdit();
   }

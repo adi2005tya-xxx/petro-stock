@@ -29,3 +29,15 @@ test('a payment can be restored only by the owner, and not after ten minutes', a
   await db.query(`UPDATE ledger SET voided_at = now() - interval '11 minutes' WHERE id=$1`, [p]);
   assert.equal((await call('owner', 'PATCH', { id: p, restore: true })).s, 409);
 });
+test('both managers can delete a credit entry (no remark needed), not one in a closed shift; a payment only by the owner', async () => {
+  const c = (await db.query(`INSERT INTO customers (name) VALUES ('Del Test') RETURNING id`)).rows[0].id;
+  const mk = async (kind, shift) => (await db.query(`INSERT INTO ledger (customer_id, kind, amount, by_role, shift_id) VALUES ($1,$2,100,'ledger',$3) RETURNING id`, [c, kind, shift])).rows[0].id;
+  const open = (await db.query(`INSERT INTO shifts (shift_date, shift_no, status, rates) VALUES ('2026-12-01', 1, 'draft', '{}'::jsonb) RETURNING id`)).rows[0].id;
+  const shut = (await db.query(`INSERT INTO shifts (shift_date, shift_no, status, rates) VALUES ('2026-12-02', 1, 'locked', '{}'::jsonb) RETURNING id`)).rows[0].id;
+  const a = await mk('debt', open), b2 = await mk('debt', open), closed = await mk('debt', shut), pay = await mk('payment', null);
+  assert.equal((await call('ledger', 'PATCH', { id: a })).s, 200);                                   // no reason given: fine
+  assert.equal((await call('stock', 'PATCH', { id: b2 })).s, 200);                                   // the stock manager too
+  assert.equal((await call('ledger', 'PATCH', { id: closed })).s, 409);                              // a closed shift: ask the owner
+  assert.equal((await call('owner', 'PATCH', { id: closed })).s, 200);
+  assert.equal((await call('ledger', 'PATCH', { id: pay })).s, 403); assert.equal((await call('sales', 'PATCH', { id: pay })).s, 403);
+});

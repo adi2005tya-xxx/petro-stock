@@ -20,8 +20,8 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {                              // one customer's history
       if (req.query.mine) {                                  // the entries this person added in the last two shifts (and not yet in a shift)
-        const r = await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, l.litres::float8 AS litres, l.amount::float8 AS amount, l.note, l.created_at, (l.confirmed_at IS NOT NULL) AS confirmed
-          FROM ledger l JOIN customers c ON c.id = l.customer_id
+        const r = await query(`SELECT l.id, l.customer_id, c.name, l.kind, l.fuel, (sh.status = 'locked') AS closed, l.litres::float8 AS litres, l.amount::float8 AS amount, l.note, l.created_at, (l.confirmed_at IS NOT NULL) AS confirmed
+          FROM ledger l JOIN customers c ON c.id = l.customer_id LEFT JOIN shifts sh ON sh.id = l.shift_id
           WHERE NOT l.voided AND (($3::boolean) OR (l.by_uid IS NOT NULL AND l.by_uid = $1) OR (l.by_uid IS NULL AND l.by_name = $2))
             AND (l.shift_id IN (SELECT id FROM shifts ORDER BY shift_date DESC, shift_no DESC LIMIT 2) OR (l.shift_id IS NULL AND l.created_at > now() - interval '48 hours'))
           ORDER BY l.created_at DESC, l.id DESC LIMIT 100`, [user.uid || null, user.name ? String(user.name).slice(0, 60) : null, user.role !== 'sales']);        // the manager and the owner see everybody's recent entries, a salesperson only their own
@@ -111,17 +111,17 @@ export default async function handler(req, res) {
     }
     if (req.method === 'PATCH') {                            // undo (creator, 90 s) or void (manager B)
       const { id, reason, undo } = req.body || {};
-      const row = (await query(`SELECT id, customer_id, kind, by_role, voided, (created_at > now() - interval '90 seconds') AS fresh FROM ledger WHERE id=$1`, [Number(id)])).rows[0];
+      const row = (await query(`SELECT l.id, l.customer_id, l.kind, l.by_role, l.voided, (l.created_at > now() - interval '90 seconds') AS fresh, (s.status = 'locked') AS closed FROM ledger l LEFT JOIN shifts s ON s.id = l.shift_id WHERE l.id=$1`, [Number(id)])).rows[0];
       if (!row) return res.status(404).json({ error: 'Entry not found' });
       let why;
       if (undo) {
         if (row.by_role !== user.role || !row.fresh) return res.status(403).json({ error: 'Undo time is over. Ask the ledger manager to delete it.' });
         why = 'Undone by ' + user.role;
       } else {
-        const may = user.role === 'owner' || (user.role === 'ledger' && row.kind === 'debt');      // payments are voided only by the owner
+        const may = user.role === 'owner' || (['ledger', 'stock'].includes(user.role) && row.kind === 'debt');      // payments are voided only by the owner
         if (!may) return res.status(403).json({ error: row.kind === 'payment' ? 'Only the owner can delete a payment' : 'Only the ledger manager or the owner can delete entries' });
-        why = String(reason || '').trim();
-        if (why.length < 3) return res.status(400).json({ error: 'Give a reason' });
+        if (row.closed && user.role !== 'owner') return res.status(409).json({ error: 'This entry is in a closed shift. Ask the owner.' });
+        why = String(reason || '').trim() || ('Deleted by ' + user.role);                                        // a remark is welcome but not needed
       }
       if (!row.voided) await query('UPDATE ledger SET voided=true, void_reason=$2, voided_at=now() WHERE id=$1', [row.id, why.slice(0, 200)]);
       return res.json({ ok: true, balance: await balanceOf(row.customer_id) });
