@@ -45,7 +45,10 @@ export async function crewCounts() {
 export async function crewRule() {
   const r = (await query('SELECT rule FROM crew_settings WHERE id=1')).rows[0];
   const rule = r && r.rule;
-  return rule && ['product', 'machine'].includes(rule.mode) && Array.isArray(rule.rows) && rule.rows.some((x) => x && x.targets && x.targets.length) ? rule : null;
+  if (rule && rule.mode === 'none') return null;                                                  // the owner switched it off
+  if (rule && ['product', 'machine'].includes(rule.mode) && Array.isArray(rule.rows) && rule.rows.some((x) => x && x.targets && x.targets.length)) return rule;
+  const products = [...new Set(NOZZLES.map((n) => n.fuel))];                                       // nothing saved: worker 1 = the first product (Petrol, MS), worker 2 = the second (Diesel, HSD)
+  return products.length >= 2 ? { mode: 'product', rows: products.map((p) => ({ targets: [p] })), isDefault: true } : null;
 }
 const nozzleTarget = (rule, n) => (rule.mode === 'product' ? n.fuel : String(n.machine));
 // puts the right worker on every nozzle from the boxes (the manager no longer picks them one by one)

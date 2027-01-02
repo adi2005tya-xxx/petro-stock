@@ -2,7 +2,7 @@ import { query, init, errMsg } from './_lib/db.js';
 import { useLayout } from './_lib/layout.js';
 import { authed } from './_lib/auth.js';
 import { DEFAULT_RATES } from '../shared/pump.js';
-import { nextInfo, testingDefaults, crewCounts } from './_lib/shift.js';
+import { nextInfo, testingDefaults, crewCounts, crewRule } from './_lib/shift.js';
 import { NOZZLES, TANKS } from '../shared/pump.js';
 import { holidaysFor, saveOwnHoliday, deleteOwnHoliday } from './_lib/holidays.js';
 import { todayIST } from './_lib/shift.js';
@@ -25,13 +25,14 @@ export default async function handler(req, res) {
     const ruleView = async () => {
       const r = (await query('SELECT rule FROM crew_settings WHERE id=1')).rows[0], cc = await crewCounts();
       const machines = [...new Map(NOZZLES.map((n) => [String(n.machine), n.machine_name || 'Machine ' + n.machine])).entries()].map(([id, name]) => ({ id, name }));
-      return { rule: (r && r.rule) || null, products: [...new Set(NOZZLES.map((n) => n.fuel))], machines, boxes: Math.max(cc.day, cc.night, 2) };
+      const eff = await crewRule();
+      return { rule: eff, isDefault: !!(eff && eff.isDefault), products: [...new Set(NOZZLES.map((n) => n.fuel))], machines, boxes: Math.max(cc.day, cc.night, 2) };
     };
     if (req.method === 'GET' && req.query?.crewrule) return user.role === 'owner' ? res.json(await ruleView()) : res.status(403).json({ error: 'Only the owner can see this' });
     if (req.method === 'POST' && (req.body || {}).action === 'crew_rule') {
       if (user.role !== 'owner') return res.status(403).json({ error: 'Only the owner can change this' });
       const b = req.body, v = await ruleView();
-      if (b.mode === 'none' || !b.mode) { await query('INSERT INTO crew_settings (id, rule) VALUES (1, NULL) ON CONFLICT (id) DO UPDATE SET rule=NULL'); return res.json(await ruleView()); }
+      if (b.mode === 'none' || !b.mode) { await query("INSERT INTO crew_settings (id, rule) VALUES (1, '{\"mode\":\"none\"}'::jsonb) ON CONFLICT (id) DO UPDATE SET rule='{\"mode\":\"none\"}'::jsonb"); return res.json(await ruleView()); }
       if (!['product', 'machine'].includes(b.mode)) return res.status(400).json({ error: 'Choose by product or by machine' });
       const ok = b.mode === 'product' ? v.products : v.machines.map((m) => m.id);
       const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 20).map((r) => ({ targets: [...new Set(((r && r.targets) || []).map(String).filter((t) => ok.includes(t)))] }));

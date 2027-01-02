@@ -36,7 +36,7 @@ test('choosing the crew puts worker 1 on Petrol and worker 2 on Diesel; the same
   assert.deepEqual(r.d.summary.workers.map((w) => w.name).sort(), ['Ramesh', 'Vishal']);             // collections per worker, as before
   assert.equal(r.d.summary.assign.mode, 'product');
 });
-test('with no rule nothing is assigned per nozzle (the shift has one crew)', async () => {
+test('with the rule switched off nothing is assigned per nozzle (the shift has one crew)', async () => {
   await R('owner', 'POST', { action: 'crew_rule', mode: 'none' });
   const id = await start('2026-12-02');
   await S('ledger', 'POST', { action: 'crew_att', id, slots: [W.Vishal, W.Ramesh], extra: [], confirmed: true });
