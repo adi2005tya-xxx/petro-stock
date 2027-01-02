@@ -24,7 +24,7 @@ export function countTotal(input) {
 }
 
 const istDay = (col = 'created_at') => `to_char(${col} AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD')`;
-const COLS = `id, ${istDay()} AS day, created_at, given_by_worker_id, given_by_customer_id, given_by_name, counted_by_user_id, counted_by_name, denominations, total::float8 AS total, note, cancelled_at, cancelled_by, cancel_reason`;
+const COLS = `id, ${istDay()} AS day, created_at, given_by_worker_id, given_by_customer_id, given_by_name, counted_by_user_id, counted_by_name, denominations, total::float8 AS total, note, cancelled_at, cancelled_by, cancel_reason, entry_id, entry_text`;
 const mine = (user, r) => (user.uid && r.counted_by_user_id ? Number(user.uid) === Number(r.counted_by_user_id) : String(r.counted_by_name || '') === String(user.name || ''));
 const today = async () => (await query(`SELECT ${istDay('now()')} AS d`)).rows[0].d;
 const present = async (user, r) => ({ ...r, can_cancel: !r.cancelled_at && (user.role === 'owner' || (mine(user, r) && r.day === (await today()))) });
@@ -34,6 +34,15 @@ export async function ccMeta(currentNames, user) {
   const workers = (await query('SELECT id, name FROM workers WHERE active ORDER BY lower(name)')).rows;
   const customers = user && user.role === 'owner' ? (await query('SELECT id, name FROM customers ORDER BY lower(name) LIMIT 500')).rows : undefined;       // only the owner can record cash from a creditor
   return { on_duty: currentNames || [], workers, ...(customers ? { customers } : {}) };
+}
+
+export async function ccEntry(user, b) {
+  if (user.role !== 'owner') throw bad(403, 'Only the owner can do this');
+  const ids = (Array.isArray(b.ids) ? b.ids : []).map(Number).filter(Number.isInteger).slice(0, 200);
+  const text = String(b.text || '').slice(0, 120);
+  if (!ids.length || !text) throw bad(400, 'Nothing to link');
+  await query('UPDATE cash_counts SET entry_id=$1, entry_text=$2 WHERE id = ANY($3::int[])', [Number(b.entry_id) || null, text, ids]);
+  return { ok: true };
 }
 
 export async function ccAdd(user, b) {

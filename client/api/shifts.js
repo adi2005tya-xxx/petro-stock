@@ -2,7 +2,7 @@ import { query, init, errMsg } from './_lib/db.js';
 import { useLayout } from './_lib/layout.js';
 import { authed } from './_lib/auth.js';
 import { NOZZLES, TANKS, FUELS, LAYOUT } from '../shared/pump.js';
-import { ccMeta, ccAdd, ccCancel, ccList } from './_lib/cashcount.js';
+import { ccMeta, ccAdd, ccCancel, ccList, ccEntry } from './_lib/cashcount.js';
 import { testingDefaults, loadShift, loadTally, nextInfo, buildSummary, lockProblems, numOrNull, crewCounts, crewDefaultFor, saveAttendance, applyCrewRule, crewAssign, collectionsFor, currentShift, shiftAfter, DENOMS } from './_lib/shift.js';
 
 const fail = (res, msg, code = 400, extra = {}) => res.status(code).json({ error: msg, ...extra });
@@ -32,7 +32,7 @@ async function dashboard() {
 export default async function handler(req, res) {
   const user = authed(req, res, ['stock', 'ledger', 'owner', 'sales']); if (!user) return;
   if (user.role === 'sales') {                                         // a worker reaches the cash count and nothing else here
-    const act = (req.body || {}).action, ok = (req.method === 'GET' && req.query && req.query.cashcount === 'list') || (req.method === 'POST' && ['cashcount_add', 'cashcount_cancel'].includes(act));
+    const act = (req.body || {}).action, ok = (req.method === 'GET' && req.query && req.query.cashcount === 'list') || (req.method === 'POST' && ['cashcount_add', 'cashcount_cancel', 'cashcount_entry'].includes(act));
     if (!ok) return res.status(403).json({ error: 'Your role cannot do this' });
   }
   try {
@@ -138,6 +138,7 @@ export default async function handler(req, res) {
 
     const b = req.body || {}, action = b.action, id = Number(b.id);
     if (action === 'cashcount_add') { try { return res.json(await ccAdd(user, b)); } catch (e) { if (e.status) return fail(res, e.message, e.status); throw e; } }
+    if (action === 'cashcount_entry') { try { return res.json(await ccEntry(user, b)); } catch (e) { if (e.status) return fail(res, e.message, e.status); throw e; } }
     if (action === 'cashcount_cancel') { try { return res.json(await ccCancel(user, b)); } catch (e) { if (e.status) return fail(res, e.message, e.status); throw e; } }
     const isTally = String(action || '').startsWith('tally_');
     if (isTally && user.role !== 'owner') return fail(res, 'Only the owner can count the cash', 403);

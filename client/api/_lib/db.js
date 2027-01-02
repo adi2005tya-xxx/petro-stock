@@ -348,6 +348,8 @@ CREATE TABLE IF NOT EXISTS cash_counts (
 );
 ALTER TABLE cash_counts ADD COLUMN IF NOT EXISTS given_by_customer_id INT;       -- the owner can record cash from a creditor (a customer) too
 ALTER TABLE cash_counts ADD COLUMN IF NOT EXISTS owner_only BOOLEAN NOT NULL DEFAULT false;       -- counts the owner added: shown to the owner only
+ALTER TABLE cash_counts ADD COLUMN IF NOT EXISTS entry_id INT;
+ALTER TABLE cash_counts ADD COLUMN IF NOT EXISTS entry_text TEXT;       -- 'Anil Lahane ₹31,460': the customer payment the owner created from this count
 CREATE INDEX IF NOT EXISTS cash_counts_created ON cash_counts (created_at DESC);
 `;
 

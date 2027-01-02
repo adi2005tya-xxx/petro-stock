@@ -108,6 +108,7 @@ export default function CashCount({ role }) {
                   {r.denominations.coins ? <div><span>Coins</span><b>{rs(r.denominations.coins)}</b></div> : null}
                 </div>
                 <div className="cc-total"><span>Total</span><b className="ccrec-amt">{rs(r.total)}</b></div>
+                {r.entry_text && <div className="ccentry" data-testid="cc-entry">✓ Entry created: {r.entry_text}</div>}
                 <small className="muted">counted by {r.counted_by_name || '—'}{r.note ? ` · “${r.note}”` : ''}</small>
                 {r.cancelled_at && <small className="err">Cancelled by {r.cancelled_by}: {r.cancel_reason}</small>}
                 {r.can_cancel && <button type="button" className="mini" onClick={() => cancel(r)}>Cancel this count</button>}
@@ -126,7 +127,12 @@ export default function CashCount({ role }) {
         <div className="modal ccmodal" onClick={(e) => { if (e.target === e.currentTarget) setMk(null); }}>
           <form className="ccsheet ccmkform" data-testid="cc-make-form" onSubmit={async (e) => {
             e.preventDefault(); setMk((m) => ({ ...m, busy: true, err: '' }));
-            try { await api('ledger', { method: 'POST', body: { customer_id: Number(mk.cid), kind: 'payment', method: mk.method, amount: +mk.amt, note: mk.note || 'From cash count', client_id: uuid() } }); setMk(null); setSel(new Set()); toast('Entry created'); }
+            try {
+              const made = await api('ledger', { method: 'POST', body: { customer_id: Number(mk.cid), kind: 'payment', method: mk.method, amount: +mk.amt, note: mk.note || 'From cash count', client_id: uuid() } });
+              const who = (creditors.find((c) => String(c.id) === String(mk.cid)) || {}).name || 'Customer';
+              await api('shifts', { method: 'POST', body: { action: 'cashcount_entry', ids: picked.map((r) => r.id), entry_id: made.entry && made.entry.id, text: who + ' · ' + rs(+mk.amt) } });
+              setMk(null); setSel(new Set()); loadRecs(); toast('Entry created: ' + who + ' ' + rs(+mk.amt));
+            }
             catch (x) { setMk((m) => ({ ...m, busy: false, err: x.message })); }
           }}>
             <div className="step"><h3>Create entry</h3><button type="button" className="mini" onClick={() => setMk(null)}>Close</button></div>
