@@ -82,7 +82,7 @@ export default function App() {
   const role = auth.role;
   const owner = role === 'owner';
   // Every screen has its own item (no "More"). A salesperson has no bar at all. On a narrow phone the bar scrolls sideways.
-  const tabs = role === 'sales' ? [['add', 'Credit', 'plus'], ['cash', 'Cash count', 'notes']] : owner
+  const tabs = role === 'sales' ? [['add', 'Credit', 'plus'], ['cash', 'Cash count', 'notes'], ['att', 'Attendance', 'calendar']] : owner
     ? [['home', 'Today', 'pump'], ['tally', 'Shifts', 'clipboard'], ['dsr', 'Daily Sales', 'clipboard'], ['cust', 'Customers', 'users'], ['cash', 'Cash count', 'notes'], ['att', 'Attendance', 'calendar'], ['rem', 'Reminders', 'bell'], ['link', 'Settings', 'link']]
     : [['add', 'Credit', 'plus'], ['close', 'Close shift', 'send'], ['cash', 'Cash count', 'notes'], ['cust', 'Customers', 'users'], ['work', 'Workers', 'user'], ['link', 'Settings', 'link']];
   const barOn = (k) => tab === k;
@@ -100,7 +100,6 @@ export default function App() {
         {owner && tab === 'edit' && <Close role="ledger" goTab={setTab} autoContinue backTab="tally" />}
         {owner && tab === 'hist' && <History />}
         {tab === 'link' && <SettingsPage role={role} />}
-        {tab === 'att' && role === 'sales' && <button className="ghost" onClick={() => setTab('link')}>← Back to settings</button>}
         {tab === 'att' && <Attendance role={role} />}
         {owner && tab === 'cust' && <Customers role={role} />}
         {!owner && tab === 'add' && <AddDebt role={role} goClose={role !== 'sales' ? () => setTab('close') : undefined} />}
