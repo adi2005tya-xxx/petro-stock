@@ -60,7 +60,7 @@ export default function CashCount({ role }) {
       queueCash(entry); setPend(cashPending()); setMsg(`${rs(sum)} from ${name} saved on this phone · ${clock(Date.now())}. It will be sent when the internet is back.`);       // no signal
     }
     setN({}); setCoins(''); setNote(''); setWho(''); setOther(''); setBusy(false);
-    setTimeout(() => refs.current[0]?.focus(), 50);
+    setAdding(false);                                                  // the count is saved: the form closes by itself
   }
   async function cancel(r) {
     const reason = window.prompt(`Cancel the count of ${rs(r.total)} from ${r.given_by_name}? Reason:`); if (!reason) return;
