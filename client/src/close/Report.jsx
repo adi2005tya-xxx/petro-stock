@@ -39,8 +39,8 @@ export default function ShiftReport({ s, tally, signoff }) {
       </section>
 
       <section className="rsec"><h3>Tank readings</h3>
-        <table className="rtbl" data-testid="rep-tanks"><thead><tr><th>Tank</th>{hasW && <th>{tr('rep.worker')}</th>}<th>Tank reading (cm)</th><th>Stock (L)</th></tr></thead>
-          <tbody>{s.stock.map((t) => <tr key={t.tank}><td>{(fuelCode[t.fuel] ? fuelCode[t.fuel] + ' · ' : '') + (t.label || t.fuel)}</td>{hasW && <td>{(tw[t.tank] || []).join(', ') || '—'}</td>}<td>{t.dip != null ? fmtL(t.dip) : '—'}</td><td>{fmtL(t.litres)}</td></tr>)}</tbody></table>
+        <table className="rtbl" data-testid="rep-tanks"><thead><tr><th>Tank</th><th>Tank reading (cm)</th><th>Stock (L)</th>{hasW && <th>{tr('rep.worker')}</th>}</tr></thead>
+          <tbody>{s.stock.map((t) => <tr key={t.tank}><td>{(fuelCode[t.fuel] ? fuelCode[t.fuel] + ' · ' : '') + (t.label || t.fuel)}</td><td>{t.dip != null ? fmtL(t.dip) : '—'}</td><td>{fmtL(t.litres)}</td>{hasW && <td>{(tw[t.tank] || []).join(', ') || '—'}</td>}</tr>)}</tbody></table>
       </section>
 
       <section className="rsec"><h3>Meters</h3>

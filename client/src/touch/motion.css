@@ -176,3 +176,12 @@ input:not(:placeholder-shown),textarea:not(:placeholder-shown){font-style:normal
 .guide-blink:not(:focus){animation:guidepulse 1.8s ease-in-out infinite;border-color:var(--primary)}
 @keyframes guidepulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--primary) 32%,transparent)}}
 @media (prefers-reduced-motion:reduce){.guide-blink:not(:focus){animation:none;outline:2px solid var(--primary);outline-offset:1px}}
+
+/* hold to close: a big ring in the middle of the screen fills while the button is held, then a tick */
+.holdstage{position:fixed;inset:0;z-index:9000;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg,#000) 55%,transparent);backdrop-filter:blur(2px);pointer-events:none;animation:holdfade .2s ease-out}
+.holdbig{display:flex;flex-direction:column;align-items:center;gap:14px;color:var(--primary,#0a7)}
+.holdbig svg{width:150px;height:150px}.holdbig b{font-size:18px;color:var(--text)}
+.holdbig circle{fill:none;stroke-width:7}.holdbig .track{stroke:currentColor;opacity:.2}
+.holdbig .ring{stroke:currentColor;stroke-linecap:round;stroke-dasharray:326.7;stroke-dashoffset:326.7;transform:rotate(-90deg);transform-origin:50% 50%;animation:holdbigfill var(--hold,1000ms) linear forwards}
+.holdbig .tick{fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:90;stroke-dashoffset:90;animation:holdtick .25s ease-out calc(var(--hold,1000ms) - .3s) forwards}
+@keyframes holdbigfill{to{stroke-dashoffset:0}}@keyframes holdtick{to{stroke-dashoffset:0}}@keyframes holdfade{from{opacity:0}to{opacity:1}}

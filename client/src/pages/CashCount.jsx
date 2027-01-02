@@ -23,6 +23,7 @@ export default function CashCount({ role }) {
   const [msg, setMsg] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [pend, setPend] = useState(cashPending());
   const [sel, setSel] = useState(() => new Set()); const [adding, setAdding] = useState(false); const [recs, setRecs] = useState(null); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [q, setQ] = useState(''); const [by, setBy] = useState(''); const [showF, setShowF] = useState(false); const [open, setOpen] = useState({});
   const refs = useRef([]);
+  const [mk, setMk] = useState(null);                 // the 'Create entry' form: a payment received from a creditor
 
   const loadRecs = () => api('shifts?cashcount=list' + (owner ? `&from=${from}&to=${to}&name=${encodeURIComponent(q)}&by=${encodeURIComponent(by)}` : '')).then((r) => setRecs(r.records)).catch(() => {});
   useEffect(() => { api('shifts?cashcount=meta').then((m2) => { setMeta(m2); try { localStorage.setItem(META, JSON.stringify(m2)); } catch { /* ignore */ } }).catch(() => {}); }, []);
@@ -117,7 +118,25 @@ export default function CashCount({ role }) {
       {picked.length > 0 && (
         <div className="ccsum" data-testid="cc-sum" role="status">
           <div className="ccsum-top"><span>{picked.length} selected</span><b className="num">{'₹' + Number(pickedTotal).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</b><button type="button" className="mini" data-testid="cc-sum-clear" onClick={() => setSel(new Set())}>Clear</button></div>
+          {owner && <button type="button" className="primary ccmk" data-testid="cc-make" onClick={() => { const ids = [...new Set(picked.map((r) => r.given_by_customer_id).filter(Boolean))]; setMk({ cid: ids.length === 1 ? String(ids[0]) : '', amt: String(pickedTotal), method: 'cash', note: '', busy: false, err: '' }); }}>Create entry</button>}
           <div className="ccsum-notes">{ROWS.filter((d) => pickedNotes[d]).map((d) => <span key={d}><i>₹{d}</i><i>× {pickedNotes[d]}</i><b>= ₹{(d * pickedNotes[d]).toLocaleString('en-IN')}</b></span>)}{pickedNotes.coins ? <span><i>Coins</i><i /><b>= ₹{Number(pickedNotes.coins).toLocaleString('en-IN')}</b></span> : null}</div>
+        </div>)}
+
+      {mk && (
+        <div className="modal ccmodal" onClick={(e) => { if (e.target === e.currentTarget) setMk(null); }}>
+          <form className="ccsheet ccmkform" data-testid="cc-make-form" onSubmit={async (e) => {
+            e.preventDefault(); setMk((m) => ({ ...m, busy: true, err: '' }));
+            try { await api('ledger', { method: 'POST', body: { customer_id: Number(mk.cid), kind: 'payment', method: mk.method, amount: +mk.amt, note: mk.note || 'From cash count', client_id: uuid() } }); setMk(null); setSel(new Set()); toast('Entry created'); }
+            catch (x) { setMk((m) => ({ ...m, busy: false, err: x.message })); }
+          }}>
+            <div className="step"><h3>Create entry</h3><button type="button" className="mini" onClick={() => setMk(null)}>Close</button></div>
+            <label className="lbl">Payment received from
+              <select data-testid="cc-make-cust" value={mk.cid} onChange={(e) => setMk({ ...mk, cid: e.target.value })}><option value="">Choose customer…</option>{creditors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+            <label className="lbl">Amount ₹<input data-testid="cc-make-amt" inputMode="decimal" value={mk.amt} onChange={(e) => setMk({ ...mk, amt: e.target.value.replace(/[^\d.]/g, '') })} /></label>
+            <label className="lbl">Note<input maxLength={60} placeholder="Optional" value={mk.note} onChange={(e) => setMk({ ...mk, note: e.target.value })} /></label>
+            {mk.err && <small className="err">{mk.err}</small>}
+            <button className="primary" data-testid="cc-make-save" disabled={!mk.cid || !(+mk.amt > 0) || mk.busy}>Save entry</button>
+          </form>
         </div>)}
 
       {adding && (

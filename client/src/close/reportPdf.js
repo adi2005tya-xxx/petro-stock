@@ -102,7 +102,7 @@ export async function makeCleanPdf(s0, meta = {}) {
   const tw = tankWorkers(s), hasW = Object.keys(tw).length > 0;                        // the worker and MS / HSD are in the tank line itself
   heading('Tank readings');
   y = table(hasW
-    ? { head: ['Tank', 'Worker', 'Reading', 'Stock'], right: [2, 3], widths: [CW - 340, 140, 100, 100], body: s.stock.map((t) => [(fuelCode[t.fuel] ? fuelCode[t.fuel] + ' · ' : '') + (t.label || t.fuel), (tw[t.tank] || []).join(', '), t.dip != null ? Number(t.dip).toFixed(1) + ' cm' : '', t.litres != null ? lit1(t.litres) + ' L' : '']) }
+    ? { head: ['Tank', 'Reading', 'Stock', 'Worker'], right: [1, 2, 3], widths: [CW - 340, 100, 100, 140], body: s.stock.map((t) => [(fuelCode[t.fuel] ? fuelCode[t.fuel] + ' · ' : '') + (t.label || t.fuel), t.dip != null ? Number(t.dip).toFixed(1) + ' cm' : '', t.litres != null ? lit1(t.litres) + ' L' : '', (tw[t.tank] || []).join(', ')]) }
     : { head: ['Tank', 'Reading', 'Stock'], right: [1, 2], widths: [CW - 240, 120, 120], body: s.stock.map((t) => [(fuelCode[t.fuel] ? fuelCode[t.fuel] + ' · ' : '') + (t.label || t.fuel), t.dip != null ? Number(t.dip).toFixed(1) + ' cm' : '', t.litres != null ? lit1(t.litres) + ' L' : '']) }) + GAP;
 
   // ---- 4. meters (a "Total <fuel>" row when a fuel has two or more nozzles)

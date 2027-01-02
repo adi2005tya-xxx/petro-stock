@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tr } from '../i18n.js';
 import { pendingCount, flushPending } from '../api.js';
@@ -79,6 +80,7 @@ export function HoldButton({ onConfirm, children, className = '', disabled, ms =
       onPointerDown={start} onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()} onKeyDown={key} onClick={(e) => { if (e.detail === 0) e.preventDefault(); }}>
       <svg className="holdring" viewBox="0 0 24 24" aria-hidden="true"><circle className="track" cx="12" cy="12" r="10" /><circle className="ring" cx="12" cy="12" r="10" /></svg>
       <span>{holding ? tr('hold.keep') : children}</span>
+      {holding && createPortal(<div className="holdstage" aria-hidden="true" style={{ '--hold': ms + 'ms' }}><div className="holdbig"><svg viewBox="0 0 120 120"><circle className="track" cx="60" cy="60" r="52" /><circle className="ring" cx="60" cy="60" r="52" /><path className="tick" d="M38 62l16 16 30-34" /></svg><b>{tr('hold.keep')}</b></div></div>, document.body)}
     </button>
   );
 }
